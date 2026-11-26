@@ -18,6 +18,6 @@ Use this file (or GitHub Issues on the private repo) to capture outside feedback
 
 - [ ] Feedback collected from at least one external reviewer  
 - [ ] Concept revisions agreed (if any)  
-- [ ] Explicit **build go-ahead** from Matt  
+- [x] Explicit **build go-ahead** from Matt  
 
-Until the gate is checked, keep implementation paused per the concept write-up.
+Build go-ahead received; implementation is active. Keep logging external reviews here as they arrive.

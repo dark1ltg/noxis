@@ -2,7 +2,7 @@
 
 This document is the **main remix plan in-repo**, folded from [CONCEPT.md](./CONCEPT.md). It does **not** replace external feedback; it records locked decisions so a later build has a single source of truth in the repository.
 
-**Gate:** No packaging/ISO/plasmoid implementation beyond scaffolding until [FEEDBACK.md](./FEEDBACK.md) decision gate is satisfied and Matt gives explicit build go-ahead.
+**Gate:** Build go-ahead received. Packaging, plasmoid, and ISO remaster hooks are in progress in-tree.
 
 ## Locked product decisions
 
