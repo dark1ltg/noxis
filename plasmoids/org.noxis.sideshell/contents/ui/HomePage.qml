@@ -14,10 +14,10 @@ ColumnLayout {
     ExecHelper {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
-            if (cmd.indexOf("org.freedesktop.Notifications.Inhibit") !== -1) {
+            if (cmd.indexOf("dnd-on") !== -1) {
                 root.dndCookie = (stdout || "").trim()
                 root.dndPending = false
-            } else if (cmd.indexOf("UnInhibit") !== -1) {
+            } else if (cmd.indexOf("dnd-off") !== -1) {
                 root.dndCookie = ""
                 root.dndPending = false
             } else if (cmd.indexOf("nmcli radio wifi") === 0) {
@@ -33,7 +33,6 @@ ColumnLayout {
         exec.run("bluetoothctl show")
     }
 
-    // Date / clock card
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: Kirigami.Units.gridUnit * 9
@@ -115,22 +114,10 @@ ColumnLayout {
                     if (root.dndPending)
                         return
                     root.dndPending = true
-                    const qd = "sh -c " + JSON.stringify(
-                        "qdbus6 org.freedesktop.Notifications /org/freedesktop/Notifications " +
-                        "org.freedesktop.Notifications.Inhibit noxis 'Do Not Disturb' {} 2>/dev/null " +
-                        "|| qdbus org.freedesktop.Notifications /org/freedesktop/Notifications " +
-                        "org.freedesktop.Notifications.Inhibit noxis 'Do Not Disturb' {}"
-                    )
-                    const qu = "sh -c " + JSON.stringify(
-                        "qdbus6 org.freedesktop.Notifications /org/freedesktop/Notifications " +
-                        "org.freedesktop.Notifications.UnInhibit " + root.dndCookie + " 2>/dev/null " +
-                        "|| qdbus org.freedesktop.Notifications /org/freedesktop/Notifications " +
-                        "org.freedesktop.Notifications.UnInhibit " + root.dndCookie
-                    )
                     if (checked) {
-                        exec.run(qd)
+                        exec.run("noxis-cc-helpers dnd-on")
                     } else if (root.dndCookie !== "") {
-                        exec.run(qu)
+                        exec.run("noxis-cc-helpers dnd-off " + root.dndCookie)
                     } else {
                         root.dndPending = false
                     }
@@ -141,18 +128,7 @@ ColumnLayout {
                 iconName: "redshift-status-on"
                 accent: root.accent
                 onToggled: function(checked) {
-                    const b = checked ? "true" : "false"
-                    exec.run(
-                        "sh -c " +
-                        "\"dbus-send --session --type=method_call " +
-                        "--dest=org.kde.KWin.NightLight /org/kde/KWin/NightLight " +
-                        "org.freedesktop.DBus.Properties.Set " +
-                        "string:org.kde.KWin.NightLight string:enabled variant:boolean:" + b +
-                        " 2>/dev/null " +
-                        "|| (kwriteconfig6 --file kwinrc --group NightColor --key Active " + b +
-                        "; qdbus org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null " +
-                        "|| qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true)\""
-                    )
+                    exec.run("noxis-cc-helpers night-light " + (checked ? "true" : "false"))
                 }
             }
             ToggleCard {

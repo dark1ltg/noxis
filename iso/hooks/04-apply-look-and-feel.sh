@@ -43,6 +43,13 @@ if [ -f /etc/xdg/mimeapps.list ]; then
   install -m 0644 /etc/xdg/mimeapps.list "$SKEL/mimeapps.list"
 fi
 
+# Hide Plasma Welcome under both historical autostart IDs.
+install -d /etc/xdg/autostart "$SKEL/autostart"
+for welcome in plasma-welcome.desktop org.kde.plasma-welcome.desktop; do
+  printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "/etc/xdg/autostart/$welcome"
+  printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "$SKEL/autostart/$welcome"
+done
+
 # Plasmoid required by org.noxis.desktop layout
 if [ ! -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json ]; then
   echo "ERROR: org.noxis.sideshell missing; install plasma-noxis-sideshell first" >&2

@@ -44,12 +44,29 @@ if [ ! -f "$EXTRACT/casper/filesystem.squashfs" ]; then
   xorriso -osirrox on -indev "$ISO_IN" -extract / "$EXTRACT"
 fi
 
-# Unsquash rootfs
-if [ ! -d "$EDIT/etc" ]; then
-  log "Unsquashing filesystem.squashfs → $EDIT"
-  rm -rf "$EDIT"
-  unsquashfs -d "$EDIT" "$EXTRACT/casper/filesystem.squashfs"
+# Preserve the pristine squashfs from the *source ISO* (not a prior remaster
+# output), then always rebuild $EDIT from it so new .debs are never skipped.
+ORIG_SQUASH="$WORKDIR/filesystem.squashfs.orig"
+if [ ! -f "$ORIG_SQUASH" ]; then
+  log "Extracting pristine squashfs from source ISO → $ORIG_SQUASH"
+  rm -rf "$WORKDIR/orig-extract"
+  mkdir -p "$WORKDIR/orig-extract"
+  xorriso -osirrox on -indev "$ISO_IN" -extract /casper/filesystem.squashfs "$WORKDIR/orig-extract/"
+  # xorriso may write casper/filesystem.squashfs under the target dir
+  if [ -f "$WORKDIR/orig-extract/casper/filesystem.squashfs" ]; then
+    mv -f "$WORKDIR/orig-extract/casper/filesystem.squashfs" "$ORIG_SQUASH"
+  elif [ -f "$WORKDIR/orig-extract/filesystem.squashfs" ]; then
+    mv -f "$WORKDIR/orig-extract/filesystem.squashfs" "$ORIG_SQUASH"
+  else
+    # Fallback: copy from extract tree only if it still matches first ISO extract
+    cp -f "$EXTRACT/casper/filesystem.squashfs" "$ORIG_SQUASH"
+  fi
+  rm -rf "$WORKDIR/orig-extract"
 fi
+
+log "Rebuilding edit tree from pristine squashfs (never reuse stale \$EDIT)"
+rm -rf "$EDIT"
+unsquashfs -d "$EDIT" "$ORIG_SQUASH"
 
 cleanup_chroot() {
   umount "$EDIT/proc" 2>/dev/null || true
@@ -119,7 +136,20 @@ if [ ${#debs[@]} -eq 0 ]; then
 fi
 apt-get install -y "${debs[@]}"
 apt-get -f install -y
-dpkg --audit
+# Fail remaster if any package is half-configured / unpack failures remain
+audit="$(dpkg --audit 2>&1 || true)"
+if [ -n "$audit" ]; then
+  echo "ERROR: dpkg audit reported issues:" >&2
+  echo "$audit" >&2
+  exit 11
+fi
+# Fail on packages not in a clean installed state (ii/hi/ri/ni).
+broken="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' | awk '$1 !~ /^(ii|hi|ri|ni)/ {print}' || true)"
+if [ -n "$broken" ]; then
+  echo "ERROR: packages not in a clean installed state:" >&2
+  echo "$broken" >&2
+  exit 12
+fi
 
 # Required plasmoid must exist for the Look-and-Feel panel layout
 test -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json
@@ -160,6 +190,31 @@ if [ -f /etc/xdg/mimeapps.list ]; then
 fi
 # Remove any previously remastered global kwinrc override
 rm -f /etc/xdg/kwinrc
+
+# Hide Plasma Welcome under both historical autostart IDs (package + force).
+install -d /etc/xdg/autostart /etc/skel/.config/autostart
+for welcome in plasma-welcome.desktop org.kde.plasma-welcome.desktop; do
+  printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "/etc/xdg/autostart/$welcome"
+  printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "/etc/skel/.config/autostart/$welcome"
+done
+
+# Live casper user (kubuntu/ubuntu) may already exist — seed LaF there too
+# so first boot does not miss skel-only kwinrc / Welcome hides.
+for liveuser in kubuntu ubuntu; do
+  if id "$liveuser" >/dev/null 2>&1; then
+    home=$(getent passwd "$liveuser" | cut -d: -f6)
+    if [ -n "$home" ] && [ -d "$home" ]; then
+      install -d -o "$liveuser" -g "$liveuser" "$home/.config" "$home/.config/autostart"
+      if [ -f /usr/share/noxis/kwinrc ]; then
+        install -m 0644 -o "$liveuser" -g "$liveuser" /usr/share/noxis/kwinrc "$home/.config/kwinrc"
+      fi
+      for welcome in plasma-welcome.desktop org.kde.plasma-welcome.desktop; do
+        printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "$home/.config/autostart/$welcome"
+        chown "$liveuser:$liveuser" "$home/.config/autostart/$welcome"
+      done
+    fi
+  fi
+done
 
 cat > /etc/skel/.config/kdeglobals <<'EOF'
 [General]

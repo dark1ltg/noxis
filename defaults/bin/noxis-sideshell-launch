@@ -1,17 +1,25 @@
 #!/bin/bash
 # Launch Deepin-style Control Center and pin it full-height to the right edge.
-# Avoid killing ourselves: match plasmawindowed only.
+set -euo pipefail
 pkill -f '[p]lasmawindowed org.noxis.sideshell' 2>/dev/null || true
 sleep 0.3
 plasmawindowed org.noxis.sideshell &
-sleep 1.5
 SCRIPT="${NOXIS_PIN_SCRIPT:-/usr/share/noxis/pin-sideshell.js}"
-if [ -f "$SCRIPT" ]; then
+
+pin_once() {
+  if [ ! -f "$SCRIPT" ]; then
+    return 1
+  fi
   if command -v qdbus6 >/dev/null 2>&1; then QD=qdbus6; else QD=qdbus; fi
-  # Prefer runScript when available; loadScript+start is the fallback.
-  "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.runScript "$SCRIPT" noxis-pin-sideshell 2>/dev/null \
+  "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.runScript "$SCRIPT" "noxis-pin-sideshell-$$" 2>/dev/null \
     || {
          "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$SCRIPT" >/dev/null 2>&1 || true
          "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null 2>&1 || true
        }
-fi
+}
+
+# Geometry is often not ready immediately — retry pin several times.
+for delay in 0.6 0.8 1.0 1.2 1.5; do
+  sleep "$delay"
+  pin_once || true
+done

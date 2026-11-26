@@ -185,18 +185,7 @@ ColumnLayout {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 root.selectedWallpaper = index
-                                // Apply solid-color wallpaper via plasmashell scripting.
-                                const color = modelData.color
-                                const js =
-                                    "var d=desktops()[0]; if(d){" +
-                                    "d.wallpaperPlugin='org.kde.color';" +
-                                    "d.currentConfigGroup=['Wallpaper','org.kde.color','General'];" +
-                                    "d.writeConfig('Color','" + color + "');}"
-                                // executable engine does not spawn a shell — use sh -c for quoting.
-                                exec.run("sh -c " + JSON.stringify(
-                                    "qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript " +
-                                    JSON.stringify(js)
-                                ))
+                                exec.run("noxis-cc-helpers wallpaper-color " + modelData.color)
                             }
                         }
                     }

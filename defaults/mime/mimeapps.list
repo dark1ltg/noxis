@@ -1,11 +1,12 @@
 [Default Applications]
-text/html=vivaldi-stable.desktop
-x-scheme-handler/http=vivaldi-stable.desktop
-x-scheme-handler/https=vivaldi-stable.desktop
-x-scheme-handler/about=vivaldi-stable.desktop
-x-scheme-handler/unknown=vivaldi-stable.desktop
-application/xhtml+xml=vivaldi-stable.desktop
-# Meridian is the intended music player once packaged; VLC until then.
+# Prefer Vivaldi when installed; browsers listed after it are fallbacks for
+# package-only installs without the remaster Vivaldi step.
+text/html=vivaldi-stable.desktop;firefox_firefox.desktop;firefox.desktop;org.mozilla.firefox.desktop;org.kde.falkon.desktop;
+x-scheme-handler/http=vivaldi-stable.desktop;firefox_firefox.desktop;firefox.desktop;org.mozilla.firefox.desktop;org.kde.falkon.desktop;
+x-scheme-handler/https=vivaldi-stable.desktop;firefox_firefox.desktop;firefox.desktop;org.mozilla.firefox.desktop;org.kde.falkon.desktop;
+x-scheme-handler/about=vivaldi-stable.desktop;firefox_firefox.desktop;firefox.desktop;org.mozilla.firefox.desktop;org.kde.falkon.desktop;
+x-scheme-handler/unknown=vivaldi-stable.desktop;firefox_firefox.desktop;firefox.desktop;org.mozilla.firefox.desktop;org.kde.falkon.desktop;
+application/xhtml+xml=vivaldi-stable.desktop;firefox_firefox.desktop;firefox.desktop;org.mozilla.firefox.desktop;org.kde.falkon.desktop;
 audio/mpeg=vlc.desktop
 audio/flac=vlc.desktop
 audio/ogg=vlc.desktop
@@ -16,7 +17,6 @@ video/webm=vlc.desktop
 video/mpeg=vlc.desktop
 application/vnd.debian.binary-package=gdebi.desktop
 application/x-deb=gdebi.desktop
-# Calligra 25.x / Kubuntu 26.04 desktop IDs use the org.kde. prefix
 application/vnd.oasis.opendocument.text=org.kde.calligra.words.desktop
 application/vnd.openxmlformats-officedocument.wordprocessingml.document=org.kde.calligra.words.desktop
 application/vnd.oasis.opendocument.spreadsheet=org.kde.calligra.sheets.desktop

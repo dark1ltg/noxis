@@ -17,8 +17,6 @@ PlasmoidItem {
     switchHeight: Kirigami.Units.gridUnit * 32
     hideOnWindowDeactivate: !root.standalone
 
-    // Deepin-style control center: content pane + icon rail on the RIGHT.
-    // Full-height slide-out from the bottom-right / right screen edge.
     property int currentCategory: 0
     property bool shellOpen: false
     property bool collapsingDefaultPopup: false
@@ -28,11 +26,9 @@ PlasmoidItem {
     readonly property color railBg: Qt.rgba(0.05, 0.06, 0.08, 0.98)
     readonly property int shellWidth: Kirigami.Units.gridUnit * 34
 
-    // Standalone (plasmawindowed / desktop) has no panel containment geometry.
     readonly property bool standalone: {
         if (!Plasmoid.containment)
             return true
-        // Panel form factors are Horizontal / Vertical; Planar = desktop / windowed.
         return Plasmoid.formFactor === PlasmaCore.Types.Planar
     }
 
@@ -98,7 +94,6 @@ PlasmoidItem {
     }
 
     onShellOpenChanged: {
-        // Panel only: drive the RightEdge Dialog. Standalone uses fullRepresentation.
         if (root.standalone)
             return
         if (edgeDialog.visible !== root.shellOpen)
@@ -113,15 +108,42 @@ PlasmoidItem {
         }
     }
 
+    // Plasma 6-safe external toggle: noxis-hotcorner writes sideshell.cmd
+    ExecHelper {
+        id: cmdExec
+        onFinished: function (cmd, exitCode, stdout) {
+            if (cmd.indexOf("sideshell.cmd") === -1)
+                return
+            const body = (stdout || "").trim()
+            if (body.indexOf("toggle") !== -1)
+                root.toggleShell()
+        }
+    }
+
+    Timer {
+        id: cmdPoll
+        interval: 250
+        running: !root.standalone
+        repeat: true
+        onTriggered: {
+            cmdExec.run("sh -c 'f=\"${XDG_RUNTIME_DIR:-/tmp}/noxis/sideshell.cmd\"; if [ -f \"$f\" ]; then cat \"$f\"; rm -f \"$f\"; fi'")
+        }
+    }
+
     Timer {
         id: pinTimer
-        interval: 250
+        interval: 200
         repeat: true
         triggeredOnStart: true
+        property int ticks: 0
         onTriggered: {
             root.pinStandaloneWindow()
-            // Stop after the window has a real size / screen geometry.
-            if (root.Window.window && root.Window.window.height >= root.shellHeight - 2)
+            ticks += 1
+            // Retry for ~5s — plasmawindowed geometry often arrives late.
+            if (ticks >= 25)
+                pinTimer.stop()
+            else if (root.Window.window && root.Window.window.height >= root.shellHeight - 2
+                     && root.Window.window.x >= (Screen.width - root.shellWidth - 4))
                 pinTimer.stop()
         }
     }
@@ -154,15 +176,12 @@ PlasmoidItem {
         PlasmaComponents3.ToolTip { text: i18n("Noxis Control Center") }
     }
 
-    // Full-height right-edge slide-out (KWin slides from RightEdge / BR).
-    // Panel mode only — standalone must not instantiate a second shell here.
     PlasmaCore.Dialog {
         id: edgeDialog
         flags: Qt.WindowStaysOnTopHint
         type: PlasmaCore.Dialog.PopupMenu
         location: PlasmaCore.Types.RightEdge
         hideOnWindowDeactivate: true
-        // Custom chrome: left radius only, flush to the right screen edge.
         backgroundHints: PlasmaCore.Types.NoBackground
         visible: false
 

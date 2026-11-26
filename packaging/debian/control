@@ -16,7 +16,7 @@ Description: Noxis Control Center side shell (Plasma plasmoid)
 
 Package: noxis-look-and-feel
 Architecture: all
-Depends: plasma-noxis-sideshell, breeze, breeze-icon-theme, fonts-ubuntu
+Depends: plasma-noxis-sideshell (>= 0.2.0), breeze, breeze-icon-theme, fonts-ubuntu
 Recommends: fonts-ubuntu-console
 Description: Noxis Plasma Look-and-Feel defaults
  Breeze Dark, Ubuntu fonts, left panel layout, KWin titlebar
@@ -24,17 +24,19 @@ Description: Noxis Plasma Look-and-Feel defaults
 
 Package: noxis-default-apps
 Architecture: all
-Depends: vlc, homebank, gdebi, calligra, fonts-ubuntu
-Recommends: kubuntu-restricted-extras, gstreamer1.0-libav, gstreamer1.0-plugins-ugly
-Suggests: vivaldi-stable
+Depends: plasma-workspace
+Recommends: vlc, homebank, gdebi, calligra, kubuntu-restricted-extras,
+ gstreamer1.0-libav, gstreamer1.0-plugins-ugly, vivaldi-stable
 Description: Noxis default application policy
  MIME defaults and recommends for Vivaldi, Calligra, VLC, Homebank,
  GDebi, codecs. Meridian (audio default once packaged), AppGrid, and
  Cinelerra GG are documented for vendoring when not in the archive.
+ Postinst falls back when Vivaldi is absent.
 
 Package: noxis-desktop
 Architecture: all
-Depends: plasma-noxis-sideshell, noxis-look-and-feel, noxis-default-apps, plasma-desktop, plasma-workspace
+Depends: plasma-noxis-sideshell (>= 0.2.0), noxis-look-and-feel (>= 0.2.0),
+ noxis-default-apps (>= 0.2.0), plasma-desktop, plasma-workspace
 Description: Noxis desktop metapackage
  Pulls the Noxis side shell, look-and-feel, and default-app policy
  onto a Kubuntu/Plasma base. Does not depend on snapd or flatpak.

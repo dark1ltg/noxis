@@ -1,3 +1,15 @@
+noxis-desktop (0.2.0) resolute; urgency=medium
+
+  * Plasma 6-safe Control Center toggle via runtime cmd file.
+  * Remaster always rebuilds edit tree from pristine squashfs;
+    fail on dpkg audit / unclean package state.
+  * Soft Depends (>=) across Noxis packages; MIME browser fallback.
+  * noxis-cc-helpers for wallpaper / Night Light / DND.
+  * Standalone pin retries; Welcome hide both autostart IDs;
+    clear Overview/TabBox BR edges for hot corner.
+
+ -- Noxis <noxis@localhost>  Thu, 26 Nov 2026 18:10:00 +0000
+
 noxis-desktop (0.1.1) resolute; urgency=medium
 
   * Fix hot corner via KWin script; DND UnInhibit; serialize audio cmds.

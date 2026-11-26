@@ -26,3 +26,11 @@ TitlebarDoubleClickCommand=Maximize
 
 [kwinrc][Plugins]
 noxis-hotcornerEnabled=true
+
+[kwinrc][Effect-overview]
+BorderActivate=
+BorderActivateAll=
+
+[kwinrc][TabBox]
+BorderActivate=
+BorderAlternativeActivate=
