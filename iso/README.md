@@ -1,0 +1,38 @@
+# Noxis ISO remaster
+
+Build a Noxis live/install ISO from **Kubuntu 26.04 LTS** using Cubic or these hooks.
+
+## Prerequisites
+
+- Kubuntu or Ubuntu 26.04 host with ~20GB free
+- [Cubic](https://github.com/PJ-Singh-001/Cubic) **or** `xorriso`, `squashfs-tools`, `rsync`
+- Noxis `.deb`s from `../scripts/build-debs.sh` (and Cinelerra when ready)
+
+## Cubic (recommended)
+
+1. Start Cubic; select the official Kubuntu 26.04 desktop ISO.
+2. In the chroot terminal, copy in `dist/*.deb` and run:
+   ```bash
+   apt-get update
+   apt-get install -y ./plasma-noxis-sideshell_*.deb ./noxis-look-and-feel_*.deb \
+     ./noxis-default-apps_*.deb ./noxis-desktop_*.deb
+   bash /path/to/iso/hooks/01-purge-snap.sh
+   bash /path/to/iso/hooks/02-vivaldi-repo.sh
+   bash /path/to/iso/hooks/03-seed-defaults.sh
+   bash /path/to/iso/hooks/04-apply-look-and-feel.sh
+   ```
+3. Ensure apt components include `main restricted universe multiverse`.
+4. Generate the ISO; rename to `noxis-26.04-amd64.iso`.
+
+## Scripted helper
+
+```bash
+./iso/scripts/remaster-stub.sh /path/to/kubuntu-26.04-desktop-amd64.iso
+```
+
+That stub validates inputs and documents the remaster steps. Full unattended squashfs rewrite needs root and a Kubuntu ISO present on the build host.
+
+## Seed / purge lists
+
+- `../defaults/seed/install.list`
+- `../defaults/seed/purge.list`

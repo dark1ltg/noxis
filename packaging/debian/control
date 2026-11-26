@@ -1,0 +1,39 @@
+Source: noxis-desktop
+Section: metapackages
+Priority: optional
+Maintainer: Noxis <noxis@localhost>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Homepage: https://github.com/dark1ltg/noxis
+
+Package: plasma-noxis-sideshell
+Architecture: all
+Depends: plasma-framework | plasma-framework6, qml-module-org-kde-kirigami2 | kirigami2-dev, qml6-module-org-kde-kirigami | qml-module-qtquick-layouts, plasma-workspace
+Description: Noxis Control Center side shell (Plasma plasmoid)
+ Deepin-styled Plasma 6 side shell with Raven Home glanceables.
+ Good/Limited settings in-sidebar; Advanced opens System Settings.
+ Plasma services remain authoritative.
+
+Package: noxis-look-and-feel
+Architecture: all
+Depends: plasma-noxis-sideshell, breeze, breeze-icon-theme, fonts-ubuntu, fonts-ubuntu-mono
+Description: Noxis Plasma Look-and-Feel defaults
+ Breeze Dark, Ubuntu fonts, left panel layout, KWin titlebar
+ (left minimize/close, double-click maximize), hot-corner helper.
+
+Package: noxis-default-apps
+Architecture: all
+Depends: vlc, homebank, gdebi | gdebi-kde, calligra, fonts-ubuntu
+Recommends: kubuntu-restricted-extras, gstreamer1.0-libav, gstreamer1.0-plugins-ugly
+Suggests: vivaldi-stable
+Description: Noxis default application policy
+ MIME defaults and recommends for Vivaldi, Calligra, VLC, Homebank,
+ GDebi, codecs. Meridian, AppGrid, and Cinelerra GG are documented
+ for vendoring when not in the archive.
+
+Package: noxis-desktop
+Architecture: all
+Depends: plasma-noxis-sideshell, noxis-look-and-feel, noxis-default-apps, plasma-desktop, plasma-workspace
+Description: Noxis desktop metapackage
+ Pulls the Noxis side shell, look-and-feel, and default-app policy
+ onto a Kubuntu/Plasma base. Does not depend on snapd or flatpak.

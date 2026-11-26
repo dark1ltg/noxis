@@ -1,0 +1,140 @@
+import QtQuick
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.components as PlasmaComponents3
+
+ColumnLayout {
+    id: root
+    spacing: Kirigami.Units.largeSpacing
+
+    property bool syncing: false
+
+    ExecHelper {
+        id: exec
+        onFinished: function(cmd, exitCode, stdout) {
+            if (cmd.indexOf("pactl get-sink-volume") === 0) {
+                // Parse first percentage from pactl output
+                var m = stdout.match(/(\d+)%/)
+                if (m) {
+                    root.syncing = true
+                    volumeSlider.value = Number(m[1])
+                    root.syncing = false
+                }
+            } else if (cmd.indexOf("pactl get-sink-mute") === 0) {
+                root.syncing = true
+                muteBox.checked = stdout.indexOf("yes") !== -1
+                root.syncing = false
+            } else if (cmd.indexOf("pactl get-source-volume") === 0) {
+                var m2 = stdout.match(/(\d+)%/)
+                if (m2) {
+                    root.syncing = true
+                    micSlider.value = Number(m2[1])
+                    root.syncing = false
+                }
+            } else if (cmd.indexOf("pactl get-source-mute") === 0) {
+                root.syncing = true
+                micSwitch.checked = stdout.indexOf("yes") === -1
+                root.syncing = false
+            }
+        }
+    }
+
+    function refresh() {
+        exec.run("pactl get-sink-volume @DEFAULT_SINK@")
+        exec.run("pactl get-sink-mute @DEFAULT_SINK@")
+        exec.run("pactl get-source-volume @DEFAULT_SOURCE@")
+        exec.run("pactl get-source-mute @DEFAULT_SOURCE@")
+    }
+
+    Component.onCompleted: refresh()
+
+    PlasmaComponents3.Label {
+        text: i18n("Output")
+        color: "white"
+        font.bold: true
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        PlasmaComponents3.Label {
+            text: i18n("Volume")
+            color: "white"
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+        }
+        PlasmaComponents3.Slider {
+            id: volumeSlider
+            Layout.fillWidth: true
+            from: 0
+            to: 100
+            value: 75
+            onMoved: {
+                if (!root.syncing)
+                    exec.run("pactl set-sink-volume @DEFAULT_SINK@ " + Math.round(value) + "%")
+            }
+        }
+        PlasmaComponents3.Label {
+            text: Math.round(volumeSlider.value) + "%"
+            color: "white"
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 3
+        }
+    }
+
+    PlasmaComponents3.CheckBox {
+        id: muteBox
+        text: i18n("Mute")
+        onToggled: {
+            if (!root.syncing)
+                exec.run("pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
+        }
+    }
+
+    PlasmaComponents3.Label {
+        text: i18n("Input")
+        color: "white"
+        font.bold: true
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        PlasmaComponents3.Switch {
+            id: micSwitch
+            checked: true
+            onToggled: {
+                if (!root.syncing)
+                    exec.run("pactl set-source-mute @DEFAULT_SOURCE@ " + (checked ? "0" : "1"))
+            }
+        }
+        PlasmaComponents3.Label { text: i18n("Microphone"); color: "white" }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        PlasmaComponents3.Label {
+            text: i18n("Input volume")
+            color: "white"
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+        }
+        PlasmaComponents3.Slider {
+            id: micSlider
+            Layout.fillWidth: true
+            from: 0
+            to: 100
+            value: 60
+            onMoved: {
+                if (!root.syncing)
+                    exec.run("pactl set-source-volume @DEFAULT_SOURCE@ " + Math.round(value) + "%")
+            }
+        }
+    }
+
+    PlasmaComponents3.Label {
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: i18n("Bound to PulseAudio via pactl. Use Advanced for full device settings.")
+        color: "white"
+        opacity: 0.45
+        font.pointSize: Kirigami.Theme.smallFont.pointSize
+    }
+
+    Item { Layout.fillHeight: true }
+}

@@ -1,0 +1,15 @@
+[org.kde.kdecoration2]
+ButtonsOnLeft=XI
+ButtonsOnRight=
+library=org.kde.breeze
+theme=Breeze
+
+[Windows]
+TitlebarDoubleClickCommand=Maximize
+
+[Effect-overview]
+BorderActivate=9
+
+[ElectricBorders]
+# Bottom-right corner triggers custom script via noxis-hotcorner helper
+BottomRight=NoxisSideShell

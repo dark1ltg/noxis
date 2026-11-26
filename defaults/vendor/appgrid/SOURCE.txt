@@ -1,0 +1,8 @@
+AppGrid
+=======
+
+Preferred software center UI on Noxis. Discover remains installed without
+Snap/Flatpak backends.
+
+Vendor a .deb under defaults/vendor/debs/ when not in the archive.
+Document upstream URL and version here when packaging.

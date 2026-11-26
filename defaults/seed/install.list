@@ -1,0 +1,23 @@
+# Packages to seed on the Noxis ISO (APT)
+noxis-desktop
+plasma-noxis-sideshell
+noxis-look-and-feel
+noxis-default-apps
+# Browsers / productivity
+vivaldi-stable
+calligra
+homebank
+gdebi
+gdebi-kde
+vlc
+# Codecs (Mint-style parity)
+kubuntu-restricted-extras
+gstreamer1.0-libav
+gstreamer1.0-plugins-ugly
+gstreamer1.0-plugins-bad
+# Fonts
+fonts-ubuntu
+fonts-ubuntu-mono
+# Discover without relying on Snap backends (backends purged separately)
+plasma-discover
+# Keep stock Plasma apps (Dolphin etc. come from kubuntu-desktop)

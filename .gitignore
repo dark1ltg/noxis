@@ -1,0 +1,15 @@
+dist/
+*.deb
+*.iso
+defaults/vendor/cinelerra/build/
+defaults/vendor/debs/
+*.AppImage
+.DS_Store
+*~
+*.swp
+packaging/debian/plasma-noxis-sideshell/
+packaging/debian/noxis-*/
+packaging/debian/.debhelper/
+packaging/debian/files
+packaging/debian/*.substvars
+packaging/debian/*.log
