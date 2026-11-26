@@ -7,7 +7,21 @@ ColumnLayout {
     id: root
     spacing: Kirigami.Units.largeSpacing
 
-    ExecHelper { id: exec }
+    property string dndCookie: ""
+    property bool dndPending: false
+
+    ExecHelper {
+        id: exec
+        onFinished: function(cmd, exitCode, stdout) {
+            if (cmd.indexOf("org.freedesktop.Notifications.Inhibit") !== -1) {
+                root.dndCookie = (stdout || "").trim()
+                root.dndPending = false
+            } else if (cmd.indexOf("UnInhibit") !== -1) {
+                root.dndCookie = ""
+                root.dndPending = false
+            }
+        }
+    }
 
     PlasmaComponents3.Label {
         text: i18n("Raven")
@@ -77,14 +91,23 @@ ColumnLayout {
         rowSpacing: Kirigami.Units.smallSpacing
 
         PlasmaComponents3.Button {
+            id: dndButton
             Layout.fillWidth: true
             Layout.preferredHeight: Kirigami.Units.gridUnit * 3
             text: i18n("Do Not Disturb")
             icon.name: "notifications-disabled"
             checkable: true
             onToggled: {
-                // Plasma notification inhibit via dbus (best-effort)
-                exec.run("qdbus org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications.Inhibit noxis 'Do Not Disturb' {}")
+                if (root.dndPending)
+                    return
+                root.dndPending = true
+                if (checked) {
+                    exec.run("qdbus org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications.Inhibit noxis 'Do Not Disturb' {}")
+                } else if (root.dndCookie !== "") {
+                    exec.run("qdbus org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications.UnInhibit " + root.dndCookie)
+                } else {
+                    root.dndPending = false
+                }
             }
         }
         PlasmaComponents3.Button {
@@ -94,9 +117,19 @@ ColumnLayout {
             icon.name: "redshift-status-on"
             checkable: true
             onToggled: {
-                exec.run(checked
-                    ? "qdbus org.kde.KWin /ColorCorrect org.kde.kwin.ColorCorrect.setEnabled true"
-                    : "qdbus org.kde.KWin /ColorCorrect org.kde.kwin.ColorCorrect.setEnabled false")
+                // Plasma 6 Night Light; dbus-send for typed boolean, then kwinrc fallback
+                const b = checked ? "true" : "false"
+                exec.run(
+                    "sh -c " +
+                    "\"dbus-send --session --type=method_call " +
+                    "--dest=org.kde.KWin.NightLight /org/kde/KWin/NightLight " +
+                    "org.freedesktop.DBus.Properties.Set " +
+                    "string:org.kde.KWin.NightLight string:enabled variant:boolean:" + b +
+                    " 2>/dev/null " +
+                    "|| (kwriteconfig6 --file kwinrc --group NightColor --key Active " + b +
+                    "; qdbus org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null " +
+                    "|| qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true)\""
+                )
             }
         }
         PlasmaComponents3.Button {
