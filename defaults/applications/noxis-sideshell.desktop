@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Noxis Side Shell
+Name=Noxis Control Center
 Comment=Deepin-style full-height right-edge Control Center
 Exec=noxis-sideshell-launch
 Icon=preferences-system
-X-KDE-autostart-phase=2
-X-GNOME-Autostart-enabled=true
+Categories=Settings;Qt;KDE;
+StartupNotify=false
 OnlyShowIn=KDE;

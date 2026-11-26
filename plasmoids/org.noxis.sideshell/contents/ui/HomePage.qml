@@ -20,8 +20,17 @@ ColumnLayout {
             } else if (cmd.indexOf("UnInhibit") !== -1) {
                 root.dndCookie = ""
                 root.dndPending = false
+            } else if (cmd.indexOf("nmcli radio wifi") === 0) {
+                wifiCard.checked = (stdout || "").toLowerCase().indexOf("enabled") !== -1
+            } else if (cmd.indexOf("bluetoothctl show") === 0) {
+                btCard.checked = (stdout || "").indexOf("Powered: yes") !== -1
             }
         }
+    }
+
+    Component.onCompleted: {
+        exec.run("nmcli radio wifi")
+        exec.run("bluetoothctl show")
     }
 
     // Date / clock card
@@ -106,10 +115,22 @@ ColumnLayout {
                     if (root.dndPending)
                         return
                     root.dndPending = true
+                    const qd = "sh -c " + JSON.stringify(
+                        "qdbus6 org.freedesktop.Notifications /org/freedesktop/Notifications " +
+                        "org.freedesktop.Notifications.Inhibit noxis 'Do Not Disturb' {} 2>/dev/null " +
+                        "|| qdbus org.freedesktop.Notifications /org/freedesktop/Notifications " +
+                        "org.freedesktop.Notifications.Inhibit noxis 'Do Not Disturb' {}"
+                    )
+                    const qu = "sh -c " + JSON.stringify(
+                        "qdbus6 org.freedesktop.Notifications /org/freedesktop/Notifications " +
+                        "org.freedesktop.Notifications.UnInhibit " + root.dndCookie + " 2>/dev/null " +
+                        "|| qdbus org.freedesktop.Notifications /org/freedesktop/Notifications " +
+                        "org.freedesktop.Notifications.UnInhibit " + root.dndCookie
+                    )
                     if (checked) {
-                        exec.run("qdbus org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications.Inhibit noxis 'Do Not Disturb' {}")
+                        exec.run(qd)
                     } else if (root.dndCookie !== "") {
-                        exec.run("qdbus org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications.UnInhibit " + root.dndCookie)
+                        exec.run(qu)
                     } else {
                         root.dndPending = false
                     }
@@ -135,19 +156,21 @@ ColumnLayout {
                 }
             }
             ToggleCard {
+                id: wifiCard
                 text: i18n("Wi‑Fi")
                 iconName: "network-wireless"
                 accent: root.accent
-                checked: true
+                checked: false
                 onToggled: function(checked) {
                     exec.run("nmcli radio wifi " + (checked ? "on" : "off"))
                 }
             }
             ToggleCard {
+                id: btCard
                 text: i18n("Bluetooth")
                 iconName: "network-bluetooth"
                 accent: root.accent
-                checked: true
+                checked: false
                 onToggled: function(checked) {
                     exec.run("bluetoothctl power " + (checked ? "on" : "off"))
                 }

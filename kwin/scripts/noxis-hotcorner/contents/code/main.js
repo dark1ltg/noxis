@@ -1,5 +1,6 @@
-/* Noxis: bottom-right hot corner toggles org.noxis.sideshell.
- * The plasmoid bridges `expanded` to a full-height RightEdge Dialog slide-out.
+/* Noxis: bottom-right hot corner toggles org.noxis.sideshell on the panel
+ * (expanded → RightEdge Dialog). For plasmawindowed-only sessions use the
+ * noxis-hotcorner CLI, which also closes/launches that instance.
  */
 function toggleSideShell() {
     callDBus(

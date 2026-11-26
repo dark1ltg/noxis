@@ -1,12 +1,17 @@
 #!/bin/bash
 # Launch Deepin-style Control Center and pin it full-height to the right edge.
-pkill -f 'plasmawindowed org.noxis.sideshell' 2>/dev/null || true
+# Avoid killing ourselves: match plasmawindowed only.
+pkill -f '[p]lasmawindowed org.noxis.sideshell' 2>/dev/null || true
 sleep 0.3
 plasmawindowed org.noxis.sideshell &
 sleep 1.5
 SCRIPT="${NOXIS_PIN_SCRIPT:-/usr/share/noxis/pin-sideshell.js}"
 if [ -f "$SCRIPT" ]; then
   if command -v qdbus6 >/dev/null 2>&1; then QD=qdbus6; else QD=qdbus; fi
-  "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$SCRIPT" >/dev/null 2>&1 || true
-  "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null 2>&1 || true
+  # Prefer runScript when available; loadScript+start is the fallback.
+  "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.runScript "$SCRIPT" noxis-pin-sideshell 2>/dev/null \
+    || {
+         "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$SCRIPT" >/dev/null 2>&1 || true
+         "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null 2>&1 || true
+       }
 fi

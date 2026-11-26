@@ -10,7 +10,8 @@ PlasmoidItem {
     id: root
 
     // Panel: compact icon opens RightEdge Dialog.
-    // Standalone (plasmawindowed): show the shell body as the window itself.
+    // Standalone (plasmawindowed): show the shell body as the window itself —
+    // do NOT also open edgeDialog (that duplicated the Control Center).
     preferredRepresentation: root.standalone ? fullRepresentation : compactRepresentation
     switchWidth: Kirigami.Units.gridUnit * 22
     switchHeight: Kirigami.Units.gridUnit * 32
@@ -97,18 +98,17 @@ PlasmoidItem {
     }
 
     onShellOpenChanged: {
+        // Panel only: drive the RightEdge Dialog. Standalone uses fullRepresentation.
+        if (root.standalone)
+            return
         if (edgeDialog.visible !== root.shellOpen)
             edgeDialog.visible = root.shellOpen
     }
 
     Component.onCompleted: {
         if (root.standalone) {
-            // plasmawindowed: show shell body in-window AND open RightEdge Dialog.
             root.shellOpen = true
-            Qt.callLater(function () {
-                edgeDialog.visible = true
-                root.pinStandaloneWindow()
-            })
+            Qt.callLater(root.pinStandaloneWindow)
             pinTimer.start()
         }
     }
@@ -155,7 +155,7 @@ PlasmoidItem {
     }
 
     // Full-height right-edge slide-out (KWin slides from RightEdge / BR).
-    // Used when the plasmoid lives on a panel; standalone uses fullRepresentation.
+    // Panel mode only — standalone must not instantiate a second shell here.
     PlasmaCore.Dialog {
         id: edgeDialog
         flags: Qt.WindowStaysOnTopHint
@@ -167,6 +167,8 @@ PlasmoidItem {
         visible: false
 
         onVisibleChanged: {
+            if (root.standalone)
+                return
             if (root.shellOpen !== visible)
                 root.shellOpen = visible
             if (visible)

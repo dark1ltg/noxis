@@ -21,7 +21,7 @@ cp -a "$ROOT/plasmoids/org.noxis.sideshell" \
   "$DIST/plasma-noxis-sideshell/usr/share/plasma/plasmoids/"
 cat > "$DIST/plasma-noxis-sideshell/DEBIAN/control" <<EOF
 Package: plasma-noxis-sideshell
-Version: 0.1.7
+Version: 0.1.8
 Section: kde
 Priority: optional
 Architecture: all
@@ -30,7 +30,7 @@ Depends: plasma-workspace
 Description: Noxis Control Center side shell (Plasma plasmoid)
  Deepin-styled full-height right-edge slide-out with Raven Home and Advanced → System Settings.
 EOF
-dpkg-deb --build "$DIST/plasma-noxis-sideshell" "$DIST/plasma-noxis-sideshell_0.1.7_all.deb"
+dpkg-deb --build "$DIST/plasma-noxis-sideshell" "$DIST/plasma-noxis-sideshell_0.1.8_all.deb"
 
 # noxis-look-and-feel
 stage_pkg noxis-look-and-feel
@@ -44,12 +44,18 @@ cp -a "$ROOT/kwin/scripts/noxis-hotcorner" \
 install -m 0644 "$ROOT/kwin/kwinrc" "$DIST/noxis-look-and-feel/usr/share/noxis/kwinrc"
 install -m 0755 "$ROOT/kwin/noxis-hotcorner.sh" "$DIST/noxis-look-and-feel/usr/bin/noxis-hotcorner"
 mkdir -p "$DIST/noxis-look-and-feel/etc/xdg/autostart"
-install -m 0644 "$ROOT/defaults/autostart/"*.desktop "$DIST/noxis-look-and-feel/etc/xdg/autostart/"
+mkdir -p "$DIST/noxis-look-and-feel/usr/share/applications"
+if compgen -G "$ROOT/defaults/autostart/*.desktop" > /dev/null; then
+  install -m 0644 "$ROOT/defaults/autostart/"*.desktop "$DIST/noxis-look-and-feel/etc/xdg/autostart/"
+fi
+if compgen -G "$ROOT/defaults/applications/*.desktop" > /dev/null; then
+  install -m 0644 "$ROOT/defaults/applications/"*.desktop "$DIST/noxis-look-and-feel/usr/share/applications/"
+fi
 install -m 0755 "$ROOT/defaults/bin/noxis-sideshell-launch" "$DIST/noxis-look-and-feel/usr/bin/noxis-sideshell-launch"
 install -m 0644 "$ROOT/defaults/kwin/pin-sideshell.js" "$DIST/noxis-look-and-feel/usr/share/noxis/pin-sideshell.js"
 cat > "$DIST/noxis-look-and-feel/DEBIAN/control" <<EOF
 Package: noxis-look-and-feel
-Version: 0.1.3
+Version: 0.1.4
 Section: kde
 Priority: optional
 Architecture: all
@@ -59,7 +65,7 @@ Recommends: fonts-ubuntu-console
 Description: Noxis Plasma Look-and-Feel defaults
  Breeze Dark, Ubuntu fonts, left panel, KWin chrome, hot corner script.
 EOF
-dpkg-deb --build "$DIST/noxis-look-and-feel" "$DIST/noxis-look-and-feel_0.1.3_all.deb"
+dpkg-deb --build "$DIST/noxis-look-and-feel" "$DIST/noxis-look-and-feel_0.1.4_all.deb"
 
 # noxis-default-apps
 stage_pkg noxis-default-apps
@@ -78,7 +84,7 @@ Recommends: gdebi, calligra, kubuntu-restricted-extras
 Suggests: vivaldi-stable
 Description: Noxis default application MIME and seed policy
 EOF
-dpkg-deb --build "$DIST/noxis-default-apps" "$DIST/noxis-default-apps_0.1.1_all.deb"
+dpkg-deb --build "$DIST/noxis-default-apps" "$DIST/noxis-default-apps_0.1.3_all.deb"
 
 # noxis-desktop metapackage
 stage_pkg noxis-desktop
@@ -86,7 +92,7 @@ mkdir -p "$DIST/noxis-desktop/usr/share/doc/noxis-desktop"
 install -m 0644 "$ROOT/README.md" "$DIST/noxis-desktop/usr/share/doc/noxis-desktop/"
 cat > "$DIST/noxis-desktop/DEBIAN/control" <<EOF
 Package: noxis-desktop
-Version: 0.1.3
+Version: 0.1.4
 Section: metapackages
 Priority: optional
 Architecture: all
@@ -94,7 +100,7 @@ Maintainer: Noxis <noxis@localhost>
 Depends: plasma-noxis-sideshell, noxis-look-and-feel, noxis-default-apps
 Description: Noxis desktop metapackage
 EOF
-dpkg-deb --build "$DIST/noxis-desktop" "$DIST/noxis-desktop_0.1.1_all.deb"
+dpkg-deb --build "$DIST/noxis-desktop" "$DIST/noxis-desktop_0.1.4_all.deb"
 
 echo "Built packages in $DIST:"
 ls -la "$DIST"/*.deb
