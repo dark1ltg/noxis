@@ -29,6 +29,8 @@ install-kwin:
 	install -m 0644 kwin/kwinrc $(DESTDIR)$(PREFIX)/share/noxis/kwinrc
 	install -d $(DESTDIR)$(PREFIX)/bin
 	install -m 0755 kwin/noxis-hotcorner.sh $(DESTDIR)$(PREFIX)/bin/noxis-hotcorner
+	install -d $(DESTDIR)$(PREFIX)/share/kwin/scripts
+	cp -a kwin/scripts/noxis-hotcorner $(DESTDIR)$(PREFIX)/share/kwin/scripts/
 
 package:
 	./scripts/build-debs.sh

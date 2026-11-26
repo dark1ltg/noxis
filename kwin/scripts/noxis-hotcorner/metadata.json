@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [ { "Name": "Noxis" } ],
+        "Description": "Bottom-right hot corner toggles the Noxis side shell",
+        "Icon": "preferences-system",
+        "Id": "noxis-hotcorner",
+        "Name": "Noxis Hot Corner",
+        "Version": "0.1.0",
+        "Website": "https://github.com/dark1ltg/noxis"
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js",
+    "X-KWin-Exclude-Listing": false
+}

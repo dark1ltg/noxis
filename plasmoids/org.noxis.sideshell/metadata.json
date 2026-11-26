@@ -11,7 +11,7 @@
         "Icon": "preferences-system",
         "Id": "org.noxis.sideshell",
         "Name": "Noxis Side Shell",
-        "Version": "0.1.0",
+        "Version": "0.1.1",
         "Website": "https://example.local/noxis"
     },
     "X-Plasma-API": "declarativeappletscript",

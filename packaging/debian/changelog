@@ -1,3 +1,11 @@
+noxis-desktop (0.1.1) resolute; urgency=medium
+
+  * Fix hot corner via KWin script; DND UnInhibit; serialize audio cmds.
+  * Night Light Plasma 6 D-Bus; MIME audio → VLC until Meridian; drop
+    fonts-ubuntu-mono hard dependency.
+
+ -- Noxis <noxis@localhost>  Thu, 26 Nov 2026 02:30:00 +0000
+
 noxis-desktop (0.1.0) resolute; urgency=medium
 
   * Initial Noxis packaging: side shell, look-and-feel, default apps.
