@@ -12,7 +12,7 @@
         "Id": "org.noxis.sideshell",
         "Name": "Noxis Side Shell",
         "Version": "0.1.0",
-        "Website": "https://github.com/dark1ltg/noxis"
+        "Website": "https://example.local/noxis"
     },
     "X-Plasma-API": "declarativeappletscript",
     "X-Plasma-MainScript": "ui/main.qml",
