@@ -21,7 +21,7 @@ cp -a "$ROOT/plasmoids/org.noxis.sideshell" \
   "$DIST/plasma-noxis-sideshell/usr/share/plasma/plasmoids/"
 cat > "$DIST/plasma-noxis-sideshell/DEBIAN/control" <<EOF
 Package: plasma-noxis-sideshell
-Version: 0.1.5
+Version: 0.1.6
 Section: kde
 Priority: optional
 Architecture: all
@@ -30,7 +30,7 @@ Depends: plasma-workspace
 Description: Noxis Control Center side shell (Plasma plasmoid)
  Deepin-styled full-height right-edge slide-out with Raven Home and Advanced → System Settings.
 EOF
-dpkg-deb --build "$DIST/plasma-noxis-sideshell" "$DIST/plasma-noxis-sideshell_0.1.5_all.deb"
+dpkg-deb --build "$DIST/plasma-noxis-sideshell" "$DIST/plasma-noxis-sideshell_0.1.6_all.deb"
 
 # noxis-look-and-feel
 stage_pkg noxis-look-and-feel
