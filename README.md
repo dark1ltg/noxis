@@ -12,7 +12,7 @@
 | Theme | Breeze Dark + Ubuntu / Ubuntu Mono fonts |
 | Panel | Left start panel with Noxis side shell |
 | Windows | Left min/close only; double-click titlebar maximizes |
-| Side shell | Plasma QML plasmoid; Good/Limited in-rail; one **Advanced** → System Settings |
+| Side shell | Full-height right-edge Control Center (content pane + cyan icon rail); Good/Limited in-rail; **Advanced** → System Settings |
 | Hot corner | Bottom-right toggles the side shell (`noxis-hotcorner`) |
 | Browser | Vivaldi (Firefox purged) |
 | Office | Calligra (LibreOffice purged) |

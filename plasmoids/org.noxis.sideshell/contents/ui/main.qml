@@ -9,11 +9,12 @@ import org.kde.plasma.components as PlasmaComponents3
 PlasmoidItem {
     id: root
 
-    // Panel icon opens a RightEdge Dialog (not the default AppletPopup).
-    preferredRepresentation: compactRepresentation
+    // Panel: compact icon opens RightEdge Dialog.
+    // Standalone (plasmawindowed): show the shell body as the window itself.
+    preferredRepresentation: root.standalone ? fullRepresentation : compactRepresentation
     switchWidth: Kirigami.Units.gridUnit * 22
     switchHeight: Kirigami.Units.gridUnit * 32
-    hideOnWindowDeactivate: true
+    hideOnWindowDeactivate: !root.standalone
 
     // Deepin-style control center: content pane + icon rail on the RIGHT.
     // Full-height slide-out from the bottom-right / right screen edge.
@@ -64,9 +65,25 @@ PlasmoidItem {
         root.shellOpen = !root.shellOpen
     }
 
+    function pinStandaloneWindow() {
+        const win = root.Window.window
+        if (!win)
+            return
+        const h = root.shellHeight
+        const w = root.shellWidth
+        win.width = w
+        win.height = h
+        if (typeof Screen !== "undefined" && Screen.width) {
+            win.x = Screen.virtualX + Screen.width - w
+            win.y = Screen.virtualY
+        }
+    }
+
     // Hot corner / Plasmoid.activated toggles `expanded`. Bridge that to our
     // RightEdge Dialog and immediately collapse the default AppletPopup.
     onExpandedChanged: {
+        if (root.standalone)
+            return
         if (root.collapsingDefaultPopup)
             return
         if (expanded) {
@@ -85,17 +102,45 @@ PlasmoidItem {
     }
 
     Component.onCompleted: {
-        // plasmawindowed / desktop: open the full-height slide-out immediately.
-        if (root.standalone)
-            Qt.callLater(function () { root.shellOpen = true })
+        if (root.standalone) {
+            // plasmawindowed: show shell body in-window AND open RightEdge Dialog.
+            root.shellOpen = true
+            Qt.callLater(function () {
+                edgeDialog.visible = true
+                root.pinStandaloneWindow()
+            })
+            pinTimer.start()
+        }
     }
 
-    // Tiny stub so CompactApplet has a fullRepresentation; we never leave it open.
-    fullRepresentation: Item {
-        Layout.preferredWidth: 1
-        Layout.preferredHeight: 1
-        Layout.minimumWidth: 1
-        Layout.minimumHeight: 1
+    Timer {
+        id: pinTimer
+        interval: 250
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            root.pinStandaloneWindow()
+            // Stop after the window has a real size / screen geometry.
+            if (root.Window.window && root.Window.window.height >= root.shellHeight - 2)
+                pinTimer.stop()
+        }
+    }
+
+    fullRepresentation: SideShellBody {
+        id: fullShell
+        Layout.preferredWidth: root.shellWidth
+        Layout.preferredHeight: root.shellHeight
+        Layout.minimumWidth: root.shellWidth
+        Layout.minimumHeight: Math.min(root.shellHeight, Kirigami.Units.gridUnit * 20)
+        width: root.shellWidth
+        height: root.shellHeight
+        currentCategory: root.currentCategory
+        categories: root.categories
+        accent: root.accent
+        paneBg: root.paneBg
+        railBg: root.railBg
+        onCategorySelected: function (index) { root.currentCategory = index }
+        onOpenAdvanced: function (kcmId) { root.openAdvanced(kcmId) }
     }
 
     compactRepresentation: PlasmaComponents3.ToolButton {
@@ -110,6 +155,7 @@ PlasmoidItem {
     }
 
     // Full-height right-edge slide-out (KWin slides from RightEdge / BR).
+    // Used when the plasmoid lives on a panel; standalone uses fullRepresentation.
     PlasmaCore.Dialog {
         id: edgeDialog
         flags: Qt.WindowStaysOnTopHint
