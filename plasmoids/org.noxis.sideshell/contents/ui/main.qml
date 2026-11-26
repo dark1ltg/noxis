@@ -7,8 +7,7 @@ import org.kde.plasma.components as PlasmaComponents3
 PlasmoidItem {
     id: root
 
-    preferredRepresentation: compactRepresentation
-    fullRepresentation: fullRepresentation
+    preferredRepresentation: fullRepresentation
     switchWidth: Kirigami.Units.gridUnit * 20
     switchHeight: Kirigami.Units.gridUnit * 28
 
