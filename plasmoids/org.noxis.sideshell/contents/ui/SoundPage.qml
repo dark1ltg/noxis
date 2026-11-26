@@ -5,15 +5,15 @@ import org.kde.plasma.components as PlasmaComponents3
 
 ColumnLayout {
     id: root
-    spacing: Kirigami.Units.largeSpacing
+    spacing: Kirigami.Units.smallSpacing
 
     property bool syncing: false
+    readonly property color accent: "#2ecfff"
 
     ExecHelper {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
             if (cmd.indexOf("pactl get-sink-volume") === 0) {
-                // Parse first percentage from pactl output
                 var m = stdout.match(/(\d+)%/)
                 if (m) {
                     root.syncing = true
@@ -48,81 +48,90 @@ ColumnLayout {
 
     Component.onCompleted: refresh()
 
-    PlasmaComponents3.Label {
-        text: i18n("Output")
-        color: "white"
-        font.bold: true
-    }
+    AccordionSection {
+        title: i18n("Output")
+        expanded: true
 
-    RowLayout {
-        Layout.fillWidth: true
-        PlasmaComponents3.Label {
-            text: i18n("Volume")
-            color: "white"
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 6
-        }
-        PlasmaComponents3.Slider {
-            id: volumeSlider
+        ColumnLayout {
             Layout.fillWidth: true
-            from: 0
-            to: 100
-            value: 75
-            onMoved: {
-                if (!root.syncing)
-                    exec.run("pactl set-sink-volume @DEFAULT_SINK@ " + Math.round(value) + "%")
+            spacing: Kirigami.Units.smallSpacing
+
+            RowLayout {
+                Layout.fillWidth: true
+                PlasmaComponents3.Label {
+                    text: i18n("Volume")
+                    color: "white"
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 5
+                }
+                PlasmaComponents3.Slider {
+                    id: volumeSlider
+                    Layout.fillWidth: true
+                    from: 0
+                    to: 100
+                    value: 75
+                    onMoved: {
+                        if (!root.syncing)
+                            exec.run("pactl set-sink-volume @DEFAULT_SINK@ " + Math.round(value) + "%")
+                    }
+                }
+                PlasmaComponents3.Label {
+                    text: Math.round(volumeSlider.value) + "%"
+                    color: root.accent
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5
+                    horizontalAlignment: Text.AlignRight
+                }
+            }
+
+            PlasmaComponents3.CheckBox {
+                id: muteBox
+                text: i18n("Mute")
+                onToggled: {
+                    if (!root.syncing)
+                        exec.run("pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
+                }
             }
         }
-        PlasmaComponents3.Label {
-            text: Math.round(volumeSlider.value) + "%"
-            color: "white"
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 3
-        }
     }
 
-    PlasmaComponents3.CheckBox {
-        id: muteBox
-        text: i18n("Mute")
-        onToggled: {
-            if (!root.syncing)
-                exec.run("pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
-        }
-    }
+    AccordionSection {
+        title: i18n("Input")
+        expanded: true
 
-    PlasmaComponents3.Label {
-        text: i18n("Input")
-        color: "white"
-        font.bold: true
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
-        PlasmaComponents3.Switch {
-            id: micSwitch
-            checked: true
-            onToggled: {
-                if (!root.syncing)
-                    exec.run("pactl set-source-mute @DEFAULT_SOURCE@ " + (checked ? "0" : "1"))
-            }
-        }
-        PlasmaComponents3.Label { text: i18n("Microphone"); color: "white" }
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
-        PlasmaComponents3.Label {
-            text: i18n("Input volume")
-            color: "white"
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 6
-        }
-        PlasmaComponents3.Slider {
-            id: micSlider
+        ColumnLayout {
             Layout.fillWidth: true
-            from: 0
-            to: 100
-            value: 60
-            onMoved: {
-                if (!root.syncing)
-                    exec.run("pactl set-source-volume @DEFAULT_SOURCE@ " + Math.round(value) + "%")
+            spacing: Kirigami.Units.smallSpacing
+
+            RowLayout {
+                Layout.fillWidth: true
+                PlasmaComponents3.Switch {
+                    id: micSwitch
+                    checked: true
+                    onToggled: {
+                        if (!root.syncing)
+                            exec.run("pactl set-source-mute @DEFAULT_SOURCE@ " + (checked ? "0" : "1"))
+                    }
+                }
+                PlasmaComponents3.Label { text: i18n("Microphone"); color: "white" }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                PlasmaComponents3.Label {
+                    text: i18n("Input volume")
+                    color: "white"
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 5
+                }
+                PlasmaComponents3.Slider {
+                    id: micSlider
+                    Layout.fillWidth: true
+                    from: 0
+                    to: 100
+                    value: 60
+                    onMoved: {
+                        if (!root.syncing)
+                            exec.run("pactl set-source-volume @DEFAULT_SOURCE@ " + Math.round(value) + "%")
+                    }
+                }
             }
         }
     }
@@ -131,10 +140,7 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         text: i18n("Bound to PulseAudio via pactl. Use Advanced for full device settings.")
-        color: "white"
-        opacity: 0.45
+        color: Qt.rgba(1, 1, 1, 0.4)
         font.pointSize: Kirigami.Theme.smallFont.pointSize
     }
-
-    Item { Layout.fillHeight: true }
 }
