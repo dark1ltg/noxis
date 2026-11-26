@@ -42,6 +42,16 @@ cat > "$SKEL/plasmarc" <<'EOF'
 name=breeze-dark
 EOF
 
+# Ensure KWin script for BR hot corner is enabled for new sessions
+if [ -f /usr/share/noxis/kwinrc ]; then
+  install -m 0644 /usr/share/noxis/kwinrc "$SKEL/kwinrc"
+elif [ -f "$ROOT/kwin/kwinrc" ]; then
+  install -m 0644 "$ROOT/kwin/kwinrc" "$SKEL/kwinrc"
+fi
+if [ -d /usr/share/kwin/scripts/noxis-hotcorner ] || [ -d "$ROOT/kwin/scripts/noxis-hotcorner" ]; then
+  :
+fi
+
 # Ensure mimeapps for skel
 if [ -f /etc/xdg/mimeapps.list ]; then
   install -d /etc/skel/.config
