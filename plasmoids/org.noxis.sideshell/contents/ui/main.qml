@@ -7,7 +7,6 @@ import org.kde.plasma.components as PlasmaComponents3
 PlasmoidItem {
     id: root
 
-    preferredRepresentation: fullRepresentation
     switchWidth: Kirigami.Units.gridUnit * 22
     switchHeight: Kirigami.Units.gridUnit * 32
 
@@ -36,14 +35,7 @@ PlasmoidItem {
             Qt.openUrlExternally("systemsettings://")
     }
 
-    compactRepresentation: PlasmaComponents3.ToolButton {
-        icon.name: "preferences-system"
-        text: i18n("Noxis")
-        display: PlasmaComponents3.AbstractButton.IconOnly
-        onClicked: root.expanded = !root.expanded
-        PlasmaComponents3.ToolTip { text: i18n("Noxis Control Center") }
-    }
-
+    // Define fullRepresentation before preferredRepresentation (Plasma 6).
     fullRepresentation: Item {
         // Tall panel like Deepin control center; content | rail
         Layout.minimumWidth: Kirigami.Units.gridUnit * 30
@@ -237,6 +229,16 @@ PlasmoidItem {
                 }
             }
         }
+    }
+
+    preferredRepresentation: fullRepresentation
+
+    compactRepresentation: PlasmaComponents3.ToolButton {
+        icon.name: "preferences-system"
+        text: i18n("Noxis")
+        display: PlasmaComponents3.AbstractButton.IconOnly
+        onClicked: root.expanded = !root.expanded
+        PlasmaComponents3.ToolTip { text: i18n("Noxis Control Center") }
     }
 
     Component { id: homePage; HomePage {} }
