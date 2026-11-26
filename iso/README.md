@@ -24,13 +24,21 @@ Build a Noxis live/install ISO from **Kubuntu 26.04 LTS** using Cubic or these h
 3. Ensure apt components include `main restricted universe multiverse`.
 4. Generate the ISO; rename to `noxis-26.04-amd64.iso`.
 
-## Scripted helper
+## Unattended remaster (this repo)
+
+```bash
+# Build .debs, then as root:
+sudo ./iso/scripts/remaster.sh /path/to/kubuntu-26.04.1-desktop-amd64.iso /path/to/workdir
+# → workdir/noxis-26.04.1-amd64.iso
+```
+
+Checklist-only helper:
 
 ```bash
 ./iso/scripts/remaster-stub.sh /path/to/kubuntu-26.04-desktop-amd64.iso
 ```
 
-That stub validates inputs and documents the remaster steps. Full unattended squashfs rewrite needs root and a Kubuntu ISO present on the build host.
+Requires root, `squashfs-tools`, `xorriso`, and network inside the chroot for APT/Vivaldi. Does not need an `iso9660` kernel module (uses `xorriso -osirrox`).
 
 ## Seed / purge lists
 

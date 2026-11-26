@@ -46,14 +46,13 @@ Cinelerra GG (on a 26.04 build host with sources cloned):
 
 ## Remaster the ISO
 
-1. Build `.deb`s with `make package`.
-2. Follow **[iso/README.md](iso/README.md)** (Cubic recommended).
-3. Or run the stub checklist:
-   ```bash
-   ./iso/scripts/remaster-stub.sh /path/to/kubuntu-26.04-desktop-amd64.iso
-   ```
+```bash
+make package
+sudo ./iso/scripts/remaster.sh /path/to/kubuntu-26.04.1-desktop-amd64.iso /path/to/workdir
+# → workdir/noxis-26.04.1-amd64.iso
+```
 
-Hooks under `iso/hooks/` purge Snap/replaced apps, add Vivaldi, seed defaults, and apply look-and-feel.
+Cubic + hooks under `iso/hooks/` also work; see **[iso/README.md](iso/README.md)**.
 
 ## Repo layout
 
