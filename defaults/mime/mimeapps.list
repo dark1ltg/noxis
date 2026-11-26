@@ -1,0 +1,22 @@
+[Default Applications]
+text/html=vivaldi-stable.desktop
+x-scheme-handler/http=vivaldi-stable.desktop
+x-scheme-handler/https=vivaldi-stable.desktop
+x-scheme-handler/about=vivaldi-stable.desktop
+x-scheme-handler/unknown=vivaldi-stable.desktop
+application/xhtml+xml=vivaldi-stable.desktop
+audio/mpeg=meridian.desktop
+audio/flac=meridian.desktop
+audio/ogg=meridian.desktop
+audio/x-wav=meridian.desktop
+video/mp4=vlc.desktop
+video/x-matroska=vlc.desktop
+video/webm=vlc.desktop
+video/mpeg=vlc.desktop
+application/vnd.debian.binary-package=gdebi.desktop
+application/x-deb=gdebi.desktop
+application/vnd.oasis.opendocument.text=org.calligra.words.desktop
+application/vnd.openxmlformats-officedocument.wordprocessingml.document=org.calligra.words.desktop
+application/vnd.oasis.opendocument.spreadsheet=org.calligra.sheets.desktop
+application/pdf=org.kde.okular.desktop
+inode/directory=org.kde.dolphin.desktop
