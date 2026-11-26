@@ -9,15 +9,14 @@ import org.kde.plasma.components as PlasmaComponents3
 PlasmoidItem {
     id: root
 
-    // Stay as a panel icon; the shell is a custom RightEdge Dialog, not the
-    // default AppletPopup (which would open beside the left panel).
+    // Panel icon opens a RightEdge Dialog (not the default AppletPopup).
     preferredRepresentation: compactRepresentation
     switchWidth: Kirigami.Units.gridUnit * 22
     switchHeight: Kirigami.Units.gridUnit * 32
     hideOnWindowDeactivate: true
 
     // Deepin-style control center: content pane + icon rail on the RIGHT.
-    // Rail = Good + Limited only. Advanced → System Settings (not on the rail).
+    // Full-height slide-out from the bottom-right / right screen edge.
     property int currentCategory: 0
     property bool shellOpen: false
     property bool collapsingDefaultPopup: false
@@ -26,9 +25,18 @@ PlasmoidItem {
     readonly property color paneBg: Qt.rgba(0.07, 0.08, 0.10, 0.96)
     readonly property color railBg: Qt.rgba(0.05, 0.06, 0.08, 0.98)
     readonly property int shellWidth: Kirigami.Units.gridUnit * 34
+
+    // Standalone (plasmawindowed / desktop) has no panel containment geometry.
+    readonly property bool standalone: {
+        if (!Plasmoid.containment)
+            return true
+        // Panel form factors are Horizontal / Vertical; Planar = desktop / windowed.
+        return Plasmoid.formFactor === PlasmaCore.Types.Planar
+    }
+
     readonly property int shellHeight: {
         if (Plasmoid.containment && Plasmoid.containment.screenGeometry)
-            return Plasmoid.containment.screenGeometry.height
+            return Math.max(Plasmoid.containment.screenGeometry.height, 1)
         if (typeof Screen !== "undefined" && Screen.height)
             return Screen.height
         return Kirigami.Units.gridUnit * 48
@@ -76,6 +84,12 @@ PlasmoidItem {
             edgeDialog.visible = root.shellOpen
     }
 
+    Component.onCompleted: {
+        // plasmawindowed / desktop: open the full-height slide-out immediately.
+        if (root.standalone)
+            Qt.callLater(function () { root.shellOpen = true })
+    }
+
     // Tiny stub so CompactApplet has a fullRepresentation; we never leave it open.
     fullRepresentation: Item {
         Layout.preferredWidth: 1
@@ -95,7 +109,7 @@ PlasmoidItem {
         PlasmaComponents3.ToolTip { text: i18n("Noxis Control Center") }
     }
 
-    // Full-height right-edge slide-out (KWin slide from RightEdge).
+    // Full-height right-edge slide-out (KWin slides from RightEdge / BR).
     PlasmaCore.Dialog {
         id: edgeDialog
         flags: Qt.WindowStaysOnTopHint
@@ -115,11 +129,16 @@ PlasmoidItem {
 
         function pinToRightEdge() {
             const containment = Plasmoid.containment
-            if (!containment || !containment.screenGeometry)
+            if (containment && containment.screenGeometry) {
+                const geom = containment.screenGeometry
+                edgeDialog.x = geom.x + geom.width - edgeDialog.width
+                edgeDialog.y = geom.y
                 return
-            const geom = containment.screenGeometry
-            edgeDialog.x = geom.x + geom.width - edgeDialog.width
-            edgeDialog.y = geom.y
+            }
+            if (typeof Screen !== "undefined" && Screen.width) {
+                edgeDialog.x = Screen.virtualX + Screen.width - edgeDialog.width
+                edgeDialog.y = Screen.virtualY
+            }
         }
 
         mainItem: SideShellBody {
