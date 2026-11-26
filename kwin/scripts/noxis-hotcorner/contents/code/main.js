@@ -1,4 +1,6 @@
-/* Noxis: bottom-right screen edge toggles org.noxis.sideshell */
+/* Noxis: bottom-right hot corner toggles org.noxis.sideshell.
+ * The plasmoid bridges `expanded` to a full-height RightEdge Dialog slide-out.
+ */
 function toggleSideShell() {
     callDBus(
         "org.kde.plasmashell",
