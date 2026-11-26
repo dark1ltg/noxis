@@ -8,7 +8,6 @@ vivaldi-stable
 calligra
 homebank
 gdebi
-gdebi-kde
 vlc
 # Codecs (Mint-style parity)
 kubuntu-restricted-extras
@@ -17,7 +16,7 @@ gstreamer1.0-plugins-ugly
 gstreamer1.0-plugins-bad
 # Fonts
 fonts-ubuntu
-fonts-ubuntu-mono
+# fonts-ubuntu-mono may be folded into fonts-ubuntu on 26.04; install if present
 # Discover without relying on Snap backends (backends purged separately)
 plasma-discover
 # Keep stock Plasma apps (Dolphin etc. come from kubuntu-desktop)
