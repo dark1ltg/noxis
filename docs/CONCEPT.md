@@ -1,6 +1,6 @@
 # Noxis — Distro Concept Write-up (for feedback)
 
-**Status:** Concept / planning only. Not built yet. Product name: **Noxis** (night-sky theme, same family as the **Meridian** music player default; replaces earlier working name Aurora). Looking for critique on product direction, defaults, and feasibility before implementation.
+**Status:** Build in progress. Product name: **Noxis** (night-sky theme, same family as the **Meridian** music player default; replaces earlier working name Aurora). Concept write-up kept for critique on product direction, defaults, and feasibility.
 
 **Repo:** https://github.com/dark1ltg/noxis (private)
 
@@ -143,6 +143,4 @@ Everything else Kubuntu ships by default that isn’t in the replace list — in
 
 ## Current status
 
-Planning complete enough to solicit feedback. **Implementation intentionally paused** until the concept is stress-tested externally.
-
-Share this document (`docs/CONCEPT.md`) for review. Please reply with notes against the questions and risks above.
+Build go-ahead received. Packaging, side shell, look-and-feel, and ISO remaster hooks live in this repo. Share this document for ongoing critique against the questions and risks above.
