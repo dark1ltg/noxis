@@ -1,0 +1,29 @@
+#!/usr/bin/make -f
+# Prefer scripts/build-debs.sh from the repo root for day-to-day builds.
+# This rules file supports dpkg-buildpackage when packaging/ is the source root
+# with sibling trees at ../plasmoids etc., or when SRC is set.
+SRC ?= ../..
+%:
+	dh $@
+
+override_dh_auto_install:
+	install -d debian/plasma-noxis-sideshell/usr/share/plasma/plasmoids
+	cp -a $(SRC)/plasmoids/org.noxis.sideshell \
+		debian/plasma-noxis-sideshell/usr/share/plasma/plasmoids/
+	install -d debian/noxis-look-and-feel/usr/share/plasma/look-and-feel
+	cp -a $(SRC)/look-and-feel/org.noxis.desktop \
+		debian/noxis-look-and-feel/usr/share/plasma/look-and-feel/
+	install -d debian/noxis-look-and-feel/usr/share/noxis
+	install -d debian/noxis-look-and-feel/usr/bin
+	install -m 0644 $(SRC)/kwin/kwinrc debian/noxis-look-and-feel/usr/share/noxis/kwinrc
+	install -m 0755 $(SRC)/kwin/noxis-hotcorner.sh \
+		debian/noxis-look-and-feel/usr/bin/noxis-hotcorner
+	install -d debian/noxis-default-apps/etc/xdg
+	install -d debian/noxis-default-apps/usr/share/noxis/seed
+	install -m 0644 $(SRC)/defaults/mime/mimeapps.list \
+		debian/noxis-default-apps/etc/xdg/mimeapps.list
+	install -m 0644 $(SRC)/defaults/seed/install.list $(SRC)/defaults/seed/purge.list \
+		debian/noxis-default-apps/usr/share/noxis/seed/
+	install -d debian/noxis-desktop/usr/share/doc/noxis-desktop
+	install -m 0644 $(SRC)/README.md debian/noxis-desktop/usr/share/doc/noxis-desktop/
+
