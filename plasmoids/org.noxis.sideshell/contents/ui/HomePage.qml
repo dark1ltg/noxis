@@ -97,54 +97,11 @@ ColumnLayout {
             columnSpacing: Kirigami.Units.smallSpacing
             rowSpacing: Kirigami.Units.smallSpacing
 
-            component ToggleCard: Rectangle {
-                id: card
-                property alias text: label.text
-                property string iconName: ""
-                property bool checked: false
-                signal toggled(bool checked)
-
-                Layout.fillWidth: true
-                Layout.preferredHeight: Kirigami.Units.gridUnit * 3.6
-                radius: 10
-                color: checked ? Qt.rgba(0.18, 0.81, 1.0, 0.22) : Qt.rgba(1, 1, 1, 0.06)
-                border.color: checked ? root.accent : Qt.rgba(1, 1, 1, 0.08)
-                border.width: checked ? 1.5 : 1
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: Kirigami.Units.largeSpacing
-                    spacing: Kirigami.Units.smallSpacing
-
-                    Kirigami.Icon {
-                        source: card.iconName
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 1.4
-                        Layout.preferredHeight: Layout.preferredWidth
-                        color: card.checked ? root.accent : "white"
-                    }
-                    PlasmaComponents3.Label {
-                        id: label
-                        Layout.fillWidth: true
-                        color: "white"
-                        wrapMode: Text.WordWrap
-                        font.pointSize: Kirigami.Theme.smallFont.pointSize * 1.05
-                    }
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        card.checked = !card.checked
-                        card.toggled(card.checked)
-                    }
-                }
-            }
-
             ToggleCard {
                 id: dndCard
                 text: i18n("Do Not Disturb")
                 iconName: "notifications-disabled"
+                accent: root.accent
                 onToggled: function(checked) {
                     if (root.dndPending)
                         return
@@ -161,6 +118,7 @@ ColumnLayout {
             ToggleCard {
                 text: i18n("Night Light")
                 iconName: "redshift-status-on"
+                accent: root.accent
                 onToggled: function(checked) {
                     const b = checked ? "true" : "false"
                     exec.run(
@@ -179,6 +137,7 @@ ColumnLayout {
             ToggleCard {
                 text: i18n("Wi‑Fi")
                 iconName: "network-wireless"
+                accent: root.accent
                 checked: true
                 onToggled: function(checked) {
                     exec.run("nmcli radio wifi " + (checked ? "on" : "off"))
@@ -187,6 +146,7 @@ ColumnLayout {
             ToggleCard {
                 text: i18n("Bluetooth")
                 iconName: "network-bluetooth"
+                accent: root.accent
                 checked: true
                 onToggled: function(checked) {
                     exec.run("bluetoothctl power " + (checked ? "on" : "off"))
