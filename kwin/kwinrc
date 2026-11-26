@@ -10,5 +10,5 @@ TitlebarDoubleClickCommand=Maximize
 [Plugins]
 noxis-hotcornerEnabled=true
 
-[Effect-overview]
-BorderActivate=9
+# Leave Overview screen-edge unset so BR stays available for Noxis hot corner
+# (do not set Effect-overview BorderActivate here).

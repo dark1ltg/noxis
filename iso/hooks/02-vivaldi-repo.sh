@@ -1,5 +1,6 @@
 #!/bin/bash
 # Add Vivaldi APT repository (official) and install vivaldi-stable.
+# Must succeed before Firefox is purged so MIME defaults stay valid.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
@@ -18,9 +19,7 @@ echo "deb [signed-by=$KEYRING arch=amd64] https://repo.vivaldi.com/archive/deb/ 
   > /etc/apt/sources.list.d/vivaldi.list
 
 apt-get update
-apt-get install -y vivaldi-stable || {
-  echo "WARN: vivaldi-stable install failed (network/repo). Continue without it." >&2
-  exit 0
-}
+apt-get install -y vivaldi-stable
+test -f /usr/share/applications/vivaldi-stable.desktop
 
 echo "02-vivaldi-repo: done"

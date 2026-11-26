@@ -1,4 +1,6 @@
-/* Pin the Noxis Side Shell window full-height to the right screen edge. */
+/* Pin the Noxis Side Shell window full-height to the right screen edge.
+ * Does not force keepAbove — that trapped users under always-on-top.
+ */
 const clients = workspace.windowList();
 for (let i = 0; i < clients.length; ++i) {
     const c = clients[i];
@@ -14,9 +16,7 @@ for (let i = 0; i < clients.length; ++i) {
             width: w,
             height: area.height
         };
-        c.keepAbove = true;
     } catch (e) {
-        // KWin API shape differs across 5/6 — best-effort geometry.
         try {
             const area = workspace.clientArea(KWin.MaximizeArea, c.screen, c.desktop);
             const w = Math.min(560, Math.floor(area.width * 0.32));

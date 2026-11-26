@@ -16,8 +16,10 @@ video/webm=vlc.desktop
 video/mpeg=vlc.desktop
 application/vnd.debian.binary-package=gdebi.desktop
 application/x-deb=gdebi.desktop
-application/vnd.oasis.opendocument.text=org.calligra.words.desktop
-application/vnd.openxmlformats-officedocument.wordprocessingml.document=org.calligra.words.desktop
-application/vnd.oasis.opendocument.spreadsheet=org.calligra.sheets.desktop
+# Calligra 25.x / Kubuntu 26.04 desktop IDs use the org.kde. prefix
+application/vnd.oasis.opendocument.text=org.kde.calligra.words.desktop
+application/vnd.openxmlformats-officedocument.wordprocessingml.document=org.kde.calligra.words.desktop
+application/vnd.oasis.opendocument.spreadsheet=org.kde.calligra.sheets.desktop
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=org.kde.calligra.sheets.desktop
 application/pdf=org.kde.okular.desktop
 inode/directory=org.kde.dolphin.desktop

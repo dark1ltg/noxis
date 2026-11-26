@@ -19,9 +19,12 @@ stage_pkg plasma-noxis-sideshell
 mkdir -p "$DIST/plasma-noxis-sideshell/usr/share/plasma/plasmoids"
 cp -a "$ROOT/plasmoids/org.noxis.sideshell" \
   "$DIST/plasma-noxis-sideshell/usr/share/plasma/plasmoids/"
+# Fail the package build if the plasmoid is incomplete
+test -f "$DIST/plasma-noxis-sideshell/usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json"
+test -f "$DIST/plasma-noxis-sideshell/usr/share/plasma/plasmoids/org.noxis.sideshell/contents/ui/main.qml"
 cat > "$DIST/plasma-noxis-sideshell/DEBIAN/control" <<EOF
 Package: plasma-noxis-sideshell
-Version: 0.1.8
+Version: 0.1.9
 Section: kde
 Priority: optional
 Architecture: all
@@ -30,7 +33,7 @@ Depends: plasma-workspace
 Description: Noxis Control Center side shell (Plasma plasmoid)
  Deepin-styled full-height right-edge slide-out with Raven Home and Advanced → System Settings.
 EOF
-dpkg-deb --build "$DIST/plasma-noxis-sideshell" "$DIST/plasma-noxis-sideshell_0.1.8_all.deb"
+dpkg-deb --build "$DIST/plasma-noxis-sideshell" "$DIST/plasma-noxis-sideshell_0.1.9_all.deb"
 
 # noxis-look-and-feel
 stage_pkg noxis-look-and-feel
@@ -53,38 +56,52 @@ if compgen -G "$ROOT/defaults/applications/*.desktop" > /dev/null; then
 fi
 install -m 0755 "$ROOT/defaults/bin/noxis-sideshell-launch" "$DIST/noxis-look-and-feel/usr/bin/noxis-sideshell-launch"
 install -m 0644 "$ROOT/defaults/kwin/pin-sideshell.js" "$DIST/noxis-look-and-feel/usr/share/noxis/pin-sideshell.js"
+# postinst: refuse to configure without the panel plasmoid
+cat > "$DIST/noxis-look-and-feel/DEBIAN/postinst" <<'EOF'
+#!/bin/sh
+set -e
+if [ ! -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json ]; then
+  echo "plasma-noxis-sideshell is required for org.noxis.desktop layout" >&2
+  exit 1
+fi
+# Drop legacy global kwinrc override from older Noxis remasters
+if [ -f /etc/xdg/kwinrc ] && grep -q 'noxis-hotcornerEnabled' /etc/xdg/kwinrc 2>/dev/null; then
+  rm -f /etc/xdg/kwinrc
+fi
+exit 0
+EOF
+chmod 0755 "$DIST/noxis-look-and-feel/DEBIAN/postinst"
 cat > "$DIST/noxis-look-and-feel/DEBIAN/control" <<EOF
 Package: noxis-look-and-feel
-Version: 0.1.4
+Version: 0.1.5
 Section: kde
 Priority: optional
 Architecture: all
 Maintainer: Noxis <noxis@localhost>
-Depends: plasma-noxis-sideshell, breeze, fonts-ubuntu
+Depends: plasma-noxis-sideshell (= 0.1.9), breeze, fonts-ubuntu
 Recommends: fonts-ubuntu-console
 Description: Noxis Plasma Look-and-Feel defaults
  Breeze Dark, Ubuntu fonts, left panel, KWin chrome, hot corner script.
 EOF
-dpkg-deb --build "$DIST/noxis-look-and-feel" "$DIST/noxis-look-and-feel_0.1.4_all.deb"
+dpkg-deb --build "$DIST/noxis-look-and-feel" "$DIST/noxis-look-and-feel_0.1.5_all.deb"
 
-# noxis-default-apps
+# noxis-default-apps — soft Depends so a missing seed app cannot brick the metapackage
 stage_pkg noxis-default-apps
 mkdir -p "$DIST/noxis-default-apps/etc/xdg" "$DIST/noxis-default-apps/usr/share/noxis/seed"
 install -m 0644 "$ROOT/defaults/mime/mimeapps.list" "$DIST/noxis-default-apps/etc/xdg/mimeapps.list"
 install -m 0644 "$ROOT/defaults/seed/"*.list "$DIST/noxis-default-apps/usr/share/noxis/seed/"
 cat > "$DIST/noxis-default-apps/DEBIAN/control" <<EOF
 Package: noxis-default-apps
-Version: 0.1.3
+Version: 0.1.4
 Section: metapackages
 Priority: optional
 Architecture: all
 Maintainer: Noxis <noxis@localhost>
-Depends: vlc, homebank
-Recommends: gdebi, calligra, kubuntu-restricted-extras
-Suggests: vivaldi-stable
+Depends: plasma-workspace
+Recommends: vlc, homebank, gdebi, calligra, kubuntu-restricted-extras, vivaldi-stable
 Description: Noxis default application MIME and seed policy
 EOF
-dpkg-deb --build "$DIST/noxis-default-apps" "$DIST/noxis-default-apps_0.1.3_all.deb"
+dpkg-deb --build "$DIST/noxis-default-apps" "$DIST/noxis-default-apps_0.1.4_all.deb"
 
 # noxis-desktop metapackage
 stage_pkg noxis-desktop
@@ -92,15 +109,15 @@ mkdir -p "$DIST/noxis-desktop/usr/share/doc/noxis-desktop"
 install -m 0644 "$ROOT/README.md" "$DIST/noxis-desktop/usr/share/doc/noxis-desktop/"
 cat > "$DIST/noxis-desktop/DEBIAN/control" <<EOF
 Package: noxis-desktop
-Version: 0.1.4
+Version: 0.1.5
 Section: metapackages
 Priority: optional
 Architecture: all
 Maintainer: Noxis <noxis@localhost>
-Depends: plasma-noxis-sideshell, noxis-look-and-feel, noxis-default-apps
+Depends: plasma-noxis-sideshell (= 0.1.9), noxis-look-and-feel (= 0.1.5), noxis-default-apps (= 0.1.4)
 Description: Noxis desktop metapackage
 EOF
-dpkg-deb --build "$DIST/noxis-desktop" "$DIST/noxis-desktop_0.1.4_all.deb"
+dpkg-deb --build "$DIST/noxis-desktop" "$DIST/noxis-desktop_0.1.5_all.deb"
 
 echo "Built packages in $DIST:"
 ls -la "$DIST"/*.deb

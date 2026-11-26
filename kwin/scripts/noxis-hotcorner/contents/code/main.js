@@ -1,6 +1,7 @@
-/* Noxis: bottom-right hot corner toggles org.noxis.sideshell on the panel
- * (expanded → RightEdge Dialog). For plasmawindowed-only sessions use the
- * noxis-hotcorner CLI, which also closes/launches that instance.
+/* Noxis: bottom-right hot corner toggles the panel Control Center
+ * (expanded → RightEdge Dialog). The CLI /usr/bin/noxis-hotcorner is the
+ * unified entry for panel + plasmawindowed; the panel path is what the
+ * Look-and-Feel layout always provides.
  */
 function toggleSideShell() {
     callDBus(

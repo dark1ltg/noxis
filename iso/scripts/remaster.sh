@@ -7,6 +7,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ISO_IN="${1:-}"
 WORKDIR="${2:-/agent/iso-build}"
 OUT_ISO="${NOXIS_OUT_ISO:-$WORKDIR/noxis-26.04.1-amd64.iso}"
+XORRISO_HELPER="$ROOT/iso/scripts/xorriso-from-source.py"
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "Run as root: sudo $0 <kubuntu.iso> [workdir]" >&2
@@ -15,6 +16,10 @@ fi
 if [ -z "$ISO_IN" ] || [ ! -f "$ISO_IN" ]; then
   echo "Usage: $0 /path/to/kubuntu-desktop-amd64.iso [workdir]" >&2
   exit 2
+fi
+if [ ! -f "$XORRISO_HELPER" ]; then
+  echo "Missing $XORRISO_HELPER" >&2
+  exit 3
 fi
 
 export DEBIAN_FRONTEND=noninteractive
@@ -69,9 +74,8 @@ cp /etc/resolv.conf "$EDIT/etc/resolv.conf"
 STAGE="$EDIT/tmp/noxis-stage"
 rm -rf "$STAGE"
 mkdir -p "$STAGE/dist" "$STAGE/repo"
-cp -a "$ROOT/dist"/*.deb "$STAGE/dist/" 2>/dev/null || true
+cp -a "$ROOT/dist"/*.deb "$STAGE/dist/"
 cp -a "$ROOT/iso" "$ROOT/defaults" "$ROOT/plasmoids" "$ROOT/look-and-feel" "$ROOT/kwin" "$ROOT/scripts" "$STAGE/repo/"
-# Point hooks at staged tree
 ln -sfn /tmp/noxis-stage/repo "$EDIT/tmp/noxis-repo"
 
 log "Installing Noxis packages inside chroot"
@@ -85,19 +89,46 @@ rm -f /etc/apt/sources.list.d/cdrom*.list /etc/apt/sources.list.d/*cdrom* 2>/dev
 find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -print0 2>/dev/null \
   | xargs -0 sed -i '/file:\/cdrom/d' 2>/dev/null || true
 
-apt-get update || true
+apt-get update
 
-# Local Noxis debs first
+# Pre-accept restricted extras / EULA prompts (noninteractive remaster)
+echo 'ti-lucid-msttcorefonts msttcorefonts/accepted-mscorefonts-eula select true' | debconf-set-selections
+echo 'ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true' | debconf-set-selections
+echo 'kubuntu-restricted-addons kubuntu-restricted-addons/accept-eula boolean true' | debconf-set-selections 2>/dev/null || true
+
+# --- Vivaldi BEFORE Firefox purge so MIME never points at a missing browser ---
+if ! command -v curl >/dev/null 2>&1; then
+  apt-get install -y curl ca-certificates gnupg
+fi
+KEYRING=/usr/share/keyrings/vivaldi-archive-keyring.gpg
+if [ ! -f "$KEYRING" ]; then
+  curl -fsSL https://repo.vivaldi.com/archive/linux_signing_key.pub | gpg --dearmor -o "$KEYRING"
+fi
+echo "deb [signed-by=$KEYRING arch=amd64] https://repo.vivaldi.com/archive/deb/ stable main" \
+  > /etc/apt/sources.list.d/vivaldi.list
+apt-get update
+apt-get install -y vivaldi-stable
+test -f /usr/share/applications/vivaldi-stable.desktop
+
+# Local Noxis debs — MUST succeed (no || true)
 shopt -s nullglob
 debs=(/tmp/noxis-stage/dist/*.deb)
-if [ ${#debs[@]} -gt 0 ]; then
-  apt-get install -y "${debs[@]}" || dpkg -i "${debs[@]}" || true
-  apt-get -f install -y || true
+if [ ${#debs[@]} -eq 0 ]; then
+  echo "ERROR: no Noxis .debs staged in /tmp/noxis-stage/dist" >&2
+  exit 10
 fi
+apt-get install -y "${debs[@]}"
+apt-get -f install -y
+dpkg --audit
 
-# Purge / seed / look-and-feel using staged hooks (paths rewritten)
+# Required plasmoid must exist for the Look-and-Feel panel layout
+test -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json
+test -d /usr/share/plasma/look-and-feel/org.noxis.desktop
+test -x /usr/bin/noxis-hotcorner
+
 REPO=/tmp/noxis-stage/repo
-# Inline purge from list (hooks assume repo relative paths)
+
+# Purge Snap stack + replaced apps (Firefox safe: Vivaldi already installed)
 while IFS= read -r line || [ -n "$line" ]; do
   [[ -z "$line" || "$line" =~ ^# ]] && continue
   apt-get purge -y "$line" 2>/dev/null || true
@@ -105,7 +136,7 @@ done < "$REPO/defaults/seed/purge.list"
 apt-get autoremove -y --purge || true
 rm -rf /snap /var/snap /var/lib/snapd /var/cache/snapd 2>/dev/null || true
 
-# Seed packages one-by-one so a missing name does not abort the rest
+# Seed packages one-by-one so a missing optional name does not abort
 while IFS= read -r line || [ -n "$line" ]; do
   [[ -z "$line" || "$line" =~ ^# ]] && continue
   case "$line" in
@@ -114,29 +145,22 @@ while IFS= read -r line || [ -n "$line" ]; do
   apt-get install -y "$line" || echo "WARN: seed skipped $line" >&2
 done < "$REPO/defaults/seed/install.list"
 
-# Vivaldi official repo (best-effort)
-if command -v curl >/dev/null 2>&1 || apt-get install -y curl ca-certificates gnupg; then
-  KEYRING=/usr/share/keyrings/vivaldi-archive-keyring.gpg
-  if [ ! -f "$KEYRING" ]; then
-    curl -fsSL https://repo.vivaldi.com/archive/linux_signing_key.pub | gpg --dearmor -o "$KEYRING" || true
-  fi
-  if [ -f "$KEYRING" ]; then
-    echo "deb [signed-by=$KEYRING arch=amd64] https://repo.vivaldi.com/archive/deb/ stable main" \
-      > /etc/apt/sources.list.d/vivaldi.list
-    apt-get update || true
-    apt-get install -y vivaldi-stable || true
-  fi
-fi
+# Re-assert Vivaldi still present after purge/autoremove
+test -f /usr/share/applications/vivaldi-stable.desktop
+test -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json
 
-# Look-and-feel / skel
-install -d /etc/xdg /etc/skel/.config
+# Look-and-feel / skel — do NOT write global /etc/xdg/kwinrc (session-wide chrome).
+# Defaults come from the Look-and-Feel package + per-user skel.
+install -d /etc/skel/.config
 if [ -f /usr/share/noxis/kwinrc ]; then
-  install -m 0644 /usr/share/noxis/kwinrc /etc/xdg/kwinrc
   install -m 0644 /usr/share/noxis/kwinrc /etc/skel/.config/kwinrc
 fi
 if [ -f /etc/xdg/mimeapps.list ]; then
   install -m 0644 /etc/xdg/mimeapps.list /etc/skel/.config/mimeapps.list
 fi
+# Remove any previously remastered global kwinrc override
+rm -f /etc/xdg/kwinrc
+
 cat > /etc/skel/.config/kdeglobals <<'EOF'
 [General]
 ColorScheme=BreezeDark
@@ -156,6 +180,11 @@ Theme=breeze-dark
 activeFont=Ubuntu Medium,10,-1,5,57,0,0,0,0,0
 EOF
 
+cat > /etc/skel/.config/plasmarc <<'EOF'
+[Theme]
+name=breeze-dark
+EOF
+
 # Branding crumbs
 mkdir -p /etc/noxis
 echo "Noxis 26.04.1" > /etc/noxis/issue
@@ -166,7 +195,6 @@ printf 'Noxis 26.04.1 LTS\n' > /etc/issue.net
 apt-get clean
 rm -rf /var/lib/apt/lists/* /tmp/noxis-stage /tmp/noxis-repo
 rm -f /etc/resolv.conf
-# restore typical live resolv stub if missing
 ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf 2>/dev/null || true
 CHROOT
 
@@ -175,7 +203,6 @@ trap - EXIT
 
 log "Rebuilding filesystem.squashfs"
 rm -f "$EXTRACT/casper/filesystem.squashfs"
-# Match common Ubuntu settings; xz is slow but smaller
 mksquashfs "$EDIT" "$EXTRACT/casper/filesystem.squashfs" \
   -comp xz -e boot -noappend -no-progress
 
@@ -187,38 +214,11 @@ log "Updating md5sum.txt"
   find . -type f -print0 | xargs -0 md5sum | grep -v 'boot.catalog' | grep -v './md5sum.txt' > md5sum.txt
 )
 
-# Volume label — reuse Kubuntu boot recipe with Noxis volume id
 VOLID="Noxis 26.04.1 LTS amd64"
-log "Writing hybrid ISO → $OUT_ISO"
+log "Writing hybrid ISO from source boot layout → $OUT_ISO"
 rm -f "$OUT_ISO"
-
-# Exact boot layout from: xorriso -indev <src> -report_system_area as_mkisofs
-# EFI partition interval is absolute blocks on the *source* ISO.
-xorriso -as mkisofs \
-  -r -V "$VOLID" \
-  -o "$OUT_ISO" \
-  -J -joliet-long \
-  -l \
-  --grub2-mbr --interval:local_fs:0s-15s:zero_mbrpt,zero_gpt:"$ISO_IN" \
-  --protective-msdos-label \
-  -partition_cyl_align off \
-  -partition_offset 16 \
-  --mbr-force-bootable \
-  -append_partition 2 28732ac11ff8d211ba4b00a0c93ec93b \
-      --interval:local_fs:9897224d-9907519d::"$ISO_IN" \
-  -appended_part_as_gpt \
-  -iso_mbr_part_type a2a0d0ebe5b9334487c068b6b72699c7 \
-  -c boot.catalog \
-  -b boot/grub/i386-pc/eltorito.img \
-  -no-emul-boot \
-  -boot-load-size 4 \
-  -boot-info-table \
-  --grub2-boot-info \
-  -eltorito-alt-boot \
-  -e '--interval:appended_partition_2_start_2474306s_size_10296d:all::' \
-  -no-emul-boot \
-  -boot-load-size 10296 \
-  "$EXTRACT" 2>"$WORKDIR/xorriso-build.log"
+python3 "$XORRISO_HELPER" "$ISO_IN" "$OUT_ISO" "$VOLID" "$EXTRACT" \
+  2>"$WORKDIR/xorriso-build.log"
 
 ls -lh "$OUT_ISO"
 sha256sum "$OUT_ISO" | tee "$OUT_ISO.sha256"

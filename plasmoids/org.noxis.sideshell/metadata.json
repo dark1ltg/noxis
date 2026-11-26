@@ -14,7 +14,7 @@
         "Id": "org.noxis.sideshell",
         "License": "GPL-2.0+",
         "Name": "Noxis Side Shell",
-        "Version": "0.1.8",
+        "Version": "0.1.9",
         "Website": "https://github.com/dark1ltg/noxis"
     },
     "X-Plasma-API-Minimum-Version": "6.0"
