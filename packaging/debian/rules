@@ -15,6 +15,9 @@ override_dh_auto_install:
 		debian/noxis-look-and-feel/usr/share/plasma/look-and-feel/
 	install -d debian/noxis-look-and-feel/usr/share/noxis
 	install -d debian/noxis-look-and-feel/usr/bin
+	install -d debian/noxis-look-and-feel/usr/share/kwin/scripts
+	cp -a $(SRC)/kwin/scripts/noxis-hotcorner \
+		debian/noxis-look-and-feel/usr/share/kwin/scripts/
 	install -m 0644 $(SRC)/kwin/kwinrc debian/noxis-look-and-feel/usr/share/noxis/kwinrc
 	install -m 0755 $(SRC)/kwin/noxis-hotcorner.sh \
 		debian/noxis-look-and-feel/usr/bin/noxis-hotcorner

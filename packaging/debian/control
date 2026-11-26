@@ -16,20 +16,21 @@ Description: Noxis Control Center side shell (Plasma plasmoid)
 
 Package: noxis-look-and-feel
 Architecture: all
-Depends: plasma-noxis-sideshell, breeze, breeze-icon-theme, fonts-ubuntu, fonts-ubuntu-mono
+Depends: plasma-noxis-sideshell, breeze, breeze-icon-theme, fonts-ubuntu
+Recommends: fonts-ubuntu-console
 Description: Noxis Plasma Look-and-Feel defaults
  Breeze Dark, Ubuntu fonts, left panel layout, KWin titlebar
- (left minimize/close, double-click maximize), hot-corner helper.
+ (left minimize/close, double-click maximize), hot-corner KWin script.
 
 Package: noxis-default-apps
 Architecture: all
-Depends: vlc, homebank, gdebi | gdebi-kde, calligra, fonts-ubuntu
+Depends: vlc, homebank, gdebi, calligra, fonts-ubuntu
 Recommends: kubuntu-restricted-extras, gstreamer1.0-libav, gstreamer1.0-plugins-ugly
 Suggests: vivaldi-stable
 Description: Noxis default application policy
  MIME defaults and recommends for Vivaldi, Calligra, VLC, Homebank,
- GDebi, codecs. Meridian, AppGrid, and Cinelerra GG are documented
- for vendoring when not in the archive.
+ GDebi, codecs. Meridian (audio default once packaged), AppGrid, and
+ Cinelerra GG are documented for vendoring when not in the archive.
 
 Package: noxis-desktop
 Architecture: all

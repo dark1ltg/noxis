@@ -23,3 +23,6 @@ theme=Breeze
 
 [kwinrc][Windows]
 TitlebarDoubleClickCommand=Maximize
+
+[kwinrc][Plugins]
+noxis-hotcornerEnabled=true
