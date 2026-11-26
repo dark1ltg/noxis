@@ -1,6 +1,7 @@
 #!/bin/sh
 # Manual/CLI toggle for the Noxis side shell (panel button / debugging).
 # BR hot corner is handled by the KWin script kwin/scripts/noxis-hotcorner.
+# Toggling `expanded` is bridged in main.qml to the RightEdge slide-out Dialog.
 set -e
 SCRIPT='var panelsList = panels(); for (var i = 0; i < panelsList.length; ++i) { var widgets = panelsList[i].widgets(); for (var j = 0; j < widgets.length; ++j) { if (widgets[j].type === "org.noxis.sideshell") { widgets[j].expanded = !widgets[j].expanded; quit(); } } }'
 
