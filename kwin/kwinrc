@@ -7,9 +7,8 @@ theme=Breeze
 [Windows]
 TitlebarDoubleClickCommand=Maximize
 
+[Plugins]
+noxis-hotcornerEnabled=true
+
 [Effect-overview]
 BorderActivate=9
-
-[ElectricBorders]
-# Bottom-right corner triggers custom script via noxis-hotcorner helper
-BottomRight=NoxisSideShell
