@@ -21,16 +21,16 @@ cp -a "$ROOT/plasmoids/org.noxis.sideshell" \
   "$DIST/plasma-noxis-sideshell/usr/share/plasma/plasmoids/"
 cat > "$DIST/plasma-noxis-sideshell/DEBIAN/control" <<EOF
 Package: plasma-noxis-sideshell
-Version: 0.1.1
+Version: 0.1.3
 Section: kde
 Priority: optional
 Architecture: all
 Maintainer: Noxis <noxis@localhost>
 Depends: plasma-workspace
 Description: Noxis Control Center side shell (Plasma plasmoid)
- Deepin-styled side shell with Raven Home and Advanced → System Settings.
+ Deepin-styled right-rail control center with Raven Home and Advanced → System Settings.
 EOF
-dpkg-deb --build "$DIST/plasma-noxis-sideshell" "$DIST/plasma-noxis-sideshell_0.1.1_all.deb"
+dpkg-deb --build "$DIST/plasma-noxis-sideshell" "$DIST/plasma-noxis-sideshell_0.1.3_all.deb"
 
 # noxis-look-and-feel
 stage_pkg noxis-look-and-feel
@@ -45,7 +45,7 @@ install -m 0644 "$ROOT/kwin/kwinrc" "$DIST/noxis-look-and-feel/usr/share/noxis/k
 install -m 0755 "$ROOT/kwin/noxis-hotcorner.sh" "$DIST/noxis-look-and-feel/usr/bin/noxis-hotcorner"
 cat > "$DIST/noxis-look-and-feel/DEBIAN/control" <<EOF
 Package: noxis-look-and-feel
-Version: 0.1.1
+Version: 0.1.2
 Section: kde
 Priority: optional
 Architecture: all
@@ -64,7 +64,7 @@ install -m 0644 "$ROOT/defaults/mime/mimeapps.list" "$DIST/noxis-default-apps/et
 install -m 0644 "$ROOT/defaults/seed/"*.list "$DIST/noxis-default-apps/usr/share/noxis/seed/"
 cat > "$DIST/noxis-default-apps/DEBIAN/control" <<EOF
 Package: noxis-default-apps
-Version: 0.1.1
+Version: 0.1.2
 Section: metapackages
 Priority: optional
 Architecture: all
@@ -82,7 +82,7 @@ mkdir -p "$DIST/noxis-desktop/usr/share/doc/noxis-desktop"
 install -m 0644 "$ROOT/README.md" "$DIST/noxis-desktop/usr/share/doc/noxis-desktop/"
 cat > "$DIST/noxis-desktop/DEBIAN/control" <<EOF
 Package: noxis-desktop
-Version: 0.1.1
+Version: 0.1.2
 Section: metapackages
 Priority: optional
 Architecture: all
