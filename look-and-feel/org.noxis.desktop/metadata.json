@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [ { "Name": "Noxis" } ],
+        "Description": "Noxis desktop defaults: Breeze Dark, Ubuntu fonts, left panel",
+        "Id": "org.noxis.desktop",
+        "Name": "Noxis",
+        "Website": "https://github.com/dark1ltg/noxis"
+    },
+    "X-Plasma-APIVersion": "2"
+}
