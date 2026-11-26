@@ -1,0 +1,24 @@
+# Remove from base image (named replacements + Snap stack)
+firefox
+firefox-locale-en
+libreoffice
+libreoffice-core
+libreoffice-writer
+libreoffice-calc
+libreoffice-impress
+libreoffice-draw
+libreoffice-math
+libreoffice-kde
+libreoffice-plasma
+elisa
+dragonplayer
+kdenlive
+# Snap stack — not present on Noxis base at all
+snapd
+snap-store
+gnome-software-plugin-snap
+plasma-discover-backend-snap
+# Flatpak / AppImage helpers (omit from base; not blocked)
+flatpak
+plasma-discover-backend-flatpak
+appimagelauncher
