@@ -1,0 +1,12 @@
+Cinelerra GG Infinity
+=====================
+
+Upstream: https://www.cinelerra-gg.org/
+Preferred git: https://git.cinelerra-gg.org/goodguy/cinelerra.git
+
+Noxis ships Cinelerra as a native .deb built from source for Ubuntu 26.04
+(Resolute), not as an AppImage.
+
+Build helper: ../../scripts/build-cinelerra-deb.sh
+
+Place built artifacts under ../debs/ or repo dist/.

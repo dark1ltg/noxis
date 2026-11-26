@@ -1,0 +1,9 @@
+Meridian (music player)
+=======================
+
+Replacement for Elisa on the Noxis base image.
+
+When a suitable Ubuntu/Kubuntu package is unavailable, vendor a .deb here
+and add it under defaults/vendor/debs/ for iso/hooks/03-seed-defaults.sh.
+
+Document the exact upstream URL and version when packaging.
