@@ -1,22 +1,44 @@
 # Noxis
 
-**Noxis** is a private Kubuntu 26.04 LTS remix: APT-first Plasma desktop with a Deepin-styled side shell, curated defaults, and no Snap stack on the base image.
+**Noxis** is a planned **Kubuntu 26.04 LTS** remix: APT-first Plasma desktop with a Deepin-styled side shell, curated defaults, and **no Snap stack** on the base image (without Mint-style blocking).
 
-## Status
+> **Private repo:** https://github.com/dark1ltg/noxis
 
-Private / early development. Source of truth for packaging and the `org.noxis.sideshell` plasmoid lives here.
+## Start here for feedback
 
-## Highlights (planned)
+The shareable concept write-up lives in:
 
-- Plasma-first side shell (Good / Limited controls in-sidebar; one **Advanced** button opens System Settings)
-- Left start panel, Breeze Dark, Ubuntu fonts, left min/close window buttons
-- Defaults: Vivaldi, AppGrid, Meridian, VLC, Cinelerra GG (built as `.deb`), Calligra, Homebank, GDebi, media codecs
-- No `snapd` / Snap Store / snap apps / Discover Snap backend on the base image (not blocked for later install)
+- **[docs/CONCEPT.md](docs/CONCEPT.md)** — full product / desktop / defaults write-up for outside critique  
+- **[docs/FEEDBACK.md](docs/FEEDBACK.md)** — how to collect reviews and the build decision gate  
 
-## Layout
+**Implementation is paused** until feedback is in and Matt gives an explicit build go-ahead.
 
-- `plasmoids/org.noxis.sideshell/` — Control Center–style Plasma plasmoid
-- More packages (look-and-feel, defaults, ISO remaster) landing as development continues
+## Locked direction (summary)
+
+| Area | Choice |
+|------|--------|
+| Base | Kubuntu 26.04 LTS (Resolute), Plasma 6 |
+| Theme | Breeze Dark + Ubuntu / Ubuntu Mono fonts |
+| Panel | Left start panel |
+| Windows | Left min/close only; double-click titlebar maximizes |
+| Side shell | Plasma QML plasmoid; Good/Limited in-rail; one **Advanced** → System Settings; Handoff not on rail |
+| Browser | Vivaldi (strip Firefox) |
+| Office | Calligra (strip LibreOffice) |
+| Music / video | Meridian / VLC |
+| Video editor | Cinelerra GG Infinity (build `.deb` from source) |
+| Store | AppGrid default; Discover stays (no Snap backend) |
+| Other adds | Homebank, GDebi, Mint-style codecs |
+| File manager | Dolphin (unchanged) |
+| Snap/Flatpak/AppImage | Not on base; not blocked |
+
+## Repo layout (early)
+
+```
+docs/           Concept write-up + feedback intake
+plasmoids/      org.noxis.sideshell (scaffold)
+```
+
+Further packages (look-and-feel, defaults, ISO remaster) land after build go-ahead.
 
 ## License
 
