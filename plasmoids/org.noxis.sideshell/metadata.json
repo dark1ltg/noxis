@@ -1,0 +1,23 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "noxis@localhost",
+                "Name": "Noxis"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Deepin-inspired Control Center side shell with Raven Home glanceables",
+        "Icon": "preferences-system",
+        "Id": "org.noxis.sideshell",
+        "Name": "Noxis Side Shell",
+        "Version": "0.1.0",
+        "Website": "https://github.com/dark1ltg/noxis"
+    },
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-MainScript": "ui/main.qml",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.launchermenu"
+    ],
+    "KPackageStructure": "Plasma/Applet"
+}

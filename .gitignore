@@ -1,0 +1,13 @@
+*.iso
+*.img
+*.deb
+*.dsc
+*.changes
+*.buildinfo
+*.tar.*
+iso/work/
+iso/cache/
+*.AppImage
+.DS_Store
+*~
+*.swp
