@@ -7,8 +7,10 @@ Exiting this process tells start-kubuntu-live-env to launch startplasma-wayland.
 
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import time
 
 from PyQt6.QtCore import QProcess, QSize, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QIcon, QKeySequence, QLinearGradient, QPainter, QPixmap, QShortcut
@@ -615,37 +617,88 @@ class NoxisInstallerPrompt(QWidget):
         self.cards_container.show()
         self.cards_container.setEnabled(True)
 
+    def _exit_to_desktop(self):
+        QApplication.quit()
+
     def _on_try_clicked(self):
         if self._installing:
             return
-        QApplication.quit()
+        self._exit_to_desktop()
 
     def _on_install_clicked(self):
         if self._installing:
             return
         self._installing = True
+        self._install_started_at = time.monotonic()
         self.cards_container.hide()
         self.status_title.setText("Launching Noxis Installer...")
         self.status_sub.setText("Follow the installer window to install Noxis 26.04.1 LTS on your disk.")
         self.status_container.show()
 
+        # Drop fullscreen state so the XWayland Calamares window always stacks on top
+        self.showMaximized()
+        self.lower()
+
+        # Authorize root on XWayland before launching Calamares via sudo-rs
+        # (Ubuntu 26.04 sudo-rs ignores -E, so pass display env vars explicitly).
+        display = os.environ.get("DISPLAY") or ":0"
+        if shutil.which("xhost"):
+            subprocess.run(
+                ["xhost", "+si:localuser:root"],
+                env={**os.environ, "DISPLAY": display},
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+                check=False,
+            )
+
+        env_args = ["env", f"DISPLAY={display}", "QT_QPA_PLATFORM=xcb", "QT_QPA_PLATFORMTHEME=kde"]
+        for key in ("XAUTHORITY", "LANG", "LANGUAGE", "LC_ALL"):
+            val = os.environ.get(key)
+            if val:
+                env_args.append(f"{key}={val}")
+
+        launcher = "/usr/bin/calamares-launch-normal" if os.path.isfile("/usr/bin/calamares-launch-normal") else "calamares"
+        launcher_args = [launcher] if launcher.endswith("calamares-launch-normal") else [launcher, "-D8"]
+
         proc = QProcess(self)
+        proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         proc.finished.connect(self._on_installer_finished)
         proc.errorOccurred.connect(self._on_installer_error)
         self._installer_proc = proc
+        proc.start("sudo", env_args + launcher_args)
 
-        if os.path.isfile("/usr/bin/calamares-launch-normal"):
-            proc.start("sudo", ["-E", "/usr/bin/calamares-launch-normal"])
-        else:
-            proc.start("sudo", ["-E", "calamares", "-D8"])
-
-    def _on_installer_finished(self, _exit_code: int, _exit_status):
-        QApplication.quit()
+    def _on_installer_finished(self, exit_code: int, exit_status):
+        elapsed = time.monotonic() - getattr(self, "_install_started_at", 0.0)
+        output = ""
+        if self._installer_proc:
+            try:
+                output = bytes(self._installer_proc.readAllStandardOutput()).decode("utf-8", errors="replace").strip()
+            except Exception:
+                output = ""
+        if (exit_code != 0 or exit_status != QProcess.ExitStatus.NormalExit) and elapsed < 4.0:
+            self._installing = False
+            self.status_container.hide()
+            self.cards_container.show()
+            self.showFullScreen()
+            self.raise_()
+            tail = "\n".join(output.splitlines()[-8:]) if output else f"Exit code {exit_code}"
+            QMessageBox.warning(
+                self,
+                "Noxis Installer",
+                "The Noxis Installer exited unexpectedly before opening.\n\n"
+                f"{tail}\n\n"
+                "You can click 'Try Noxis' to enter the live desktop and launch the installer from there.",
+            )
+            return
+        self._exit_to_desktop()
 
     def _on_installer_error(self, _err):
         self._installing = False
         self.status_container.hide()
         self.cards_container.show()
+        self.showFullScreen()
+        self.raise_()
         QMessageBox.warning(
             self,
             "Noxis Installer",
@@ -654,13 +707,29 @@ class NoxisInstallerPrompt(QWidget):
 
     def _on_escape(self):
         if not self._installing:
-            QApplication.quit()
+            self._exit_to_desktop()
 
     def closeEvent(self, event):
         if self._installing and self._installer_proc and self._installer_proc.state() != QProcess.ProcessState.NotRunning:
             event.ignore()
             return
         event.accept()
+
+
+def _terminate_standalone_kwin_parent() -> None:
+    """If launched under kwin_wayland without --exit-with-session, stop kwin_wayland
+    so start-kubuntu-live-env proceeds to startplasma-wayland instead of sitting
+    on a blank compositor screen."""
+    try:
+        ppid = os.getppid()
+        if ppid <= 1:
+            return
+        with open(f"/proc/{ppid}/cmdline", "rb") as fh:
+            cmdline = fh.read().decode("utf-8", errors="replace")
+        if "kwin_wayland" in cmdline and "--exit-with-session" not in cmdline:
+            os.kill(ppid, signal.SIGTERM)
+    except Exception:
+        pass
 
 
 def main():
@@ -673,7 +742,9 @@ def main():
             break
     win = NoxisInstallerPrompt()
     win.showFullScreen()
-    sys.exit(app.exec())
+    rc = app.exec()
+    _terminate_standalone_kwin_parent()
+    sys.exit(rc)
 
 
 if __name__ == "__main__":

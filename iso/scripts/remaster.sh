@@ -364,7 +364,7 @@ Version=1.0
 Name=Install Noxis 26.04 LTS
 GenericName=Noxis System Installer
 Comment=Install Noxis 26.04.1 LTS onto your computer
-Exec=sudo -E /usr/bin/calamares-launch-normal
+Exec=/bin/sh -c '/usr/bin/xhost +si:localuser:root >/dev/null 2>&1; exec sudo env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="$XAUTHORITY" QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=kde /usr/bin/calamares-launch-normal'
 Icon=noxis-logo
 Terminal=false
 Categories=Qt;System;
@@ -380,7 +380,7 @@ Version=1.0
 Name=Install Noxis 26.04 LTS
 GenericName=Noxis System Installer
 Comment=Install Noxis 26.04.1 LTS onto your computer
-Exec=sudo -E /usr/bin/calamares-launch-normal
+Exec=/bin/sh -c '/usr/bin/xhost +si:localuser:root >/dev/null 2>&1; exec sudo env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="$XAUTHORITY" QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=kde /usr/bin/calamares-launch-normal'
 Icon=noxis-logo
 Terminal=false
 Categories=Qt;System;
@@ -395,12 +395,21 @@ if [ -f /usr/share/applications/calamares-launch-oem.desktop ]; then
     /usr/share/applications/calamares-launch-oem.desktop
 fi
 
+# Allow sudo-rs to pass display/Qt env vars when launching Calamares
+cat > /etc/sudoers.d/noxis-calamares <<'EOF'
+Defaults env_keep += "DISPLAY XAUTHORITY QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME"
+EOF
+chmod 0440 /etc/sudoers.d/noxis-calamares
+
 # Replace Kubuntu live welcome prompt ("Try or Install Kubuntu") with Noxis prompt
+# Use --exit-with-session so kwin_wayland cleanly exits when the prompt closes
+# and hands off immediately to startplasma-wayland.
 if [ -x /usr/bin/noxis-installer-prompt ]; then
   if [ -f /usr/libexec/start-kubuntu-live-env ]; then
     sed -i \
       -e 's/Starts the Kubuntu Live Environment/Starts the Noxis Live Environment/g' \
-      -e 's/kubuntu-installer-prompt/\/usr\/bin\/noxis-installer-prompt/g' \
+      -e 's|kwin_wayland --xwayland --no-lockscreen kubuntu-installer-prompt|kwin_wayland --xwayland --no-lockscreen --exit-with-session="/usr/bin/noxis-installer-prompt"|g' \
+      -e 's|kwin_wayland --xwayland --no-lockscreen /usr/bin/calamares-launch-oem|kwin_wayland --xwayland --no-lockscreen --exit-with-session="/usr/bin/calamares-launch-oem"|g' \
       /usr/libexec/start-kubuntu-live-env
   fi
   if [ -f /usr/share/wayland-sessions/kubuntu-live-environment.desktop ]; then
