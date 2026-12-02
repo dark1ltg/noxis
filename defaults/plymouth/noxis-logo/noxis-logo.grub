@@ -1,0 +1,11 @@
+if background_color 0,0,0; then
+  clear
+fi
+
+color_normal=light-gray/black
+color_highlight=black/light-cyan
+
+if [ -e ${prefix}/themes/noxis-logo/theme.txt ]; then
+  insmod png
+  theme=${prefix}/themes/noxis-logo/theme.txt
+fi

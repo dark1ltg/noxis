@@ -6,7 +6,7 @@
         "Icon": "preferences-system",
         "Id": "noxis-hotcorner",
         "Name": "Noxis Hot Corner",
-        "Version": "0.2.6",
+        "Version": "0.2.7",
         "Website": "https://github.com/dark1ltg/noxis"
     },
     "X-Plasma-API": "javascript",

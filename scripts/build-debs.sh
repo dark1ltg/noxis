@@ -68,6 +68,13 @@ mkdir -p "$DIST/noxis-look-and-feel/usr/share/dbus-1/services"
 mkdir -p "$DIST/noxis-look-and-feel/etc/xdg" "$DIST/noxis-look-and-feel/etc/xdg/autostart"
 mkdir -p "$DIST/noxis-look-and-feel/etc/sddm.conf.d" "$DIST/noxis-look-and-feel/etc/skel/.config"
 mkdir -p "$DIST/noxis-look-and-feel/usr/share/applications"
+mkdir -p "$DIST/noxis-look-and-feel/usr/share/icons/hicolor/scalable/apps"
+mkdir -p "$DIST/noxis-look-and-feel/usr/share/icons/hicolor/scalable/places"
+mkdir -p "$DIST/noxis-look-and-feel/usr/share/pixmaps"
+mkdir -p "$DIST/noxis-look-and-feel/usr/share/plymouth/themes"
+mkdir -p "$DIST/noxis-look-and-feel/usr/share/konsole"
+mkdir -p "$DIST/noxis-look-and-feel/usr/share/sddm/themes/breeze"
+mkdir -p "$DIST/noxis-look-and-feel/usr/share/noxis/calamares-branding"
 cp -a "$ROOT/look-and-feel/org.noxis.desktop" \
   "$DIST/noxis-look-and-feel/usr/share/plasma/look-and-feel/"
 cp -a "$ROOT/kwin/scripts/noxis-hotcorner" \
@@ -77,10 +84,23 @@ install -m 0644 "$ROOT/kwin/kwinrc" "$DIST/noxis-look-and-feel/etc/skel/.config/
 install -m 0755 "$ROOT/kwin/noxis-hotcorner.sh" "$DIST/noxis-look-and-feel/usr/bin/noxis-hotcorner"
 install -m 0755 "$ROOT/defaults/bin/noxis-sideshell-launch" "$DIST/noxis-look-and-feel/usr/bin/noxis-sideshell-launch"
 install -m 0755 "$ROOT/defaults/bin/noxis-sideshell-dbus" "$DIST/noxis-look-and-feel/usr/bin/noxis-sideshell-dbus"
+install -m 0755 "$ROOT/defaults/bin/noxis-installer-prompt" "$DIST/noxis-look-and-feel/usr/bin/noxis-installer-prompt"
 install -m 0644 "$ROOT/defaults/dbus-1/services/org.noxis.SideShell.service" \
   "$DIST/noxis-look-and-feel/usr/share/dbus-1/services/org.noxis.SideShell.service"
 install -m 0644 "$ROOT/defaults/kwin/pin-sideshell.js" "$DIST/noxis-look-and-feel/usr/share/noxis/pin-sideshell.js"
 install -m 0644 "$ROOT/defaults/branding/noxis-logo.svg" "$DIST/noxis-look-and-feel/usr/share/noxis/noxis-logo.svg"
+install -m 0644 "$ROOT/defaults/branding/noxis-logo-512.png" "$DIST/noxis-look-and-feel/usr/share/noxis/noxis-logo-512.png"
+install -m 0644 "$ROOT/defaults/branding/noxis-logo-86.png" "$DIST/noxis-look-and-feel/usr/share/noxis/noxis-logo-86.png"
+install -m 0644 "$ROOT/defaults/branding/noxis-start-here.svg" "$DIST/noxis-look-and-feel/usr/share/noxis/noxis-start-here.svg"
+install -m 0644 "$ROOT/defaults/branding/noxis-login-bg.png" "$DIST/noxis-look-and-feel/usr/share/noxis/noxis-login-bg.png"
+install -m 0644 "$ROOT/defaults/branding/noxis-logo.svg" "$DIST/noxis-look-and-feel/usr/share/icons/hicolor/scalable/apps/noxis-logo.svg"
+install -m 0644 "$ROOT/defaults/branding/noxis-start-here.svg" "$DIST/noxis-look-and-feel/usr/share/icons/hicolor/scalable/places/start-here-noxis.svg"
+install -m 0644 "$ROOT/defaults/branding/noxis-logo-512.png" "$DIST/noxis-look-and-feel/usr/share/pixmaps/noxis-logo.png"
+cp -a "$ROOT/defaults/plymouth/noxis-logo" "$DIST/noxis-look-and-feel/usr/share/plymouth/themes/"
+cp -a "$ROOT/defaults/plymouth/noxis-text" "$DIST/noxis-look-and-feel/usr/share/plymouth/themes/"
+cp -a "$ROOT/defaults/calamares/branding/noxis/." "$DIST/noxis-look-and-feel/usr/share/noxis/calamares-branding/"
+install -m 0644 "$ROOT/defaults/konsole/Noxis.profile" "$DIST/noxis-look-and-feel/usr/share/konsole/Noxis.profile"
+install -m 0644 "$ROOT/defaults/sddm/theme.conf.user" "$DIST/noxis-look-and-feel/usr/share/sddm/themes/breeze/theme.conf.user"
 install -m 0644 "$ROOT/defaults/xdg/kdeglobals" "$DIST/noxis-look-and-feel/usr/share/noxis/kdeglobals.in"
 install -m 0644 "$ROOT/defaults/xdg/kcm-about-distrorc" "$DIST/noxis-look-and-feel/usr/share/noxis/kcm-about-distrorc.in"
 install -m 0644 "$ROOT/defaults/xdg/kicker-extra-favoritesrc" "$DIST/noxis-look-and-feel/usr/share/noxis/kicker-extra-favoritesrc.in"
@@ -89,6 +109,8 @@ install -m 0644 \
   "$ROOT/defaults/xdg/kded5rc" \
   "$ROOT/defaults/xdg/plasma-welcomerc" \
   "$ROOT/defaults/xdg/kscreenlockerrc" \
+  "$ROOT/defaults/xdg/ksplashrc" \
+  "$ROOT/defaults/xdg/konsolerc" \
   "$DIST/noxis-look-and-feel/etc/xdg/"
 install -m 0644 "$ROOT/defaults/sddm/30-noxis.conf" \
   "$DIST/noxis-look-and-feel/etc/sddm.conf.d/30-noxis.conf"

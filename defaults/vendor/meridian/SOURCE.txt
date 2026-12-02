@@ -1,9 +1,11 @@
 Meridian (music player)
 =======================
 
-Replacement for Elisa on the Noxis base image.
+Upstream: https://github.com/dark1ltg/Meridian
+Version:  v1.3.6 (meridian_1.3.6-1_all.deb)
 
-When a suitable Ubuntu/Kubuntu package is unavailable, vendor a .deb here
-and add it under defaults/vendor/debs/ for iso/hooks/03-seed-defaults.sh.
+Offline mood-map local music player replacing Elisa on the Noxis base image.
+Packaged natively as a Debian package against Ubuntu 26.04 PySide6, Mutagen,
+NumPy, FFmpeg, and optional Aubio (no AppImage / FUSE required).
 
-Document the exact upstream URL and version when packaging.
+Built by scripts/build-vendor-debs.sh into dist/vendor/.

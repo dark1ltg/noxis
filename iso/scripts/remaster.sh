@@ -30,13 +30,14 @@ LOG="$WORKDIR/remaster.log"
 
 log() { echo "[noxis-remaster] $*" | tee -a "$LOG"; }
 
-# Always rebuild Noxis .debs from the current source tree so stale dist/*.deb
-# packages from an earlier run are never shipped.
-log "Building fresh Noxis .debs"
+# Always rebuild Noxis .debs and fetch/build vendor .debs (AppGrid, Meridian, Cinelerra-GG)
+log "Building fresh Noxis .debs & vendor .debs"
 if [ -n "${SUDO_USER:-}" ] && id "${SUDO_USER}" >/dev/null 2>&1; then
   sudo -u "${SUDO_USER}" "$ROOT/scripts/build-debs.sh"
+  sudo -u "${SUDO_USER}" "$ROOT/scripts/build-vendor-debs.sh"
 else
   "$ROOT/scripts/build-debs.sh"
+  "$ROOT/scripts/build-vendor-debs.sh"
 fi
 
 # Safe teardown of any leftover chroot mounts under $EDIT (e.g. after SIGKILL).
@@ -110,11 +111,12 @@ mount -t tmpfs tmpfs "$EDIT/run"
 rm -f "$EDIT/etc/resolv.conf"
 cp /etc/resolv.conf "$EDIT/etc/resolv.conf"
 
-# Stage Noxis assets + debs into chroot
+# Stage Noxis assets + debs + vendor debs into chroot
 STAGE="$EDIT/tmp/noxis-stage"
 rm -rf "$STAGE"
-mkdir -p "$STAGE/dist" "$STAGE/repo"
+mkdir -p "$STAGE/dist" "$STAGE/vendor" "$STAGE/repo"
 cp -a "$ROOT/dist"/*.deb "$STAGE/dist/"
+cp -a "$ROOT/dist/vendor"/*.deb "$STAGE/vendor/"
 cp -a "$ROOT/iso" "$ROOT/defaults" "$ROOT/plasmoids" "$ROOT/look-and-feel" "$ROOT/kwin" "$ROOT/scripts" "$STAGE/repo/"
 ln -sfn /tmp/noxis-stage/repo "$EDIT/tmp/noxis-repo"
 
@@ -245,6 +247,31 @@ while IFS= read -r line || [ -n "$line" ]; do
   apt-get install -y "$line"
 done < "$REPO/defaults/seed/install.list"
 
+# Install vendored native .debs: AppGrid (no-install-recommends so Flatpak stays
+# optional per AppGrid's design), Meridian (local mood-map music player), and
+# Cinelerra-GG Qt6 (native Ubuntu 26.04 video editor).
+shopt -s nullglob
+appgrid_debs=(/tmp/noxis-stage/vendor/appgrid_*.deb)
+meridian_debs=(/tmp/noxis-stage/vendor/meridian_*.deb)
+cin_debs=(/tmp/noxis-stage/vendor/cin-qt6_*.deb)
+shopt -u nullglob
+if [ ${#appgrid_debs[@]} -eq 0 ] || [ ${#meridian_debs[@]} -eq 0 ] || [ ${#cin_debs[@]} -eq 0 ]; then
+  echo "ERROR: missing required vendor .deb in /tmp/noxis-stage/vendor (appgrid/meridian/cin-qt6)" >&2
+  exit 13
+fi
+apt-get install -y --no-install-recommends "${appgrid_debs[@]}"
+apt-get install -y "${meridian_debs[@]}" "${cin_debs[@]}"
+apt-get -f install -y
+
+# Verify AppGrid, Meridian, Cinelerra-GG, and Noxis services/prompt are present
+test -x /usr/bin/appgrid
+test -x /usr/bin/meridian
+test -x /usr/bin/cin-qt6
+test -x /usr/bin/noxis-installer-prompt
+test -f /etc/xdg/autostart/noxis-sideshell-dbus.desktop
+python3 -c 'import appgrid'
+PYTHONPATH=/usr/share/meridian python3 -c 'import meridian'
+
 # Fail remaster if any package is half-configured / unpack failures remain
 # AFTER both local debs, purges, and seed installs have completed.
 audit="$(dpkg --audit 2>&1 || true)"
@@ -290,21 +317,164 @@ if [ -f /etc/calamares/modules/pkgselect_context.conf ]; then
   sed -i -E 's/[[:space:]]+(okular|libreoffice\*|elisa|haruna|snapd)([[:space:]"]|$)/\2/g; s/[[:space:]]+(okular|libreoffice\*|elisa|haruna|snapd)([[:space:]"]|$)/\2/g' /etc/calamares/modules/pkgselect_context.conf
 fi
 
-# Brand Calamares & live desktop installer launcher as Noxis
-if [ -f /etc/calamares/branding/kubuntu/branding.desc ]; then
+# Complete Calamares Noxis branding (logos, welcome banner, dark palette, 7 feature slides)
+if [ -d /etc/calamares ] && [ -d /usr/share/noxis/calamares-branding ]; then
+  rm -rf /etc/calamares/branding/noxis
+  mkdir -p /etc/calamares/branding/noxis
+  cp -a /usr/share/noxis/calamares-branding/. /etc/calamares/branding/noxis/
+  if [ -f /etc/calamares/settings.conf ]; then
+    sed -i -E 's/^branding:[[:space:]]*.*/branding: noxis/' /etc/calamares/settings.conf
+  fi
+  if [ -f /etc/calamares/modules/welcome.conf ]; then
+    sed -i \
+      -e '/^showDonateUrl:/d' \
+      -e 's/^showReleaseNotesUrl:[[:space:]]*true/showReleaseNotesUrl:    false/' \
+      /etc/calamares/modules/welcome.conf
+  fi
+  if [ -f /etc/calamares/modules/partition.conf ]; then
+    sed -i -e 's/kubuntu_boot/noxis_boot/g' -e 's/kubuntu_2604/noxis_2604/g' /etc/calamares/modules/partition.conf
+  fi
+  if [ -f /etc/calamares/modules/oemid.conf ]; then
+    sed -i -e 's/kubuntu-/noxis-/g' /etc/calamares/modules/oemid.conf
+  fi
+  if [ -f /etc/calamares/modules/automirror.conf ]; then
+    sed -i -e 's/^distribution:[[:space:]]*.*/distribution: Noxis/' /etc/calamares/modules/automirror.conf
+  fi
+fi
+
+# Update Calamares launchers to use Vivaldi + live user noxis + Noxis OEM welcome
+if [ -f /usr/bin/calamares-launch-normal ]; then
   sed -i \
-    -e 's/\(productName:[[:space:]]*\)Kubuntu/\1Noxis/' \
-    -e 's/\(shortProductName:[[:space:]]*\)Kubuntu/\1Noxis/' \
-    -e 's/\(versionedName:[[:space:]]*\)Kubuntu/\1Noxis/' \
-    -e 's/\(shortVersionedName:[[:space:]]*\)Kubuntu.*/\1Noxis 26.04.1/' \
-    -e 's/\(bootloaderEntryName:[[:space:]]*\)Kubuntu/\1Noxis/' \
-    -e 's|https://kubuntu\.org/contact/|https://github.com/dark1ltg/noxis/issues|g' \
-    -e 's|https://kubuntu\.org/|https://github.com/dark1ltg/noxis|g' \
-    /etc/calamares/branding/kubuntu/branding.desc
+    -e "s|sudo -H -u kubuntu firefox|sudo -H -u \${SUDO_USER:-noxis} vivaldi-stable|g" \
+    /usr/bin/calamares-launch-normal
 fi
+if [ -f /usr/bin/calamares-launch-oem ]; then
+  sed -i \
+    -e "s|sudo -H -u kubuntu firefox|sudo -H -u \${SUDO_USER:-noxis} vivaldi-stable|g" \
+    -e 's|/etc/calamares/branding/kubuntu/|/etc/calamares/branding/noxis/|g' \
+    /usr/bin/calamares-launch-oem
+fi
+
+# Brand Calamares desktop launchers cleanly (no leftover localized Kubuntu text)
 if [ -f /usr/share/applications/kubuntu-calamares.desktop ]; then
-  sed -i -e 's/Kubuntu/Noxis/g' /usr/share/applications/kubuntu-calamares.desktop
+  cat > /usr/share/applications/kubuntu-calamares.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install Noxis 26.04 LTS
+GenericName=Noxis System Installer
+Comment=Install Noxis 26.04.1 LTS onto your computer
+Exec=sudo -E /usr/bin/calamares-launch-normal
+Icon=noxis-logo
+Terminal=false
+Categories=Qt;System;
+Keywords=calamares;system;installer;noxis;
+StartupNotify=true
+EOF
 fi
+if [ -f /usr/share/applications/calamares.desktop ]; then
+  cat > /usr/share/applications/calamares.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install Noxis 26.04 LTS
+GenericName=Noxis System Installer
+Comment=Install Noxis 26.04.1 LTS onto your computer
+Exec=sudo -E /usr/bin/calamares-launch-normal
+Icon=noxis-logo
+Terminal=false
+Categories=Qt;System;
+Keywords=calamares;system;installer;noxis;
+StartupNotify=true
+EOF
+fi
+if [ -f /usr/share/applications/calamares-launch-oem.desktop ]; then
+  sed -i \
+    -e 's/Kubuntu/Noxis/g' \
+    -e 's/^Icon=.*/Icon=noxis-logo/' \
+    /usr/share/applications/calamares-launch-oem.desktop
+fi
+
+# Replace Kubuntu live welcome prompt ("Try or Install Kubuntu") with Noxis prompt
+if [ -x /usr/bin/noxis-installer-prompt ]; then
+  if [ -f /usr/libexec/start-kubuntu-live-env ]; then
+    sed -i \
+      -e 's/Starts the Kubuntu Live Environment/Starts the Noxis Live Environment/g' \
+      -e 's/kubuntu-installer-prompt/\/usr\/bin\/noxis-installer-prompt/g' \
+      /usr/libexec/start-kubuntu-live-env
+  fi
+  if [ -f /usr/share/wayland-sessions/kubuntu-live-environment.desktop ]; then
+    sed -i -e 's/Kubuntu/Noxis/g' /usr/share/wayland-sessions/kubuntu-live-environment.desktop
+  fi
+fi
+
+# Fix live language switcher for live user 'noxis' and skip LibreOffice langpacks
+if [ -f /usr/libexec/change-system-language ]; then
+  sed -i \
+    -e '/libreoffice-l10n-/d' \
+    -e 's|/home/kubuntu/.config/kxkbrc|/home/${SUDO_USER:-noxis}/.config/kxkbrc|g' \
+    -e 's|chown kubuntu:kubuntu|chown "${SUDO_USER:-noxis}:${SUDO_USER:-noxis}"|g' \
+    /usr/libexec/change-system-language
+fi
+
+# Remove Kubuntu/Kfocus desktop shortcuts, hide web-shortcut launchers, and drop
+# Plasma Welcome's Kubuntu page
+rm -f /etc/skel/Desktop/org.kubuntu.web.home.desktop /etc/skel/Desktop/org.kfocus.web.howtos.desktop
+for hide_desktop in \
+  /usr/share/applications/org.kubuntu.web.home.desktop \
+  /usr/share/applications/org.kfocus.web.howtos.desktop \
+  /usr/share/applications/org.kubuntu.restore-desktop-links.desktop; do
+  if [ -f "$hide_desktop" ]; then
+    grep -q '^NoDisplay=' "$hide_desktop" || echo 'NoDisplay=true' >> "$hide_desktop"
+    sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$hide_desktop"
+  fi
+done
+if [ -f /usr/share/applications/org.kubuntu.driver-manager.desktop ]; then
+  sed -i 's/Kubuntu Driver Manager;kubuntu-driver-manager/Noxis Driver Manager;driver-manager/g' \
+    /usr/share/applications/org.kubuntu.driver-manager.desktop
+fi
+rm -f /usr/share/plasma/plasma-welcome/extra-pages/01-Kubuntu.qml
+
+# Replace Kubuntu avatar, pixmaps, start-here icons, and kf5-settings fallbacks
+if [ -f /usr/share/noxis/noxis-logo-512.png ]; then
+  install -m 0644 /usr/share/noxis/noxis-logo-512.png /etc/skel/.face
+  ln -sf .face /etc/skel/.face.icon
+  install -m 0644 /usr/share/noxis/noxis-logo-512.png /usr/share/pixmaps/noxis-logo.png
+  if [ -f /usr/share/pixmaps/kubuntu-logo.png ]; then
+    install -m 0644 /usr/share/noxis/noxis-logo-512.png /usr/share/pixmaps/kubuntu-logo.png
+  fi
+fi
+if [ -f /usr/share/noxis/noxis-start-here.svg ]; then
+  for target in \
+    /usr/share/icons/breeze/places/16/start-here-kubuntu.svg \
+    /usr/share/icons/breeze-dark/places/16/start-here-kubuntu.svg \
+    /usr/share/icons/hicolor/scalable/places/start-here-kubuntu.svg; do
+    if [ -f "$target" ]; then
+      install -m 0644 /usr/share/noxis/noxis-start-here.svg "$target"
+    fi
+  done
+  for targetz in \
+    /usr/share/icons/breeze/places/16/start-here-kubuntu.svgz \
+    /usr/share/icons/breeze-dark/places/16/start-here-kubuntu.svgz \
+    /usr/share/icons/hicolor/scalable/places/start-here-kubuntu.svgz; do
+    if [ -f "$targetz" ]; then
+      gzip -nc /usr/share/noxis/noxis-start-here.svg > "$targetz"
+      chmod 0644 "$targetz"
+    fi
+  done
+fi
+if [ -d /usr/share/kubuntu-default-settings/kf5-settings ]; then
+  for cfg in kcm-about-distrorc plasmarc kscreenlockerrc ksplashrc konsolerc; do
+    if [ -f "/etc/xdg/$cfg" ]; then
+      install -m 0644 "/etc/xdg/$cfg" "/usr/share/kubuntu-default-settings/kf5-settings/$cfg"
+    fi
+  done
+fi
+for icondir in /usr/share/icons/hicolor /usr/share/icons/breeze /usr/share/icons/breeze-dark; do
+  if [ -d "$icondir" ] && command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f -q "$icondir" || true
+  fi
+done
 
 # Look-and-feel / skel — mirror package-installed Noxis XDG defaults into
 # /etc/skel/.config and any pre-existing live casper user, without writing
@@ -313,7 +483,7 @@ install -d /etc/skel/.config /etc/skel/.config/autostart
 if [ -f /usr/share/noxis/kwinrc ]; then
   install -m 0644 /usr/share/noxis/kwinrc /etc/skel/.config/kwinrc
 fi
-for cfg in kdeglobals plasmarc kded5rc plasma-welcomerc kscreenlockerrc; do
+for cfg in kdeglobals plasmarc kded5rc plasma-welcomerc kscreenlockerrc ksplashrc konsolerc; do
   if [ -f "/etc/xdg/$cfg" ]; then
     install -m 0644 "/etc/xdg/$cfg" "/etc/skel/.config/$cfg"
   fi
@@ -324,12 +494,12 @@ for welcome in plasma-welcome.desktop org.kde.plasma-welcome.desktop; do
   printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "/etc/skel/.config/autostart/$welcome"
 done
 
-for liveuser in kubuntu ubuntu; do
+for liveuser in noxis kubuntu ubuntu; do
   if id "$liveuser" >/dev/null 2>&1; then
     home=$(getent passwd "$liveuser" | cut -d: -f6)
     if [ -n "$home" ] && [ -d "$home" ]; then
       install -d -o "$liveuser" -g "$liveuser" "$home/.config" "$home/.config/autostart"
-      for cfg in kwinrc kdeglobals plasmarc kded5rc plasma-welcomerc kscreenlockerrc; do
+      for cfg in kwinrc kdeglobals plasmarc kded5rc plasma-welcomerc kscreenlockerrc ksplashrc konsolerc; do
         if [ -f "/etc/skel/.config/$cfg" ]; then
           install -m 0644 -o "$liveuser" -g "$liveuser" "/etc/skel/.config/$cfg" "$home/.config/$cfg"
         fi
@@ -343,11 +513,45 @@ for liveuser in kubuntu ubuntu; do
   fi
 done
 
-# Branding crumbs
+# OS identity & live casper config (preserve ID=ubuntu & resolute codename so
+# apt, third-party repos, and Calamares automirror remain 100% compatible)
+cat > /usr/lib/os-release <<'EOF'
+PRETTY_NAME="Noxis 26.04.1 LTS"
+NAME="Noxis"
+VERSION_ID="26.04"
+VERSION="26.04.1 LTS (Resolute Raccoon)"
+VERSION_CODENAME=resolute
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://github.com/dark1ltg/noxis"
+SUPPORT_URL="https://github.com/dark1ltg/noxis/issues"
+BUG_REPORT_URL="https://github.com/dark1ltg/noxis/issues"
+UBUNTU_CODENAME=resolute
+LOGO=noxis-logo
+EOF
+ln -sf ../usr/lib/os-release /etc/os-release
+
+if [ -f /etc/lsb-release ]; then
+  sed -i 's/^DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION="Noxis 26.04.1 LTS"/' /etc/lsb-release
+fi
+
+cat > /etc/casper.conf <<'EOF'
+export USERNAME="noxis"
+export USERFULLNAME="Noxis Live User"
+export HOST="noxis"
+export BUILD_SYSTEM="Noxis"
+export FLAVOUR="Noxis"
+EOF
+
 mkdir -p /etc/noxis
-echo "Noxis 26.04.1" > /etc/noxis/issue
+echo "Noxis 26.04.1 LTS" > /etc/noxis/issue
 printf 'Noxis 26.04.1 LTS \\n \\l\n' > /etc/issue
 printf 'Noxis 26.04.1 LTS\n' > /etc/issue.net
+
+# Ensure Noxis Plymouth boot splash is active and baked into the initramfs
+update-alternatives --set default.plymouth /usr/share/plymouth/themes/noxis-logo/noxis-logo.plymouth
+update-alternatives --set text.plymouth /usr/share/plymouth/themes/noxis-text/noxis-text.plymouth
+update-initramfs -u -k all
 
 # Restore live ISO cdrom apt sources for Calamares before leaving chroot
 shopt -s nullglob
@@ -382,11 +586,36 @@ done
 cleanup_chroot
 trap - EXIT
 
+log "Updating ISO live casper/initrd with Noxis Plymouth boot splash"
+NEW_INITRD="$(readlink -f "$EDIT/boot/initrd.img" 2>/dev/null || true)"
+if [ -z "$NEW_INITRD" ] || [ ! -f "$NEW_INITRD" ]; then
+  NEW_INITRD="$(ls -1t "$EDIT"/boot/initrd.img-* 2>/dev/null | head -n 1 || true)"
+fi
+if [ -z "$NEW_INITRD" ] || [ ! -f "$NEW_INITRD" ]; then
+  echo "ERROR: rebuilt initrd.img not found in $EDIT/boot" >&2
+  exit 15
+fi
+cp -f "$NEW_INITRD" "$EXTRACT/casper/initrd"
+if command -v lsinitramfs >/dev/null 2>&1; then
+  if ! lsinitramfs "$EXTRACT/casper/initrd" | grep -q 'plymouth/themes/noxis-logo/noxis-logo.plymouth'; then
+    echo "ERROR: noxis-logo Plymouth theme missing from rebuilt $EXTRACT/casper/initrd" >&2
+    exit 16
+  fi
+  if ! lsinitramfs "$EXTRACT/casper/initrd" | grep -q 'plymouth/themes/noxis-text/noxis-text.plymouth'; then
+    echo "ERROR: noxis-text Plymouth theme missing from rebuilt $EXTRACT/casper/initrd" >&2
+    exit 17
+  fi
+fi
+
 log "Branding ISO bootloader and disk metadata"
 for cfg in "$EXTRACT/boot/grub/grub.cfg" "$EXTRACT/boot/grub/loopback.cfg"; do
   if [ -f "$cfg" ]; then
-    sed -i -e 's/Try or Install Kubuntu/Try or Install Noxis/g' \
-      -e 's/Kubuntu (safe graphics)/Noxis (safe graphics)/g' "$cfg"
+    sed -i \
+      -e 's/Try or Install Kubuntu/Try or Install Noxis/g' \
+      -e 's/Kubuntu (safe graphics)/Noxis (safe graphics)/g' \
+      -e 's/OEM install (for manufacturers)/Noxis OEM install (for manufacturers)/g' \
+      -e 's/Kubuntu/Noxis/g' \
+      "$cfg"
   fi
 done
 if [ -f "$EXTRACT/.disk/info" ]; then

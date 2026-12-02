@@ -17,7 +17,7 @@ rm -f /etc/xdg/kwinrc
 
 # Ensure /etc/xdg defaults are present when invoked outside .deb install
 install -d /etc/xdg /etc/xdg/autostart /etc/sddm.conf.d
-for cfg in plasmarc kded5rc plasma-welcomerc kicker-extra-favoritesrc kcm-about-distrorc kscreenlockerrc; do
+for cfg in plasmarc kded5rc plasma-welcomerc kicker-extra-favoritesrc kcm-about-distrorc kscreenlockerrc ksplashrc konsolerc; do
   if [ ! -f "/etc/xdg/$cfg" ] && [ -f "$ROOT/defaults/xdg/$cfg" ]; then
     install -m 0644 "$ROOT/defaults/xdg/$cfg" "/etc/xdg/$cfg"
   fi
@@ -42,7 +42,7 @@ if [ ! -f /etc/xdg/kdeglobals ] && [ -f "$ROOT/defaults/xdg/kdeglobals" ]; then
 fi
 
 # Mirror /etc/xdg defaults into /etc/skel/.config
-for cfg in kdeglobals plasmarc kded5rc plasma-welcomerc kscreenlockerrc; do
+for cfg in kdeglobals plasmarc kded5rc plasma-welcomerc kscreenlockerrc ksplashrc konsolerc; do
   if [ -f "/etc/xdg/$cfg" ]; then
     install -m 0644 "/etc/xdg/$cfg" "$SKEL/$cfg"
   fi

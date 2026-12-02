@@ -1,0 +1,32 @@
+---
+componentName: noxis
+
+windowExpanding:    fullscreen
+
+strings:
+    productName:         Noxis
+    shortProductName:    Noxis
+    version:             26.04.1 LTS
+    shortVersion:        26.04.1
+    versionedName:       Noxis 26.04.1 LTS
+    shortVersionedName:  Noxis 26.04.1
+    bootloaderEntryName: Noxis
+    productUrl:          https://github.com/dark1ltg/noxis
+    supportUrl:          https://github.com/dark1ltg/noxis/issues
+    knownIssuesUrl:      https://github.com/dark1ltg/noxis/issues
+    releaseNotesUrl:     https://github.com/dark1ltg/noxis
+
+images:
+    productLogo:         "logo.png"
+    productIcon:         "icon.png"
+    productWelcome:      "welcome.png"
+
+slideshow:               "show.qml"
+
+slideshowAPI:            1
+
+style:
+   SidebarBackground:        "#0f1624"
+   SidebarText:              "#cbd5e1"
+   SidebarTextCurrent:       "#2ecfff"
+   SidebarBackgroundCurrent: "#182338"

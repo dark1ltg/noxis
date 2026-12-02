@@ -22,6 +22,7 @@ kickoff.currentConfigGroup = ["Shortcuts"];
 kickoff.writeConfig("global", "Alt+F1");
 kickoff.currentConfigGroup = ["General"];
 kickoff.writeConfig("showAppsByName", true);
+kickoff.writeConfig("icon", "noxis-logo");
 
 const icontasks = panel.addWidget("org.kde.plasma.icontasks");
 icontasks.currentConfigGroup = ["General"];
@@ -29,12 +30,14 @@ icontasks.writeConfig("launchers", [
     "preferred://browser",
     "applications:org.kde.dolphin.desktop",
     "applications:org.kde.konsole.desktop",
-    "applications:org.kde.discover.desktop",
+    "applications:appgrid.desktop",
     "applications:systemsettings.desktop"
 ]);
 
 panel.addWidget("org.kde.plasma.marginsseparator");
-panel.addWidget("org.noxis.sideshell");
+const sideshell = panel.addWidget("org.noxis.sideshell");
+sideshell.currentConfigGroup = ["Shortcuts"];
+sideshell.writeConfig("global", "Meta+A");
 panel.addWidget("org.kde.plasma.systemtray");
 
 const clock = panel.addWidget("org.kde.plasma.digitalclock");

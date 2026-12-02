@@ -1,0 +1,15 @@
+[Plymouth Theme]
+Name=Noxis Text
+Description=Text mode boot splash theme for Noxis
+ModuleName=ubuntu-text
+
+[ubuntu-text]
+title=Noxis 26.04.1 LTS
+# Background
+black=0x000000
+# Title Text + Additional messages such as key interrupt
+white=0xFFFFFF
+# Dot coloring
+brown=0x2ECFFF
+# Status message (fsck)
+blue=0x2ECFFF

@@ -26,6 +26,13 @@ override_dh_auto_install:
 	install -d debian/noxis-look-and-feel/etc/sddm.conf.d
 	install -d debian/noxis-look-and-feel/etc/skel/.config
 	install -d debian/noxis-look-and-feel/usr/share/applications
+	install -d debian/noxis-look-and-feel/usr/share/icons/hicolor/scalable/apps
+	install -d debian/noxis-look-and-feel/usr/share/icons/hicolor/scalable/places
+	install -d debian/noxis-look-and-feel/usr/share/pixmaps
+	install -d debian/noxis-look-and-feel/usr/share/plymouth/themes
+	install -d debian/noxis-look-and-feel/usr/share/konsole
+	install -d debian/noxis-look-and-feel/usr/share/sddm/themes/breeze
+	install -d debian/noxis-look-and-feel/usr/share/noxis/calamares-branding
 	install -m 0644 $(SRC)/defaults/xdg/kdeglobals \
 		debian/noxis-look-and-feel/usr/share/noxis/kdeglobals.in
 	install -m 0644 $(SRC)/defaults/xdg/kcm-about-distrorc \
@@ -36,11 +43,37 @@ override_dh_auto_install:
 		$(SRC)/defaults/xdg/kded5rc \
 		$(SRC)/defaults/xdg/plasma-welcomerc \
 		$(SRC)/defaults/xdg/kscreenlockerrc \
+		$(SRC)/defaults/xdg/ksplashrc \
+		$(SRC)/defaults/xdg/konsolerc \
 		debian/noxis-look-and-feel/etc/xdg/
 	install -m 0644 $(SRC)/defaults/sddm/30-noxis.conf \
 		debian/noxis-look-and-feel/etc/sddm.conf.d/30-noxis.conf
+	install -m 0644 $(SRC)/defaults/sddm/theme.conf.user \
+		debian/noxis-look-and-feel/usr/share/sddm/themes/breeze/theme.conf.user
 	install -m 0644 $(SRC)/defaults/branding/noxis-logo.svg \
 		debian/noxis-look-and-feel/usr/share/noxis/noxis-logo.svg
+	install -m 0644 $(SRC)/defaults/branding/noxis-logo-512.png \
+		debian/noxis-look-and-feel/usr/share/noxis/noxis-logo-512.png
+	install -m 0644 $(SRC)/defaults/branding/noxis-logo-86.png \
+		debian/noxis-look-and-feel/usr/share/noxis/noxis-logo-86.png
+	install -m 0644 $(SRC)/defaults/branding/noxis-start-here.svg \
+		debian/noxis-look-and-feel/usr/share/noxis/noxis-start-here.svg
+	install -m 0644 $(SRC)/defaults/branding/noxis-login-bg.png \
+		debian/noxis-look-and-feel/usr/share/noxis/noxis-login-bg.png
+	install -m 0644 $(SRC)/defaults/branding/noxis-logo.svg \
+		debian/noxis-look-and-feel/usr/share/icons/hicolor/scalable/apps/noxis-logo.svg
+	install -m 0644 $(SRC)/defaults/branding/noxis-start-here.svg \
+		debian/noxis-look-and-feel/usr/share/icons/hicolor/scalable/places/start-here-noxis.svg
+	install -m 0644 $(SRC)/defaults/branding/noxis-logo-512.png \
+		debian/noxis-look-and-feel/usr/share/pixmaps/noxis-logo.png
+	cp -a $(SRC)/defaults/plymouth/noxis-logo \
+		debian/noxis-look-and-feel/usr/share/plymouth/themes/
+	cp -a $(SRC)/defaults/plymouth/noxis-text \
+		debian/noxis-look-and-feel/usr/share/plymouth/themes/
+	cp -a $(SRC)/defaults/calamares/branding/noxis/. \
+		debian/noxis-look-and-feel/usr/share/noxis/calamares-branding/
+	install -m 0644 $(SRC)/defaults/konsole/Noxis.profile \
+		debian/noxis-look-and-feel/usr/share/konsole/Noxis.profile
 	cp -a $(SRC)/kwin/scripts/noxis-hotcorner \
 		debian/noxis-look-and-feel/usr/share/kwin/scripts/
 	install -m 0644 $(SRC)/kwin/kwinrc debian/noxis-look-and-feel/usr/share/noxis/kwinrc
@@ -53,6 +86,8 @@ override_dh_auto_install:
 		debian/noxis-look-and-feel/usr/bin/noxis-sideshell-launch
 	install -m 0755 $(SRC)/defaults/bin/noxis-sideshell-dbus \
 		debian/noxis-look-and-feel/usr/bin/noxis-sideshell-dbus
+	install -m 0755 $(SRC)/defaults/bin/noxis-installer-prompt \
+		debian/noxis-look-and-feel/usr/bin/noxis-installer-prompt
 	install -m 0644 $(SRC)/defaults/dbus-1/services/org.noxis.SideShell.service \
 		debian/noxis-look-and-feel/usr/share/dbus-1/services/org.noxis.SideShell.service
 	install -m 0644 $(SRC)/defaults/autostart/*.desktop \

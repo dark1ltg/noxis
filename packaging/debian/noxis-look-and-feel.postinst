@@ -49,5 +49,30 @@ if [ -f /usr/share/noxis/kdeglobals.in ]; then
   fi
 fi
 
+# Register and activate Noxis Plymouth boot splash themes (higher priority than
+# Kubuntu's 150) so boot, shutdown, and initramfs rebuilds default to Noxis.
+if command -v update-alternatives >/dev/null 2>&1; then
+  if [ -f /usr/share/plymouth/themes/noxis-logo/noxis-logo.plymouth ]; then
+    update-alternatives --install \
+      /usr/share/plymouth/themes/default.plymouth default.plymouth \
+      /usr/share/plymouth/themes/noxis-logo/noxis-logo.plymouth 200 \
+      --slave /usr/share/plymouth/themes/default.grub default.plymouth.grub \
+      /usr/share/plymouth/themes/noxis-logo/noxis-logo.grub || true
+    update-alternatives --set default.plymouth \
+      /usr/share/plymouth/themes/noxis-logo/noxis-logo.plymouth || true
+  fi
+  if [ -f /usr/share/plymouth/themes/noxis-text/noxis-text.plymouth ]; then
+    update-alternatives --install \
+      /usr/share/plymouth/themes/text.plymouth text.plymouth \
+      /usr/share/plymouth/themes/noxis-text/noxis-text.plymouth 200 || true
+    update-alternatives --set text.plymouth \
+      /usr/share/plymouth/themes/noxis-text/noxis-text.plymouth || true
+  fi
+fi
+
+if command -v gtk-update-icon-cache >/dev/null 2>&1 && [ -d /usr/share/icons/hicolor ]; then
+  gtk-update-icon-cache -f -q /usr/share/icons/hicolor || true
+fi
+
 #DEBHELPER#
 exit 0

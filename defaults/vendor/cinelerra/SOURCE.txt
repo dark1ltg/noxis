@@ -2,11 +2,12 @@ Cinelerra GG Infinity
 =====================
 
 Upstream: https://www.cinelerra-gg.org/
-Preferred git: https://git.cinelerra-gg.org/goodguy/cinelerra.git
+Qt 6 repo: https://git.cinelerra-gg.org/?p=sam/cinelerra-gg-qt6.git;a=summary
+Package:  cin-qt6_6.0~qt6alpha.20261015-1_ubuntu_amd64.deb
+SHA-256:  256e9cdca242b7140350ec52291a3eafa5b972d8f372ea51f366bf8c0bac8730
 
-Noxis ships Cinelerra as a native .deb built from source for Ubuntu 26.04
-(Resolute), not as an AppImage.
+Noxis ships Cinelerra-GG as a native Ubuntu 26.04 Qt 6 .deb (built against
+FFmpeg 8 / libavcodec62 and Qt 6.10), not as an AppImage.
 
-Build helper: ../../scripts/build-cinelerra-deb.sh
-
-Place built artifacts under ../debs/ or repo dist/.
+Fetched and verified by scripts/build-vendor-debs.sh into dist/vendor/.
+For building Cinelerra 5.1 from source, see scripts/build-cinelerra-deb.sh.

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Session D-Bus service for the Noxis bottom-right hot corner (Plasma 6).
+"""Resident session D-Bus service for the Noxis Control Center hot corner (Plasma 6).
 
 KWin scripts can invoke D-Bus methods via callDBus() but cannot spawn binaries
-directly, and KLauncher was removed in KDE Frameworks 6. D-Bus auto-activates
-this lightweight service on org.noxis.SideShell and delegates Toggle() to
-/usr/bin/noxis-hotcorner without blocking KWin.
+directly, and KLauncher was removed in KDE Frameworks 6. This lightweight
+service stays resident for the Plasma session (started via XDG autostart and
+also D-Bus-activatable on org.noxis.SideShell) and delegates Toggle() to
+/usr/bin/noxis-hotcorner immediately without cold-start latency.
 """
 from __future__ import annotations
 
@@ -18,7 +19,6 @@ from gi.repository import Gio, GLib
 
 BUS_NAME = "org.noxis.SideShell"
 OBJ_PATH = "/SideShell"
-IDLE_TIMEOUT_SECS = 60
 IFACE_XML = """
 <node>
   <interface name="org.noxis.SideShell">
@@ -49,32 +49,10 @@ def main() -> int:
     node_info = Gio.DBusNodeInfo.new_for_xml(IFACE_XML)
     iface_info = node_info.interfaces[0]
     loop = GLib.MainLoop()
-    idle_source_id: list[int] = [0]
-    owner_id_box: list[int] = [0]
-    unowned: list[bool] = [False]
-
-    def reset_idle_timer() -> None:
-        if idle_source_id[0]:
-            GLib.source_remove(idle_source_id[0])
-
-        def on_idle() -> bool:
-            idle_source_id[0] = 0
-            # Release the bus name first so D-Bus re-queues/re-activates any
-            # concurrent Toggle() instead of racing loop shutdown.
-            if owner_id_box[0] and not unowned[0]:
-                unowned[0] = True
-                Gio.bus_unown_name(owner_id_box[0])
-                GLib.timeout_add_seconds(2, lambda: (loop.quit(), False)[1])
-            else:
-                loop.quit()
-            return False
-
-        idle_source_id[0] = GLib.timeout_add_seconds(IDLE_TIMEOUT_SECS, on_idle)
 
     def on_method_call(
         connection, sender, object_path, interface_name, method_name, parameters, invocation
     ):
-        reset_idle_timer()
         if method_name == "Toggle":
             try:
                 _launch_hotcorner()
@@ -93,12 +71,12 @@ def main() -> int:
             )
         else:
             connection.register_object(OBJ_PATH, iface_info, on_method_call, None, None)
-        reset_idle_timer()
 
     def on_name_lost(_connection, _name):
+        # Another instance already owns the bus name, or the session bus exited.
         loop.quit()
 
-    owner_id_box[0] = Gio.bus_own_name(
+    owner_id = Gio.bus_own_name(
         Gio.BusType.SESSION,
         BUS_NAME,
         Gio.BusNameOwnerFlags.NONE,
@@ -109,8 +87,8 @@ def main() -> int:
     try:
         loop.run()
     finally:
-        if owner_id_box[0] and not unowned[0]:
-            Gio.bus_unown_name(owner_id_box[0])
+        if owner_id:
+            Gio.bus_unown_name(owner_id)
     return 0
 
 

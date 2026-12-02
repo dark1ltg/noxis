@@ -40,7 +40,7 @@ Item {
     }
 
     Shortcut {
-        sequence: StandardKey.Cancel
+        sequences: [StandardKey.Cancel]
         enabled: body.showCloseButton && body.panelActive
         onActivated: body.closeRequested()
     }
