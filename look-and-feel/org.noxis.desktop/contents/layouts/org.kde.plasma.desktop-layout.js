@@ -40,5 +40,5 @@ panel.addWidget("org.kde.plasma.systemtray");
 const clock = panel.addWidget("org.kde.plasma.digitalclock");
 clock.currentConfigGroup = ["Appearance"];
 clock.writeConfig("showDate", true);
-clock.writeConfig("dateFormat", "isoDate");
-clock.writeConfig("showSeconds", false);
+clock.writeConfig("dateFormat", "shortDate");
+clock.writeConfig("showSeconds", 0);

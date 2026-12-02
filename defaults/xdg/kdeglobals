@@ -10,7 +10,7 @@ fixed=Ubuntu Mono,10,-1,5,50,0,0,0,0,0
 [KDE]
 LookAndFeelPackage=org.noxis.desktop
 DefaultDarkLookAndFeel=org.noxis.desktop
-DefaultLightLookAndFeel=org.noxis.desktop
+DefaultLightLookAndFeel=org.kde.breeze.desktop
 
 [Icons]
 Theme=breeze-dark

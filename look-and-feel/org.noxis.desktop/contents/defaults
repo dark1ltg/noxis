@@ -11,13 +11,13 @@ fixed=Ubuntu Mono,10,-1,5,50,0,0,0,0,0
 widgetStyle=Breeze
 LookAndFeelPackage=org.noxis.desktop
 DefaultDarkLookAndFeel=org.noxis.desktop
-DefaultLightLookAndFeel=org.noxis.desktop
+DefaultLightLookAndFeel=org.kde.breeze.desktop
 
 [kdeglobals][Icons]
 Theme=breeze-dark
 
 [plasmarc][Theme]
-name=breeze-dark
+name=default
 
 [Wallpaper]
 Image=Next
@@ -44,7 +44,6 @@ TitlebarDoubleClickCommand=Maximize
 noxis-hotcornerEnabled=true
 
 [kwinrc][Effect-overview]
-BorderActivate=
 BorderActivateAll=
 
 [kwinrc][TabBox]

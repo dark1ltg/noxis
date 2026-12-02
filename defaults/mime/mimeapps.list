@@ -7,16 +7,70 @@ x-scheme-handler/https=vivaldi-stable.desktop;firefox_firefox.desktop;firefox.de
 x-scheme-handler/about=vivaldi-stable.desktop;firefox_firefox.desktop;firefox.desktop;org.mozilla.firefox.desktop;org.kde.falkon.desktop;
 x-scheme-handler/unknown=vivaldi-stable.desktop;firefox_firefox.desktop;firefox.desktop;org.mozilla.firefox.desktop;org.kde.falkon.desktop;
 application/xhtml+xml=vivaldi-stable.desktop;firefox_firefox.desktop;firefox.desktop;org.mozilla.firefox.desktop;org.kde.falkon.desktop;
-audio/mpeg=vlc.desktop
+
+# Audio (override purged Elisa defaults in kde-mimeapps.list)
+audio/aac=vlc.desktop
 audio/flac=vlc.desktop
+audio/mp4=vlc.desktop
+audio/mpeg=vlc.desktop
+audio/mpegurl=vlc.desktop
 audio/ogg=vlc.desktop
+audio/vnd.rn-realaudio=vlc.desktop
+audio/vorbis=vlc.desktop
+audio/x-flac=vlc.desktop
+audio/x-mp3=vlc.desktop
+audio/x-mpegurl=vlc.desktop
+audio/x-ms-wma=vlc.desktop
+audio/x-musepack=vlc.desktop
+audio/x-oggflac=vlc.desktop
+audio/x-pn-realaudio=vlc.desktop
+audio/x-scpls=vlc.desktop
+audio/x-speex=vlc.desktop
+audio/x-vorbis=vlc.desktop
+audio/x-vorbis+ogg=vlc.desktop
 audio/x-wav=vlc.desktop
+
+# Video (override purged Haruna defaults in kde-mimeapps.list)
+video/3gp=vlc.desktop
+video/3gpp=vlc.desktop
+video/3gpp2=vlc.desktop
+video/avi=vlc.desktop
+video/divx=vlc.desktop
+video/dv=vlc.desktop
+video/fli=vlc.desktop
+video/flv=vlc.desktop
+video/mp2t=vlc.desktop
 video/mp4=vlc.desktop
-video/x-matroska=vlc.desktop
-video/webm=vlc.desktop
+video/mp4v-es=vlc.desktop
 video/mpeg=vlc.desktop
-application/vnd.debian.binary-package=gdebi.desktop
-application/x-deb=gdebi.desktop
+video/msvideo=vlc.desktop
+video/ogg=vlc.desktop
+video/quicktime=vlc.desktop
+video/vnd.divx=vlc.desktop
+video/vnd.mpegurl=vlc.desktop
+video/vnd.rn-realvideo=vlc.desktop
+video/webm=vlc.desktop
+video/x-avi=vlc.desktop
+video/x-flv=vlc.desktop
+video/x-m4v=vlc.desktop
+video/x-matroska=vlc.desktop
+video/x-mpeg2=vlc.desktop
+video/x-ms-asf=vlc.desktop
+video/x-msvideo=vlc.desktop
+video/x-ms-wmv=vlc.desktop
+video/x-ms-wmx=vlc.desktop
+video/x-ogm=vlc.desktop
+video/x-ogm+ogg=vlc.desktop
+video/x-theora=vlc.desktop
+video/x-theora+ogg=vlc.desktop
+application/x-matroska=vlc.desktop
+
+# Debian packages: Plasma Discover natively handles .deb via PackageKit on Wayland
+application/vnd.debian.binary-package=org.kde.discover.desktop
+application/x-deb=org.kde.discover.desktop
+
+# Office (Calligra)
+application/rtf=org.kde.calligra.words.desktop
 application/vnd.oasis.opendocument.text=org.kde.calligra.words.desktop
 application/msword=org.kde.calligra.words.desktop
 application/vnd.openxmlformats-officedocument.wordprocessingml.document=org.kde.calligra.words.desktop
@@ -26,6 +80,8 @@ application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=org.kde.callig
 application/vnd.oasis.opendocument.presentation=org.kde.calligra.stage.desktop
 application/vnd.ms-powerpoint=org.kde.calligra.stage.desktop
 application/vnd.openxmlformats-officedocument.presentationml.presentation=org.kde.calligra.stage.desktop
+
+# Documents and folders
 application/pdf=okularApplication_pdf.desktop;org.kde.okular.desktop;
 inode/directory=org.kde.dolphin.desktop
 

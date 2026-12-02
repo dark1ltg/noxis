@@ -1,0 +1,5 @@
+[General]
+LogoPath=/usr/share/noxis/noxis-logo.svg
+Name=Noxis
+UseOSReleaseVersion=true
+Website=https://github.com/dark1ltg/noxis
