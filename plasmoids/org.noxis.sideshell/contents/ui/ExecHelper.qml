@@ -22,7 +22,10 @@ Item {
                 return
             }
             watchdog.stop()
-            var code = data["exit code"]
+            var rawCode = data["exit code"]
+            var code = (rawCode === undefined || rawCode === null || isNaN(Number(rawCode)))
+                       ? -1
+                       : Number(rawCode)
             var out = data["stdout"] || ""
             disconnectSource(source)
             root._activeCmd = ""

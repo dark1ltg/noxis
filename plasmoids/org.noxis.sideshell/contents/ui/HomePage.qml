@@ -7,6 +7,7 @@ ColumnLayout {
     id: root
     spacing: Kirigami.Units.largeSpacing
 
+    property bool panelActive: true
     property string dndCookie: ""
     property bool dndPending: false
     property var pendingRefreshCmds: []
@@ -21,7 +22,7 @@ ColumnLayout {
 
     Timer {
         id: statusSettleTimer
-        interval: 350
+        interval: 1200
         repeat: false
         onTriggered: {
             const cmds = root.pendingRefreshCmds.slice()
@@ -51,12 +52,12 @@ ColumnLayout {
             } else if (cmd === "noxis-cc-helpers night-light-status") {
                 if (exitCode === 0)
                     nightLightCard.checked = (stdout || "").trim() === "on"
-            } else if (cmd === "nmcli radio wifi") {
+            } else if (cmd === "LC_ALL=C nmcli radio wifi") {
                 if (exitCode === 0)
                     wifiCard.checked = (stdout || "").toLowerCase().indexOf("enabled") !== -1
                 else
                     wifiCard.checked = false
-            } else if (cmd === "bluetoothctl show") {
+            } else if (cmd === "LC_ALL=C timeout 3 bluetoothctl show") {
                 if (exitCode === 0 && (stdout || "").indexOf("No default controller") === -1)
                     btCard.checked = (stdout || "").indexOf("Powered: yes") !== -1
                 else
@@ -66,18 +67,20 @@ ColumnLayout {
     }
 
     function refreshToggles() {
-        exec.run("nmcli radio wifi")
-        exec.run("bluetoothctl show")
+        root.now = new Date()
+        exec.run("LC_ALL=C nmcli radio wifi")
+        exec.run("LC_ALL=C timeout 3 bluetoothctl show")
         exec.run("noxis-cc-helpers dnd-status")
         exec.run("noxis-cc-helpers night-light-status")
     }
 
-    Component.onCompleted: refreshToggles()
-    onVisibleChanged: if (visible) refreshToggles()
+    Component.onCompleted: if (root.panelActive) refreshToggles()
+    onPanelActiveChanged: if (root.panelActive) refreshToggles()
+    onVisibleChanged: if (visible && root.panelActive) refreshToggles()
 
     Timer {
         interval: 1000
-        running: root.visible
+        running: root.panelActive && root.visible
         repeat: true
         onTriggered: root.now = new Date()
     }
@@ -189,8 +192,8 @@ ColumnLayout {
                 accent: root.accent
                 checked: false
                 onToggled: function(checked) {
-                    exec.run("nmcli radio wifi " + (checked ? "on" : "off"))
-                    root.scheduleStatusCheck("nmcli radio wifi")
+                    exec.run("LC_ALL=C nmcli radio wifi " + (checked ? "on" : "off"))
+                    root.scheduleStatusCheck("LC_ALL=C nmcli radio wifi")
                 }
             }
             ToggleCard {
@@ -200,8 +203,8 @@ ColumnLayout {
                 accent: root.accent
                 checked: false
                 onToggled: function(checked) {
-                    exec.run("bluetoothctl power " + (checked ? "on" : "off"))
-                    root.scheduleStatusCheck("bluetoothctl show")
+                    exec.run("LC_ALL=C timeout 3 bluetoothctl power " + (checked ? "on" : "off"))
+                    root.scheduleStatusCheck("LC_ALL=C timeout 3 bluetoothctl show")
                 }
             }
         }

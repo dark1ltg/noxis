@@ -17,21 +17,30 @@ PlasmoidItem {
     switchHeight: Kirigami.Units.gridUnit * 32
     hideOnWindowDeactivate: !(root.standalone || root.inDesktop)
 
-    property int currentCategory: {
-        const saved = (Plasmoid.configuration && Plasmoid.configuration.lastCategory !== undefined)
-                      ? Number(Plasmoid.configuration.lastCategory)
-                      : 0
-        if (isNaN(saved) || saved < 0 || saved >= categories.length)
-            return 0
-        return saved
-    }
+    property int currentCategory: 0
     property bool shellOpen: false
     property bool collapsingDefaultPopup: false
+    property bool _ready: false
 
     readonly property color accent: "#2ecfff"
     readonly property color paneBg: Qt.rgba(0.07, 0.08, 0.10, 0.96)
     readonly property color railBg: Qt.rgba(0.05, 0.06, 0.08, 0.98)
-    readonly property int shellWidth: Kirigami.Units.gridUnit * 34
+
+    readonly property int screenWidth: {
+        if (Plasmoid.containment && Plasmoid.containment.screenGeometry)
+            return Math.max(Plasmoid.containment.screenGeometry.width, 1)
+        const win = root.Window.window
+        if (win && win.screen && win.screen.width)
+            return Math.max(win.screen.width, 1)
+        if (typeof Screen !== "undefined" && Screen.width)
+            return Math.max(Screen.width, 1)
+        return 1920
+    }
+
+    readonly property int shellWidth: Math.min(
+        Kirigami.Units.gridUnit * 34,
+        Math.max(320, Math.floor(root.screenWidth * 0.9))
+    )
 
     readonly property bool standalone: {
         if (Qt.application && Qt.application.name === "plasmawindowed")
@@ -42,13 +51,16 @@ PlasmoidItem {
     readonly property bool embeddedFull: root.standalone || root.inDesktop
 
     onCurrentCategoryChanged: {
-        if (Plasmoid.configuration && Plasmoid.configuration.lastCategory !== root.currentCategory)
+        if (root._ready && Plasmoid.configuration && Plasmoid.configuration.lastCategory !== root.currentCategory)
             Plasmoid.configuration.lastCategory = root.currentCategory
     }
 
     readonly property int shellHeight: {
         if (Plasmoid.containment && Plasmoid.containment.screenGeometry)
             return Math.max(Plasmoid.containment.screenGeometry.height, 1)
+        const win = root.Window.window
+        if (win && win.screen && win.screen.height)
+            return Math.max(win.screen.height, 1)
         if (typeof Screen !== "undefined" && Screen.height)
             return Screen.height
         return Kirigami.Units.gridUnit * 48
@@ -82,6 +94,16 @@ PlasmoidItem {
         root.shellOpen = !root.shellOpen
     }
 
+    function closeShell() {
+        if (root.standalone) {
+            const win = root.Window.window
+            if (win)
+                win.close()
+            return
+        }
+        root.shellOpen = false
+    }
+
     function pinStandaloneWindow() {
         const win = root.Window.window
         if (!win)
@@ -90,25 +112,38 @@ PlasmoidItem {
         const w = root.shellWidth
         win.width = w
         win.height = h
-        if (typeof Screen !== "undefined" && Screen.width) {
+        if (win.screen && win.screen.width) {
+            win.x = win.screen.virtualX + win.screen.width - w
+            win.y = win.screen.virtualY
+        } else if (typeof Screen !== "undefined" && Screen.width) {
             win.x = Screen.virtualX + Screen.width - w
             win.y = Screen.virtualY
         }
     }
 
-    // Hot corner / Plasmoid.activated toggles `expanded`. Bridge that to our
-    // RightEdge Dialog and immediately collapse the default AppletPopup.
+    // Event-driven toggle from noxis-hotcorner via PlasmaShell.evaluateScript
+    // incrementing Plasmoid.configuration.toggleNonce (zero background polling).
+    Connections {
+        target: Plasmoid.configuration
+        function onToggleNonceChanged() {
+            if (!root._ready || root.embeddedFull)
+                return
+            root.toggleShell()
+        }
+    }
+
+    // Hotkey / Plasmoid.activated toggles `expanded`, opening the default
+    // AppletPopup. Collapse it FIRST, then toggle edgeDialog on the next tick
+    // so collapsing the default popup cannot deactivate edgeDialog.
     onExpandedChanged: {
-        if (root.embeddedFull)
-            return
-        if (root.collapsingDefaultPopup)
+        if (root.embeddedFull || root.collapsingDefaultPopup)
             return
         if (expanded) {
-            root.toggleShell()
             root.collapsingDefaultPopup = true
+            root.expanded = false
             Qt.callLater(function () {
-                root.expanded = false
                 root.collapsingDefaultPopup = false
+                root.toggleShell()
             })
         }
     }
@@ -118,38 +153,27 @@ PlasmoidItem {
             return
         if (edgeDialog.visible !== root.shellOpen)
             edgeDialog.visible = root.shellOpen
+        if (root.shellOpen) {
+            Qt.callLater(function () {
+                if (edgeDialog.visible) {
+                    edgeDialog.requestActivate()
+                    shellBody.forceActiveFocus()
+                }
+            })
+        }
     }
 
     Component.onCompleted: {
+        const saved = (Plasmoid.configuration && Plasmoid.configuration.lastCategory !== undefined)
+                      ? Number(Plasmoid.configuration.lastCategory)
+                      : 0
+        if (!isNaN(saved) && saved >= 0 && saved < root.categories.length)
+            root.currentCategory = saved
+        root._ready = true
         if (root.standalone) {
             root.shellOpen = true
             Qt.callLater(root.pinStandaloneWindow)
             pinTimer.start()
-        }
-    }
-
-    // Plasma 6-safe external toggle: noxis-hotcorner writes sideshell.cmd
-    ExecHelper {
-        id: cmdExec
-        timeoutMs: 3000
-        onFinished: function (cmd, exitCode, stdout) {
-            if (cmd.indexOf("sideshell.cmd") === -1)
-                return
-            const body = (stdout || "").trim()
-            if (body.indexOf("toggle") !== -1)
-                root.toggleShell()
-        }
-    }
-
-    Timer {
-        id: cmdPoll
-        interval: 500
-        running: !root.embeddedFull
-        repeat: true
-        onTriggered: {
-            if (!cmdExec.idle)
-                return
-            cmdExec.run("sh -c 'f=\"${XDG_RUNTIME_DIR:-/tmp}/noxis/sideshell.cmd\"; if [ -f \"$f\" ] && mv -f \"$f\" \"$f.rd\" 2>/dev/null; then cat \"$f.rd\"; rm -f \"$f.rd\"; fi'")
         }
     }
 
@@ -175,18 +199,21 @@ PlasmoidItem {
     fullRepresentation: SideShellBody {
         id: fullShell
         Layout.preferredWidth: root.shellWidth
-        Layout.preferredHeight: root.shellHeight
-        Layout.minimumWidth: root.shellWidth
-        Layout.minimumHeight: Math.min(root.shellHeight, Kirigami.Units.gridUnit * 20)
-        width: root.shellWidth
-        height: root.shellHeight
+        Layout.preferredHeight: root.standalone ? root.shellHeight : Kirigami.Units.gridUnit * 36
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 20
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 20
+        Layout.fillWidth: !root.standalone
+        Layout.fillHeight: !root.standalone
         currentCategory: root.currentCategory
         categories: root.categories
         accent: root.accent
         paneBg: root.paneBg
         railBg: root.railBg
+        panelActive: root.visible
+        showCloseButton: root.standalone
         onCategorySelected: function (index) { root.currentCategory = index }
         onOpenAdvanced: function (kcmId) { root.openAdvanced(kcmId) }
+        onCloseRequested: root.closeShell()
     }
 
     compactRepresentation: PlasmaComponents3.ToolButton {
@@ -194,8 +221,8 @@ PlasmoidItem {
         icon.name: "preferences-system"
         text: i18n("Noxis")
         display: PlasmaComponents3.AbstractButton.IconOnly
-        checkable: true
-        checked: root.shellOpen
+        checkable: false
+        highlighted: root.shellOpen
         onClicked: root.toggleShell()
         PlasmaComponents3.ToolTip { text: i18n("Noxis Control Center") }
     }
@@ -247,8 +274,11 @@ PlasmoidItem {
             accent: root.accent
             paneBg: root.paneBg
             railBg: root.railBg
+            panelActive: edgeDialog.visible
+            showCloseButton: true
             onCategorySelected: function (index) { root.currentCategory = index }
             onOpenAdvanced: function (kcmId) { root.openAdvanced(kcmId) }
+            onCloseRequested: root.closeShell()
         }
     }
 }

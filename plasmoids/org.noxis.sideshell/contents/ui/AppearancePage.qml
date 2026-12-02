@@ -7,15 +7,17 @@ ColumnLayout {
     id: root
     spacing: Kirigami.Units.smallSpacing
 
+    property bool panelActive: true
+
     readonly property var wallpapers: [
-        { name: "Default", color: "#1a2744" },
-        { name: "Deep teal", color: "#0d3d3a" },
-        { name: "Dusk", color: "#2a1f3d" },
-        { name: "Slate", color: "#1e2430" },
-        { name: "Forest", color: "#143028" },
-        { name: "Ember", color: "#3a2218" },
-        { name: "Ocean", color: "#123048" },
-        { name: "Graphite", color: "#222528" }
+        { name: i18n("Default"), color: "#1a2744", isDefault: true },
+        { name: i18n("Deep teal"), color: "#0d3d3a", isDefault: false },
+        { name: i18n("Dusk"), color: "#2a1f3d", isDefault: false },
+        { name: i18n("Slate"), color: "#1e2430", isDefault: false },
+        { name: i18n("Forest"), color: "#143028", isDefault: false },
+        { name: i18n("Ember"), color: "#3a2218", isDefault: false },
+        { name: i18n("Ocean"), color: "#123048", isDefault: false },
+        { name: i18n("Graphite"), color: "#222528", isDefault: false }
     ]
     property int selectedWallpaper: -1
     property string selectedScheme: "BreezeDark"
@@ -27,16 +29,34 @@ ColumnLayout {
                 const s = (stdout || "").trim()
                 if (s.length)
                     root.selectedScheme = s
+            } else if (cmd === "noxis-cc-helpers wallpaper-status") {
+                if (exitCode !== 0)
+                    return
+                const w = (stdout || "").trim().toLowerCase()
+                if (w === "default") {
+                    root.selectedWallpaper = 0
+                } else {
+                    let matched = -1
+                    for (let i = 1; i < root.wallpapers.length; ++i) {
+                        if (root.wallpapers[i].color.toLowerCase() === w) {
+                            matched = i
+                            break
+                        }
+                    }
+                    root.selectedWallpaper = matched
+                }
             }
         }
     }
 
     function refresh() {
         exec.run("noxis-cc-helpers colorscheme-status")
+        exec.run("noxis-cc-helpers wallpaper-status")
     }
 
-    Component.onCompleted: refresh()
-    onVisibleChanged: if (visible) refresh()
+    Component.onCompleted: if (root.panelActive) refresh()
+    onPanelActiveChanged: if (root.panelActive) refresh()
+    onVisibleChanged: if (visible && root.panelActive) refresh()
 
     AccordionSection {
         title: i18n("Theme")
@@ -49,7 +69,7 @@ ColumnLayout {
             PlasmaComponents3.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("Breeze Dark is the Noxis default. Open Advanced for full Global Theme options.")
+                text: i18n("Breeze Dark is the Noxis default. Switches color scheme, icons, and Plasma style together.")
                 color: Qt.rgba(1, 1, 1, 0.55)
                 font.pointSize: Kirigami.Theme.smallFont.pointSize
             }
@@ -83,7 +103,7 @@ ColumnLayout {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 root.selectedScheme = modelData.scheme
-                                exec.run("plasma-apply-colorscheme " + modelData.scheme)
+                                exec.run("noxis-cc-helpers theme-mode " + modelData.scheme)
                             }
                         }
                     }
@@ -163,7 +183,7 @@ ColumnLayout {
             PlasmaComponents3.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("Quick solid colors, or open Wallpaper settings to pick an image.")
+                text: i18n("Restore the default Breeze wallpaper, pick a solid color, or open Wallpaper settings.")
                 color: Qt.rgba(1, 1, 1, 0.55)
                 font.pointSize: Kirigami.Theme.smallFont.pointSize
             }
@@ -204,7 +224,10 @@ ColumnLayout {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 root.selectedWallpaper = index
-                                exec.run("noxis-cc-helpers wallpaper-color " + modelData.color)
+                                if (modelData.isDefault)
+                                    exec.run("noxis-cc-helpers wallpaper-default")
+                                else
+                                    exec.run("noxis-cc-helpers wallpaper-color " + modelData.color)
                             }
                         }
                     }

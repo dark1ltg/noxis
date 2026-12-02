@@ -7,17 +7,23 @@ ColumnLayout {
     id: root
     spacing: Kirigami.Units.smallSpacing
 
+    property bool panelActive: true
     property bool syncing: false
     property int pendingSinkVolume: -1
     property int pendingSourceVolume: -1
+    property string audioError: ""
     readonly property color accent: "#2ecfff"
 
     ExecHelper {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
-            if (exitCode !== 0)
+            if (exitCode !== 0) {
+                if (cmd.indexOf("pactl get-sink-") !== -1)
+                    root.audioError = i18n("Audio service unavailable (pactl exited %1).", exitCode)
                 return
-            if (cmd.indexOf("pactl get-sink-volume") === 0) {
+            }
+            if (cmd.indexOf("pactl get-sink-volume") !== -1) {
+                root.audioError = ""
                 var m = stdout.match(/(\d+)%/)
                 if (m) {
                     const vol = Number(m[1])
@@ -26,11 +32,12 @@ ColumnLayout {
                     volumeSlider.value = Math.min(vol, volumeSlider.to)
                     root.syncing = false
                 }
-            } else if (cmd.indexOf("pactl get-sink-mute") === 0) {
+            } else if (cmd.indexOf("pactl get-sink-mute") !== -1) {
+                root.audioError = ""
                 root.syncing = true
-                muteBox.checked = stdout.indexOf("yes") !== -1
+                muteBox.checked = stdout.toLowerCase().indexOf("yes") !== -1
                 root.syncing = false
-            } else if (cmd.indexOf("pactl get-source-volume") === 0) {
+            } else if (cmd.indexOf("pactl get-source-volume") !== -1) {
                 var m2 = stdout.match(/(\d+)%/)
                 if (m2) {
                     const mvol = Number(m2[1])
@@ -39,9 +46,9 @@ ColumnLayout {
                     micSlider.value = Math.min(mvol, micSlider.to)
                     root.syncing = false
                 }
-            } else if (cmd.indexOf("pactl get-source-mute") === 0) {
+            } else if (cmd.indexOf("pactl get-source-mute") !== -1) {
                 root.syncing = true
-                micSwitch.checked = stdout.indexOf("yes") === -1
+                micSwitch.checked = stdout.toLowerCase().indexOf("yes") === -1
                 root.syncing = false
             }
         }
@@ -53,7 +60,7 @@ ColumnLayout {
         repeat: false
         onTriggered: {
             if (root.pendingSinkVolume >= 0) {
-                exec.run("pactl set-sink-volume @DEFAULT_SINK@ " + root.pendingSinkVolume + "%")
+                exec.run("LC_ALL=C pactl set-sink-volume @DEFAULT_SINK@ " + root.pendingSinkVolume + "%")
                 root.pendingSinkVolume = -1
             }
         }
@@ -65,21 +72,31 @@ ColumnLayout {
         repeat: false
         onTriggered: {
             if (root.pendingSourceVolume >= 0) {
-                exec.run("pactl set-source-volume @DEFAULT_SOURCE@ " + root.pendingSourceVolume + "%")
+                exec.run("LC_ALL=C pactl set-source-volume @DEFAULT_SOURCE@ " + root.pendingSourceVolume + "%")
                 root.pendingSourceVolume = -1
             }
         }
     }
 
     function refresh() {
-        exec.run("pactl get-sink-volume @DEFAULT_SINK@")
-        exec.run("pactl get-sink-mute @DEFAULT_SINK@")
-        exec.run("pactl get-source-volume @DEFAULT_SOURCE@")
-        exec.run("pactl get-source-mute @DEFAULT_SOURCE@")
+        exec.run("LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@")
+        exec.run("LC_ALL=C pactl get-sink-mute @DEFAULT_SINK@")
+        exec.run("LC_ALL=C pactl get-source-volume @DEFAULT_SOURCE@")
+        exec.run("LC_ALL=C pactl get-source-mute @DEFAULT_SOURCE@")
     }
 
-    Component.onCompleted: refresh()
-    onVisibleChanged: if (visible) refresh()
+    Component.onCompleted: if (root.panelActive) refresh()
+    onPanelActiveChanged: if (root.panelActive) refresh()
+    onVisibleChanged: if (visible && root.panelActive) refresh()
+
+    PlasmaComponents3.Label {
+        visible: root.audioError.length > 0
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: root.audioError
+        color: "#ff9e80"
+        font.pointSize: Kirigami.Theme.smallFont.pointSize
+    }
 
     AccordionSection {
         title: i18n("Output")
@@ -122,7 +139,7 @@ ColumnLayout {
                 text: i18n("Mute")
                 onToggled: {
                     if (!root.syncing)
-                        exec.run("pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
+                        exec.run("LC_ALL=C pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
                 }
             }
         }
@@ -140,10 +157,10 @@ ColumnLayout {
                 Layout.fillWidth: true
                 PlasmaComponents3.Switch {
                     id: micSwitch
-                    checked: true
+                    checked: false
                     onToggled: {
                         if (!root.syncing)
-                            exec.run("pactl set-source-mute @DEFAULT_SOURCE@ " + (checked ? "0" : "1"))
+                            exec.run("LC_ALL=C pactl set-source-mute @DEFAULT_SOURCE@ " + (checked ? "0" : "1"))
                     }
                 }
                 PlasmaComponents3.Label { text: i18n("Microphone"); color: "white" }
