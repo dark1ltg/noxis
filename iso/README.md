@@ -11,13 +11,14 @@ Build a Noxis live/install ISO from **Kubuntu 26.04 LTS** using Cubic or these h
 ## Cubic (recommended)
 
 1. Start Cubic; select the official Kubuntu 26.04 desktop ISO.
-2. In the chroot terminal, copy in `dist/*.deb` and run:
+2. In the chroot terminal, copy in `dist/*.deb` and run **in this order**:
    ```bash
    apt-get update
    apt-get install -y ./plasma-noxis-sideshell_*.deb ./noxis-look-and-feel_*.deb \
      ./noxis-default-apps_*.deb ./noxis-desktop_*.deb
-   bash /path/to/iso/hooks/01-purge-snap.sh
+   # Vivaldi BEFORE purge so Firefox is never removed first
    bash /path/to/iso/hooks/02-vivaldi-repo.sh
+   bash /path/to/iso/hooks/01-purge-snap.sh
    bash /path/to/iso/hooks/03-seed-defaults.sh
    bash /path/to/iso/hooks/04-apply-look-and-feel.sh
    ```
@@ -31,6 +32,9 @@ Build a Noxis live/install ISO from **Kubuntu 26.04 LTS** using Cubic or these h
 sudo ./iso/scripts/remaster.sh /path/to/kubuntu-26.04.1-desktop-amd64.iso /path/to/workdir
 # → workdir/noxis-26.04.1-amd64.iso
 ```
+
+Boot layout (EFI/MBR) is taken from the **source** ISO via
+`iso/scripts/xorriso-from-source.py` — do not hardcode partition intervals.
 
 Checklist-only helper:
 

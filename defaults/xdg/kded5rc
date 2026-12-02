@@ -1,0 +1,5 @@
+[Module-donationmessage]
+autoload=false
+
+[Module-plasma-welcome]
+autoload=false

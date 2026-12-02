@@ -8,15 +8,42 @@ import org.kde.plasma.components as PlasmaComponents3
 Item {
     id: body
 
+    // Keep Plasma/Kirigami controls legible on the dark surface even under
+    // BreezeLight / BreezeClassic color schemes.
+    Kirigami.Theme.inherit: false
+    Kirigami.Theme.colorSet: Kirigami.Theme.View
+    Kirigami.Theme.backgroundColor: "#12141a"
+    Kirigami.Theme.alternateBackgroundColor: "#1a1d26"
+    Kirigami.Theme.textColor: "#f0f2f5"
+    Kirigami.Theme.disabledTextColor: "#8a919e"
+    Kirigami.Theme.highlightColor: body.accent
+
     property int currentCategory: 0
     property var categories: []
     property color accent: "#2ecfff"
     property color paneBg: Qt.rgba(0.07, 0.08, 0.10, 0.96)
     property color railBg: Qt.rgba(0.05, 0.06, 0.08, 0.98)
     property int leftRadius: 12
+    property bool panelActive: true
+    property bool showCloseButton: false
 
     signal openAdvanced(string kcmId)
     signal categorySelected(int index)
+    signal closeRequested()
+
+    focus: true
+    Keys.onEscapePressed: function (event) {
+        if (body.showCloseButton) {
+            body.closeRequested()
+            event.accepted = true
+        }
+    }
+
+    Shortcut {
+        sequences: [StandardKey.Cancel]
+        enabled: body.showCloseButton && body.panelActive
+        onActivated: body.closeRequested()
+    }
 
     // Clip so the extended right radius is cut flush to the screen edge.
     Item {
@@ -49,14 +76,29 @@ Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Kirigami.Units.gridUnit * 3.2
 
-                        PlasmaComponents3.Label {
-                            anchors.left: parent.left
+                        RowLayout {
+                            anchors.fill: parent
                             anchors.leftMargin: Kirigami.Units.gridUnit
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: body.categories.length ? body.categories[body.currentCategory].name : ""
-                            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.55
-                            font.weight: Font.DemiBold
-                            color: "white"
+                            anchors.rightMargin: Kirigami.Units.smallSpacing
+                            spacing: Kirigami.Units.smallSpacing
+
+                            PlasmaComponents3.Label {
+                                Layout.fillWidth: true
+                                text: body.categories.length ? body.categories[body.currentCategory].name : ""
+                                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.55
+                                font.weight: Font.DemiBold
+                                color: "white"
+                                elide: Text.ElideRight
+                            }
+
+                            PlasmaComponents3.ToolButton {
+                                visible: body.showCloseButton
+                                icon.name: "window-close"
+                                display: PlasmaComponents3.AbstractButton.IconOnly
+                                text: i18n("Close")
+                                onClicked: body.closeRequested()
+                                PlasmaComponents3.ToolTip { text: i18n("Close (Esc)") }
+                            }
                         }
 
                         Rectangle {
@@ -84,6 +126,7 @@ Item {
                             spacing: Kirigami.Units.largeSpacing
 
                             Loader {
+                                id: pageLoader
                                 Layout.fillWidth: true
                                 Layout.leftMargin: Kirigami.Units.gridUnit
                                 Layout.rightMargin: Kirigami.Units.gridUnit
@@ -98,12 +141,21 @@ Item {
                                         return soundPage
                                     if (page === "network")
                                         return networkPage
+                                    if (page === "bluetooth")
+                                        return bluetoothPage
                                     if (page === "power")
                                         return powerPage
                                     if (page === "appearance")
                                         return appearancePage
                                     return genericPage
                                 }
+                            }
+
+                            Binding {
+                                target: pageLoader.item
+                                property: "panelActive"
+                                value: body.panelActive
+                                when: pageLoader.item !== null && ("panelActive" in pageLoader.item)
                             }
 
                             PlasmaComponents3.Button {
@@ -196,8 +248,8 @@ Item {
                                         icon.name: modelData.icon
                                         icon.width: Kirigami.Units.gridUnit * 1.35
                                         icon.height: Kirigami.Units.gridUnit * 1.35
-                                        checkable: true
-                                        checked: body.currentCategory === index
+                                        checkable: false
+                                        highlighted: body.currentCategory === index
                                         display: PlasmaComponents3.AbstractButton.IconOnly
                                         onClicked: body.categorySelected(index)
                                         PlasmaComponents3.ToolTip { text: modelData.name }
@@ -216,6 +268,7 @@ Item {
     Component { id: homePage; HomePage {} }
     Component { id: soundPage; SoundPage {} }
     Component { id: networkPage; NetworkPage {} }
+    Component { id: bluetoothPage; BluetoothPage {} }
     Component { id: powerPage; PowerPage {} }
     Component { id: appearancePage; AppearancePage {} }
     Component {

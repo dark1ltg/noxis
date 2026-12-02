@@ -1,23 +1,18 @@
-/* Noxis: bottom-right hot corner toggles org.noxis.sideshell.
- * The plasmoid bridges `expanded` to a full-height RightEdge Dialog slide-out.
+/* Noxis: bottom-right hot corner -> org.noxis.SideShell.Toggle()
+ * Activates /usr/bin/noxis-sideshell-dbus via session D-Bus (Plasma 6 safe;
+ * KLauncher was removed in KF6) which invokes /usr/bin/noxis-hotcorner.
  */
 function toggleSideShell() {
     callDBus(
-        "org.kde.plasmashell",
-        "/PlasmaShell",
-        "org.kde.PlasmaShell",
-        "evaluateScript",
-        'var panelsList = panels();' +
-        'for (var i = 0; i < panelsList.length; ++i) {' +
-        '  var widgets = panelsList[i].widgets();' +
-        '  for (var j = 0; j < widgets.length; ++j) {' +
-        '    if (widgets[j].type === "org.noxis.sideshell") {' +
-        '      widgets[j].expanded = !widgets[j].expanded;' +
-        '      return;' +
-        '    }' +
-        '  }' +
-        '}'
+        "org.noxis.SideShell",
+        "/SideShell",
+        "org.noxis.SideShell",
+        "Toggle"
     );
 }
 
-registerScreenEdge(ElectricBottomRight, toggleSideShell);
+var bottomRightEdge = (typeof KWin !== "undefined" && KWin.ElectricBottomRight !== undefined)
+    ? KWin.ElectricBottomRight
+    : 3;
+
+registerScreenEdge(bottomRightEdge, toggleSideShell);

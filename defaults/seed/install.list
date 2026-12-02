@@ -7,7 +7,7 @@ noxis-default-apps
 vivaldi-stable
 calligra
 homebank
-gdebi
+gdebi-core
 vlc
 # Codecs (Mint-style parity)
 kubuntu-restricted-extras

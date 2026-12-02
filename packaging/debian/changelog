@@ -1,3 +1,171 @@
+noxis-desktop (0.2.7) resolute; urgency=medium
+
+  * Complete end-to-end Noxis rebranding removing remaining Kubuntu branding
+    across boot splash, live welcome prompt, Calamares installer & slideshow,
+    OS identity, SDDM, Plasma KSplash, Konsole, desktop links, and icons:
+    - Add Noxis Plymouth graphical (noxis-logo, 32-frame animated glow) and
+      text (noxis-text) themes, register via update-alternatives, and rebuild
+      casper/initrd during ISO remaster so early boot displays Noxis.
+    - Replace kubuntu-installer-prompt in live sessions with PyQt6
+      noxis-installer-prompt ("Welcome to Noxis" — Try Noxis / Install Noxis,
+      language selector, and Wi-Fi setup) and fix live user & browser paths in
+      calamares-launch-{normal,oem} and change-system-language.
+    - Add complete /etc/calamares/branding/noxis/ theme (logos, welcome banner,
+      dark sidebar palette) and 7 custom 1920x1080 feature-highlight slides
+      spotlighting the Noxis Side Panel, Why AppGrid, curated app choices,
+      focused left-panel layout, and APT-first freedom.
+    - Add Noxis KSplash (org.noxis.desktop), SDDM login background + logo,
+      Noxis Konsole profile, Kickoff Noxis start icon, /etc/skel/.face avatar,
+      /etc/casper.conf (user/host noxis), /usr/lib/os-release Noxis identity
+      (preserving ID=ubuntu/resolute compatibility), and remove Kubuntu/Kfocus
+      desktop web links and Plasma Welcome extra page.
+  * Fix KWin 6 bottom-right hot corner (`KWin.ElectricBottomRight` instead of
+    undefined global `ElectricBottomRight`), keep `noxis-sideshell-dbus`
+    resident via XDG autostart (with D-Bus activation fallback), bind `Meta+A`
+    globally on the always-running `org.noxis.sideshell` panel widget, and fix
+    QML `StandardKey.Cancel` shortcut warning.
+  * Bundle AppGrid (dark1ltg/AppGrid v1.0.0), Meridian (dark1ltg/Meridian
+    v1.3.6), and Cinelerra-GG Qt6 (native Ubuntu 26.04 .deb) by default on the
+    ISO via `scripts/build-vendor-debs.sh` and pin AppGrid to the left panel.
+
+ -- Noxis <noxis@localhost>  Wed, 02 Dec 2026 19:55:00 +0000
+
+noxis-desktop (0.2.6) resolute; urgency=medium
+
+  * Side Shell QML & UX: replace 2x/sec cmdPoll with zero-polling
+    PlasmaShell.evaluateScript toggleNonce; fix panelActive lifecycle and
+    clock timer; collapse default popup before opening edgeDialog; add
+    Escape/Close button; force dark Kirigami palette; add Bluetooth page;
+    clamp shellWidth and stop hardcoding Planar desktop size; fix compactBtn
+    and rail ToolButton checkable bindings; wrap bluetoothctl in timeout 3;
+    prefix CLI calls with LC_ALL=C; make NetworkPage devices scrollable;
+    fix PowerPage optimistic profile highlight and SoundPage error reporting;
+    restore Default wallpaper image and sync theme+icon mode.
+  * Runtime helpers & KWin: match org.kde.plasmawindowed in pin-sideshell.js;
+    fix UTC dnd-status comparison; scan /sys/class/power_supply by type;
+    reap children and unown D-Bus name before idle exit in noxis-sideshell-dbus;
+    hold flock across toggle/launch and scope pgrep/pkill to current UID;
+    preserve Plasma's top-left Overview hot corner.
+  * Look-and-feel, XDG & MIME: suppress Kubuntu Welcome (kded5rc +
+    plasma-welcomerc); switch plasmarc to default and DefaultLightLookAndFeel
+    to org.kde.breeze.desktop; brand kcm-about-distrorc, kicker favorites,
+    lock screen wallpaper, and SDDM; add Look-and-Feel preview PNG and
+    Plasma 6 metadata; switch .deb to Discover and gdebi-core; override all
+    kde-mimeapps.list audio/video types to VLC; fix purge.list (haruna +
+    real LibreOffice 26.04 packages).
+  * Packaging & ISO remaster: move noxis-cc-helpers to plasma-noxis-sideshell
+    with full runtime deps; add DEBIAN/conffiles, dpkg-divert for
+    kubuntu-settings-desktop files, debian/copyright, /etc/skel/.config/kwinrc,
+    and safe Makefile clean; preserve cdrom.sources for Calamares, remove
+    pkgselect from Calamares settings.conf, verify seed installs and dpkg
+    audit post-seed, atomic Vivaldi keyring + native vivaldi.sources,
+    brand GRUB/live-session/OEM assets, and atomic ISO downloads.
+
+ -- Noxis <noxis@localhost>  Wed, 02 Dec 2026 18:30:00 +0000
+
+noxis-desktop (0.2.5) resolute; urgency=medium
+
+  * Fix org.noxis.sideshell edgeDialog for Plasma 6 Wayland: switch to
+    PlasmaCore.Dialog.Dock with reactive right-edge x/y bindings (matching
+    Plasma's own sidePanel) instead of PopupMenu + post-show Qt.callLater.
+  * Restrict pin-sideshell.js to plasmawindowed/sideshell windows so
+    unrelated apps with "Noxis" in their title are never resized or pinned.
+  * Ship /etc/xdg/kdeglobals and /etc/xdg/plasmarc (with DefaultLightLookAndFeel
+    and BrowserApplication fallback) to override kubuntu-default-settings.
+  * Rewrite org.kde.plasma.desktop-layout.js using Plasma 6's imperative Panel
+    API with consistent 56px width, Alt+F1 on Kickoff, curated Noxis icontasks
+    launchers, and vertical-friendly digitalclock formatting.
+  * Fix PDF MIME default to okularApplication_pdf.desktop and clear stale
+    Kubuntu Thunderbird Snap mailto fallback in mimeapps.list.
+  * Harden Control Center pages: reset Home Wi-Fi/Bluetooth cards when hardware
+    is absent, route Home Advanced to systemsettings://kcm_landingpage, remove
+    duplicate GenericSettingsPage KCM button, add kcm_wallpaper button to
+    Appearance, check exitCode + >100% volume in SoundPage, add settle delay +
+    error reporting in NetworkPage, and replace leftover "Raven" label.
+
+ -- Noxis <noxis@localhost>  Wed, 02 Dec 2026 17:50:00 +0000
+
+noxis-desktop (0.2.4) resolute; urgency=medium
+
+  * Keep /boot in remastered filesystem.squashfs so Calamares disk installs
+    succeed without missing ${ROOT}/boot or kernel metadata.
+  * Sanitize Calamares configs during remaster (drop LibreOffice try_install
+    l10n/help, disable Snap-seed pkgselect hook, protect okular in Minimal).
+  * Fix main.qml standalone detection so placing org.noxis.sideshell on the
+    desktop never resizes the Plasma DesktopView window; persist lastCategory
+    via Plasmoid.configuration; disconnect ExecHelper sources on destruction.
+  * Install plasma-discover with --no-install-recommends and verify snapd,
+    plasma-discover-backend-snap, and firefox remain absent after seeding.
+  * Fix Debian packaging: drop duplicate debian/compat, add shared postinst
+    scripts for noxis-look-and-feel and noxis-default-apps (with all 6 web
+    MIME keys), and sync Depends with scripts/build-debs.sh.
+  * Complete org.noxis.desktop Look-and-Feel defaults (plasmarc, Wallpaper,
+    widgetStyle, cursorTheme, KSplash); add Calligra Stage + legacy Office
+    MIME entries and uno-libs-private to purge.list.
+  * Stop copying /etc/xdg/mimeapps.list into /etc/skel/.config/mimeapps.list
+    and exclude md5sum.txt/boot.catalog directly via find in remaster.sh.
+
+ -- Noxis <noxis@localhost>  Wed, 02 Dec 2026 17:40:00 +0000
+
+noxis-desktop (0.2.3) resolute; urgency=medium
+
+  * Fix Do Not Disturb Until format in noxis-cc-helpers to KF6 comma-separated
+    QDateTime (YYYY,M,D,H,M,S) and compare against current time in dnd-status;
+    validate hex color input in wallpaper-color.
+  * Override kubuntu-default-settings BrowserApplication=firefox_firefox.desktop
+    (to Vivaldi), DefaultDarkLookAndFeel, and /etc/xdg/kcm-about-distrorc.
+  * Fix noxis-sideshell-launch to use KWin 6 Scripting D-Bus loadScript ->
+    Script<id>.run -> unloadScript instead of removed runScript; align
+    pin-sideshell.js width with main.qml.
+  * Add watchdog timeout and idle guard in ExecHelper.qml + main.qml cmdPoll.
+  * Fix PlasmaCore.Dialog.NoBackground enum and Wayland pinTimer stop condition.
+  * Fix HomePage dndPending visual revert and post-toggle settle delay; add
+    PowerPage active profile highlight and SoundPage mic volume readout.
+  * Use atomic flock + millisecond debounce in noxis-hotcorner.sh and
+    non-deprecated register_object_with_closures2 + idle exit in
+    noxis-sideshell-dbus.
+  * Fix 03-seed-defaults.sh chicken-and-egg plasmoid check, 01-purge-snap.sh
+    uninstalled-package filter, remaster.sh live-user seeding order, and
+    derive build version from debian/changelog.
+
+ -- Noxis <noxis@localhost>  Wed, 02 Dec 2026 17:30:00 +0000
+
+noxis-desktop (0.2.2) resolute; urgency=medium
+
+  * Replace dead KF5 KLauncher hot-corner call with a Plasma 6 session D-Bus
+    service (org.noxis.SideShell -> noxis-sideshell-dbus -> noxis-hotcorner).
+  * Build .debs with --root-owner-group so /usr/bin and /etc/xdg stay root:root.
+  * Fix Do Not Disturb key in plasmanotifyrc (Until + kwriteconfig6 --notify).
+  * Fix Night Light helper (drop read-only D-Bus Set; query live/kwinrc status).
+  * Fix PowerPage battery readout, AppearancePage theme selection, SoundPage
+    slider debounce, NetworkPage auto-refresh, HomePage midnight date rollover.
+  * Apps-menu launcher routes through noxis-hotcorner; purge leftover
+    LibreOffice packages; sync Makefile, debian/rules, control, and Vivaldi hook;
+    remaster always rebuilds local .debs.
+
+ -- Noxis <noxis@localhost>  Wed, 02 Dec 2026 17:10:00 +0000
+
+noxis-desktop (0.2.1) resolute; urgency=medium
+
+  * Remaster: workdir tied to source ISO; safe unmount + one-file-system rm;
+    tmpfs /run in chroot; single Vivaldi apt source; refresh casper manifests.
+  * Control Center toggle: no double-toggle nudge; wait for command consumption.
+  * DND via plasmanotifyrc; Wi-Fi/BT cards re-query status; dialog reopen guard.
+
+ -- Noxis <noxis@localhost>  Wed, 02 Dec 2026 16:40:00 +0000
+
+noxis-desktop (0.2.0) resolute; urgency=medium
+
+  * Plasma 6-safe Control Center toggle via runtime cmd file.
+  * Remaster always rebuilds edit tree from pristine squashfs;
+    fail on dpkg audit / unclean package state.
+  * Soft Depends (>=) across Noxis packages; MIME browser fallback.
+  * noxis-cc-helpers for wallpaper / Night Light / DND.
+  * Standalone pin retries; Welcome hide both autostart IDs;
+    clear Overview/TabBox BR edges for hot corner.
+
+ -- Noxis <noxis@localhost>  Thu, 26 Nov 2026 18:10:00 +0000
+
 noxis-desktop (0.1.1) resolute; urgency=medium
 
   * Fix hot corner via KWin script; DND UnInhibit; serialize audio cmds.

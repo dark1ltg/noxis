@@ -1,8 +1,12 @@
 AppGrid
 =======
 
-Preferred software center UI on Noxis. Discover remains installed without
-Snap/Flatpak backends.
+Upstream: https://github.com/dark1ltg/AppGrid
+Version:  v1.0.0 (appgrid_1.0.0-1_all.deb)
+SHA-256:  4559d468c09f087bed40d205ea48af4d77000d932a0116a5ac3705c16d04e66e
 
-Vendor a .deb under defaults/vendor/debs/ when not in the archive.
-Document upstream URL and version here when packaging.
+Preferred lightweight Qt 6 screenshot-grid software store on Noxis.
+APT is the default path; Flatpak (Flathub) is optional and off until enabled
+in AppGrid Settings. Discover remains installed without Snap/Flatpak backends.
+
+Built/prepared by scripts/build-vendor-debs.sh into dist/vendor/.

@@ -15,3 +15,5 @@ packaging/debian/plasma-noxis-sideshell/
 packaging/debian/*.substvars
 SHA256SUMS
 *.swp
+iso-build/
+__pycache__/

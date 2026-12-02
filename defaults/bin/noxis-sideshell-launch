@@ -1,0 +1,35 @@
+#!/bin/bash
+# Launch Deepin-style Control Center and pin it full-height to the right edge.
+set -euo pipefail
+UID_NUM="$(id -u)"
+pkill -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' 2>/dev/null || true
+sleep 0.3
+plasmawindowed org.noxis.sideshell &
+PW_PID=$!
+SCRIPT="${NOXIS_PIN_SCRIPT:-/usr/share/noxis/pin-sideshell.js}"
+SCRIPT_NAME="noxis-pin-sideshell-$$"
+
+if command -v qdbus6 >/dev/null 2>&1; then QD=qdbus6; else QD=qdbus; fi
+
+cleanup_pin() {
+  "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$SCRIPT_NAME" >/dev/null 2>&1 || true
+}
+trap cleanup_pin EXIT
+
+pin_once() {
+  [ -f "$SCRIPT" ] || return 1
+  "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$SCRIPT_NAME" >/dev/null 2>&1 || true
+  local sid
+  sid="$("$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$SCRIPT" "$SCRIPT_NAME" 2>/dev/null || true)"
+  if [ -n "$sid" ] && [ "$sid" -ge 0 ] 2>/dev/null; then
+    "$QD" org.kde.KWin "/Scripting/Script${sid}" org.kde.kwin.Script.run >/dev/null 2>&1 || true
+    "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$SCRIPT_NAME" >/dev/null 2>&1 || true
+  fi
+}
+
+# Geometry is often not ready immediately — retry pin several times while alive.
+for delay in 0.6 0.8 1.0 1.2 1.5; do
+  sleep "$delay"
+  kill -0 "$PW_PID" 2>/dev/null || break
+  pin_once || true
+done

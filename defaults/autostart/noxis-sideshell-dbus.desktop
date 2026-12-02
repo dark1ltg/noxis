@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Noxis Control Center Hot-Corner Service
+Comment=Keeps the Noxis Control Center bottom-right hot-corner trigger ready
+Exec=/usr/bin/noxis-sideshell-dbus
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2
+X-GNOME-Autostart-enabled=true

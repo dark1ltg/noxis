@@ -8,5 +8,8 @@
     <entry name="lastCategory" type="Int">
       <default>0</default>
     </entry>
+    <entry name="toggleNonce" type="Int">
+      <default>0</default>
+    </entry>
   </group>
 </kcfg>

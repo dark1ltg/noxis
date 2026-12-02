@@ -1,5 +1,6 @@
 [kdeglobals][General]
 ColorScheme=BreezeDark
+BrowserApplication=vivaldi-stable.desktop
 font=Ubuntu,10,-1,5,50,0,0,0,0,0
 menuFont=Ubuntu,10,-1,5,50,0,0,0,0,0
 smallestReadableFont=Ubuntu,8,-1,5,50,0,0,0,0,0
@@ -7,10 +8,25 @@ toolBarFont=Ubuntu,9,-1,5,50,0,0,0,0,0
 fixed=Ubuntu Mono,10,-1,5,50,0,0,0,0,0
 
 [kdeglobals][KDE]
+widgetStyle=Breeze
 LookAndFeelPackage=org.noxis.desktop
+DefaultDarkLookAndFeel=org.noxis.desktop
+DefaultLightLookAndFeel=org.kde.breeze.desktop
 
 [kdeglobals][Icons]
 Theme=breeze-dark
+
+[plasmarc][Theme]
+name=default
+
+[Wallpaper]
+Image=Next
+
+[kcminputrc][Mouse]
+cursorTheme=breeze_cursors
+
+[KSplash]
+Theme=org.noxis.desktop
 
 [kdeglobals][WM]
 activeFont=Ubuntu Medium,10,-1,5,57,0,0,0,0,0
@@ -26,3 +42,10 @@ TitlebarDoubleClickCommand=Maximize
 
 [kwinrc][Plugins]
 noxis-hotcornerEnabled=true
+
+[kwinrc][Effect-overview]
+BorderActivateAll=
+
+[kwinrc][TabBox]
+BorderActivate=
+BorderAlternativeActivate=

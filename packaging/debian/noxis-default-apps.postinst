@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+
+# /etc/xdg/mimeapps.list already lists browser fallbacks in priority order
+# (vivaldi-stable -> firefox -> falkon), so XDG desktop resolution handles
+# package-only installs without mutating the conffile.
+
+#DEBHELPER#
+exit 0

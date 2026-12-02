@@ -2,11 +2,17 @@ Cinelerra GG Infinity
 =====================
 
 Upstream: https://www.cinelerra-gg.org/
-Preferred git: https://git.cinelerra-gg.org/goodguy/cinelerra.git
+Source:   https://download.cinelerra-gg.org/?path=images (CinGG-20261031-x86_64.AppImage payload)
+SHA-256:  527097b5982d5b43097ed21c005bd90b1169b0683cb67ef3e836459642d770a1
+Package:  cinelerra-gg_5.1.20261031-1_amd64.deb
 
-Noxis ships Cinelerra as a native .deb built from source for Ubuntu 26.04
-(Resolute), not as an AppImage.
+Noxis ships stable Cinelerra-GG 5.1 Infinity (classic 4-window workspace:
+Program, Compositor, Viewer, Resources) packaged as a native Ubuntu 26.04 .deb
+rather than the experimental single-window Qt6 alpha.
 
-Build helper: ../../scripts/build-cinelerra-deb.sh
+`/usr/share/applications/cinelerra.desktop` sets `StartupWMClass=Cinelerra` so
+KWin resolves `desktopFileName="cinelerra"` across all 4 windows and KDE Plasma
+groups them cleanly under a single Cinelerra-GG application tile.
 
-Place built artifacts under ../debs/ or repo dist/.
+Built and verified by scripts/build-vendor-debs.sh into dist/vendor/.
+For compiling Cinelerra 5.1 from git sources, see scripts/build-cinelerra-deb.sh.

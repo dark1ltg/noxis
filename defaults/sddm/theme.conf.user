@@ -1,0 +1,9 @@
+[General]
+type=image
+color=#080d16
+background=/usr/share/noxis/noxis-login-bg.png
+showlogo=shown
+logo=/usr/share/noxis/noxis-logo.svg
+showClock=true
+fontSize=10
+needsFullUserModel=false

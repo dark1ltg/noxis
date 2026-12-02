@@ -1,43 +1,51 @@
 #!/bin/bash
 # Install Noxis seed packages from defaults/seed/install.list
-# Expects local Noxis .debs already installed or available via apt.
+# Expects local Noxis .debs already installed. Pre-accepts restricted-extras EULAs.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LIST="$ROOT/defaults/seed/install.list"
 export DEBIAN_FRONTEND=noninteractive
 
-# Prefer local dist/ debs when present
+echo 'ti-lucid-msttcorefonts msttcorefonts/accepted-mscorefonts-eula select true' | debconf-set-selections
+echo 'ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true' | debconf-set-selections
+echo 'kubuntu-restricted-addons kubuntu-restricted-addons/accept-eula boolean true' | debconf-set-selections 2>/dev/null || true
+
+apt-get update
+
 if ls "$ROOT/dist"/plasma-noxis-sideshell_*.deb >/dev/null 2>&1; then
   apt-get install -y "$ROOT/dist"/plasma-noxis-sideshell_*.deb \
     "$ROOT/dist"/noxis-look-and-feel_*.deb \
     "$ROOT/dist"/noxis-default-apps_*.deb \
-    "$ROOT/dist"/noxis-desktop_*.deb || true
+    "$ROOT/dist"/noxis-desktop_*.deb
 fi
 
-# Cinelerra GG if built
+if [ ! -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json ]; then
+  echo "ERROR: plasma-noxis-sideshell not installed" >&2
+  exit 1
+fi
+
 if ls "$ROOT/dist"/cinelerra-gg_*.deb >/dev/null 2>&1; then
   apt-get install -y "$ROOT/dist"/cinelerra-gg_*.deb || true
 fi
 
-pkgs=()
+# Install seed packages individually: fail on core apps, warn only on optional codecs.
 while IFS= read -r line || [ -n "$line" ]; do
   [[ -z "$line" || "$line" =~ ^# ]] && continue
-  # Skip Noxis metapackages if already handled as local debs
   case "$line" in
     noxis-*|plasma-noxis-*) continue ;;
+    plasma-discover)
+      apt-get install -y --no-install-recommends "$line"
+      continue
+      ;;
+    kubuntu-restricted-extras|gstreamer1.0-*)
+      apt-get install -y "$line" || echo "WARN: optional codec package skipped: $line" >&2
+      continue
+      ;;
   esac
-  pkgs+=("$line")
+  apt-get install -y "$line"
 done < "$LIST"
 
-apt-get update
-if [ "${#pkgs[@]}" -gt 0 ]; then
-  apt-get install -y "${pkgs[@]}" || {
-    echo "WARN: some seed packages missing from archive; continuing." >&2
-  }
-fi
-
-# Drop AppGrid / Meridian placeholders if vendored later
-if [ -d "$ROOT/defaults/vendor/debs" ]; then
+if [ -d "$ROOT/defaults/vendor/debs" ] && ls "$ROOT/defaults/vendor/debs"/*.deb >/dev/null 2>&1; then
   apt-get install -y "$ROOT/defaults/vendor/debs"/*.deb || true
 fi
 

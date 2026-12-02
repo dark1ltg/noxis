@@ -1,66 +1,68 @@
 #!/bin/bash
-# Apply Noxis look-and-feel and KWin defaults into /etc/skel and system XDG.
+# Apply Noxis look-and-feel into /etc/skel (per-user), not global /etc/xdg/kwinrc.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
-install -d /etc/xdg
-if [ -f /usr/share/noxis/kwinrc ]; then
-  install -m 0644 /usr/share/noxis/kwinrc /etc/xdg/kwinrc
-elif [ -f "$ROOT/kwin/kwinrc" ]; then
-  install -m 0644 "$ROOT/kwin/kwinrc" /etc/xdg/kwinrc
-fi
-
-# Skel Plasma config so first login gets Noxis
 SKEL=/etc/skel/.config
-install -d "$SKEL"
-cat > "$SKEL/kdeglobals" <<'EOF'
-[General]
-ColorScheme=BreezeDark
-font=Ubuntu,10,-1,5,50,0,0,0,0,0
-menuFont=Ubuntu,10,-1,5,50,0,0,0,0,0
-smallestReadableFont=Ubuntu,8,-1,5,50,0,0,0,0,0
-toolBarFont=Ubuntu,9,-1,5,50,0,0,0,0,0
-fixed=Ubuntu Mono,10,-1,5,50,0,0,0,0,0
+install -d "$SKEL" "$SKEL/autostart"
 
-[KDE]
-LookAndFeelPackage=org.noxis.desktop
-
-[Icons]
-Theme=breeze-dark
-
-[WM]
-activeFont=Ubuntu Medium,10,-1,5,57,0,0,0,0,0
-EOF
-
-if [ -f /etc/xdg/kwinrc ]; then
-  install -m 0644 /etc/xdg/kwinrc "$SKEL/kwinrc"
-fi
-
-# Prefer Noxis look-and-feel for new users via plasmarc
-cat > "$SKEL/plasmarc" <<'EOF'
-[Theme]
-name=breeze-dark
-EOF
-
-# Ensure KWin script for BR hot corner is enabled for new sessions
 if [ -f /usr/share/noxis/kwinrc ]; then
   install -m 0644 /usr/share/noxis/kwinrc "$SKEL/kwinrc"
 elif [ -f "$ROOT/kwin/kwinrc" ]; then
   install -m 0644 "$ROOT/kwin/kwinrc" "$SKEL/kwinrc"
 fi
-if [ -d /usr/share/kwin/scripts/noxis-hotcorner ] || [ -d "$ROOT/kwin/scripts/noxis-hotcorner" ]; then
-  :
+
+# Do not override all sessions via /etc/xdg/kwinrc
+rm -f /etc/xdg/kwinrc
+
+# Ensure /etc/xdg defaults are present when invoked outside .deb install
+install -d /etc/xdg /etc/xdg/autostart /etc/sddm.conf.d
+for cfg in plasmarc kded5rc plasma-welcomerc kicker-extra-favoritesrc kcm-about-distrorc kscreenlockerrc ksplashrc konsolerc; do
+  if [ ! -f "/etc/xdg/$cfg" ] && [ -f "$ROOT/defaults/xdg/$cfg" ]; then
+    install -m 0644 "$ROOT/defaults/xdg/$cfg" "/etc/xdg/$cfg"
+  fi
+done
+if [ ! -f /etc/sddm.conf.d/30-noxis.conf ] && [ -f "$ROOT/defaults/sddm/30-noxis.conf" ]; then
+  install -m 0644 "$ROOT/defaults/sddm/30-noxis.conf" /etc/sddm.conf.d/30-noxis.conf
 fi
 
-# Ensure mimeapps for skel
-if [ -f /etc/xdg/mimeapps.list ]; then
-  install -d /etc/skel/.config
-  install -m 0644 /etc/xdg/mimeapps.list /etc/skel/.config/mimeapps.list
+if [ ! -f /etc/xdg/kdeglobals ] && [ -f "$ROOT/defaults/xdg/kdeglobals" ]; then
+  BROWSER_APP="vivaldi-stable.desktop"
+  if [ ! -f "/usr/share/applications/$BROWSER_APP" ]; then
+    for candidate in firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop org.kde.falkon.desktop; do
+      if [ -f "/usr/share/applications/$candidate" ] || [ -f "/var/lib/snapd/desktop/applications/$candidate" ]; then
+        BROWSER_APP="$candidate"
+        break
+      fi
+    done
+  fi
+  sed "s/^BrowserApplication=vivaldi-stable\\.desktop$/BrowserApplication=${BROWSER_APP}/" \
+    "$ROOT/defaults/xdg/kdeglobals" > /etc/xdg/kdeglobals
+  chmod 0644 /etc/xdg/kdeglobals
 fi
 
-# Hot-corner helper in PATH (package installs /usr/bin/noxis-hotcorner)
-if [ -x /usr/bin/noxis-hotcorner ] || [ -x "$ROOT/kwin/noxis-hotcorner.sh" ]; then
-  :
+# Mirror /etc/xdg defaults into /etc/skel/.config
+for cfg in kdeglobals plasmarc kded5rc plasma-welcomerc kscreenlockerrc ksplashrc konsolerc; do
+  if [ -f "/etc/xdg/$cfg" ]; then
+    install -m 0644 "/etc/xdg/$cfg" "$SKEL/$cfg"
+  fi
+done
+
+# Do not duplicate /etc/xdg/mimeapps.list into /etc/skel/.config/mimeapps.list:
+# XDG_CONFIG_DIRS puts /etc/xdg ahead of kubuntu-default-settings, so keeping
+# the default in /etc/xdg lets future noxis-default-apps updates take effect.
+rm -f "$SKEL/mimeapps.list"
+
+# Hide Plasma Welcome under both historical autostart IDs.
+for welcome in plasma-welcome.desktop org.kde.plasma-welcome.desktop; do
+  printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "/etc/xdg/autostart/$welcome"
+  printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "$SKEL/autostart/$welcome"
+done
+
+# Plasmoid required by org.noxis.desktop layout
+if [ ! -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json ]; then
+  echo "ERROR: org.noxis.sideshell missing; install plasma-noxis-sideshell first" >&2
+  exit 1
 fi
 
 echo "04-apply-look-and-feel: done"

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+  install|upgrade)
+    for f in /etc/xdg/kcm-about-distrorc /etc/xdg/kicker-extra-favoritesrc; do
+      dpkg-divert --package noxis-look-and-feel --add --rename \
+        --divert "${f}.kubuntu" "$f"
+    done
+    ;;
+esac
+
+#DEBHELPER#
+exit 0

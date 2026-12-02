@@ -8,33 +8,37 @@ Homepage: https://github.com/dark1ltg/noxis
 
 Package: plasma-noxis-sideshell
 Architecture: all
-Depends: plasma-framework | plasma-framework6, qml-module-org-kde-kirigami2 | kirigami2-dev, qml6-module-org-kde-kirigami | qml-module-qtquick-layouts, plasma-workspace
+Depends: plasma-workspace, qml6-module-org-kde-plasma-plasma5support, qml6-module-org-kde-kirigami | qml-module-org-kde-kirigami2, qdbus-qt6, libkf6config-bin, libglib2.0-bin, python3
+Recommends: pulseaudio-utils, network-manager, bluez, power-profiles-daemon
+Breaks: noxis-look-and-feel (<< 0.2.6)
+Replaces: noxis-look-and-feel (<< 0.2.6)
 Description: Noxis Control Center side shell (Plasma plasmoid)
- Deepin-styled Plasma 6 side shell with Raven Home glanceables.
+ Deepin-styled Plasma 6 side shell with Home quick toggles and glanceables.
  Good/Limited settings in-sidebar; Advanced opens System Settings.
  Plasma services remain authoritative.
 
 Package: noxis-look-and-feel
 Architecture: all
-Depends: plasma-noxis-sideshell, breeze, breeze-icon-theme, fonts-ubuntu
+Depends: plasma-noxis-sideshell (>= ${source:Version}), plasma-workspace, breeze, breeze-icon-theme, fonts-ubuntu, python3-gi, qdbus-qt6, libkf6config-bin, libglib2.0-bin
 Recommends: fonts-ubuntu-console
 Description: Noxis Plasma Look-and-Feel defaults
  Breeze Dark, Ubuntu fonts, left panel layout, KWin titlebar
- (left minimize/close, double-click maximize), hot-corner KWin script.
+ (left minimize/close, double-click maximize), hot-corner KWin script + D-Bus service.
 
 Package: noxis-default-apps
 Architecture: all
-Depends: vlc, homebank, gdebi, calligra, fonts-ubuntu
-Recommends: kubuntu-restricted-extras, gstreamer1.0-libav, gstreamer1.0-plugins-ugly
-Suggests: vivaldi-stable
+Depends: plasma-workspace
+Recommends: vlc, homebank, gdebi-core, calligra, kubuntu-restricted-extras,
+ gstreamer1.0-libav, gstreamer1.0-plugins-ugly, gstreamer1.0-plugins-bad, vivaldi-stable
 Description: Noxis default application policy
  MIME defaults and recommends for Vivaldi, Calligra, VLC, Homebank,
- GDebi, codecs. Meridian (audio default once packaged), AppGrid, and
- Cinelerra GG are documented for vendoring when not in the archive.
+ Discover (.deb), and codecs. Meridian (audio default once packaged), AppGrid,
+ and Cinelerra GG are documented for vendoring when not in the archive.
 
 Package: noxis-desktop
 Architecture: all
-Depends: plasma-noxis-sideshell, noxis-look-and-feel, noxis-default-apps, plasma-desktop, plasma-workspace
+Depends: plasma-noxis-sideshell (>= ${source:Version}), noxis-look-and-feel (>= ${source:Version}),
+ noxis-default-apps (>= ${source:Version}), plasma-desktop, plasma-workspace
 Description: Noxis desktop metapackage
  Pulls the Noxis side shell, look-and-feel, and default-app policy
  onto a Kubuntu/Plasma base. Does not depend on snapd or flatpak.
