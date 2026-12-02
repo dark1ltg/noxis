@@ -242,27 +242,22 @@ for welcome in plasma-welcome.desktop org.kde.plasma-welcome.desktop; do
   printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "/etc/skel/.config/autostart/$welcome"
 done
 
-# Live casper user (kubuntu/ubuntu) may already exist — seed LaF there too
-# so first boot does not miss skel-only kwinrc / Welcome hides.
-for liveuser in kubuntu ubuntu; do
-  if id "$liveuser" >/dev/null 2>&1; then
-    home=$(getent passwd "$liveuser" | cut -d: -f6)
-    if [ -n "$home" ] && [ -d "$home" ]; then
-      install -d -o "$liveuser" -g "$liveuser" "$home/.config" "$home/.config/autostart"
-      if [ -f /usr/share/noxis/kwinrc ]; then
-        install -m 0644 -o "$liveuser" -g "$liveuser" /usr/share/noxis/kwinrc "$home/.config/kwinrc"
-      fi
-      for welcome in plasma-welcome.desktop org.kde.plasma-welcome.desktop; do
-        printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "$home/.config/autostart/$welcome"
-        chown "$liveuser:$liveuser" "$home/.config/autostart/$welcome"
-      done
+# Override kubuntu-default-settings' BrowserApplication=firefox_firefox.desktop
+# so KDE/Qt apps open links in Vivaldi instead of purged Firefox.
+BROWSER_APP="vivaldi-stable.desktop"
+if [ ! -f "/usr/share/applications/$BROWSER_APP" ]; then
+  for candidate in firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop org.kde.falkon.desktop; do
+    if [ -f "/usr/share/applications/$candidate" ]; then
+      BROWSER_APP="$candidate"
+      break
     fi
-  fi
-done
+  done
+fi
 
-cat > /etc/skel/.config/kdeglobals <<'EOF'
+cat > /etc/skel/.config/kdeglobals <<EOF
 [General]
 ColorScheme=BreezeDark
+BrowserApplication=$BROWSER_APP
 font=Ubuntu,10,-1,5,50,0,0,0,0,0
 menuFont=Ubuntu,10,-1,5,50,0,0,0,0,0
 smallestReadableFont=Ubuntu,8,-1,5,50,0,0,0,0,0
@@ -271,6 +266,7 @@ fixed=Ubuntu Mono,10,-1,5,50,0,0,0,0,0
 
 [KDE]
 LookAndFeelPackage=org.noxis.desktop
+DefaultDarkLookAndFeel=org.noxis.desktop
 
 [Icons]
 Theme=breeze-dark
@@ -283,6 +279,36 @@ cat > /etc/skel/.config/plasmarc <<'EOF'
 [Theme]
 name=breeze-dark
 EOF
+
+# Override Kubuntu About This System metadata
+install -d /etc/xdg
+cat > /etc/xdg/kcm-about-distrorc <<'EOF'
+[General]
+Name=Noxis
+UseOSReleaseVersion=false
+Version=26.04.1 LTS
+Website=https://github.com/dark1ltg/noxis
+EOF
+
+# Live casper user (kubuntu/ubuntu) may already exist — seed full skel config
+# there too so first boot never misses kdeglobals, plasmarc, mimeapps, or kwinrc.
+for liveuser in kubuntu ubuntu; do
+  if id "$liveuser" >/dev/null 2>&1; then
+    home=$(getent passwd "$liveuser" | cut -d: -f6)
+    if [ -n "$home" ] && [ -d "$home" ]; then
+      install -d -o "$liveuser" -g "$liveuser" "$home/.config" "$home/.config/autostart"
+      for cfg in kwinrc kdeglobals plasmarc mimeapps.list; do
+        if [ -f "/etc/skel/.config/$cfg" ]; then
+          install -m 0644 -o "$liveuser" -g "$liveuser" "/etc/skel/.config/$cfg" "$home/.config/$cfg"
+        fi
+      done
+      for welcome in plasma-welcome.desktop org.kde.plasma-welcome.desktop; do
+        printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "$home/.config/autostart/$welcome"
+        chown "$liveuser:$liveuser" "$home/.config/autostart/$welcome"
+      done
+    fi
+  fi
+done
 
 # Branding crumbs
 mkdir -p /etc/noxis

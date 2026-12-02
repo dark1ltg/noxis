@@ -117,6 +117,7 @@ PlasmoidItem {
     // Plasma 6-safe external toggle: noxis-hotcorner writes sideshell.cmd
     ExecHelper {
         id: cmdExec
+        timeoutMs: 3000
         onFinished: function (cmd, exitCode, stdout) {
             if (cmd.indexOf("sideshell.cmd") === -1)
                 return
@@ -132,6 +133,8 @@ PlasmoidItem {
         running: !root.standalone
         repeat: true
         onTriggered: {
+            if (!cmdExec.idle)
+                return
             cmdExec.run("sh -c 'f=\"${XDG_RUNTIME_DIR:-/tmp}/noxis/sideshell.cmd\"; if [ -f \"$f\" ] && mv -f \"$f\" \"$f.rd\" 2>/dev/null; then cat \"$f.rd\"; rm -f \"$f.rd\"; fi'")
         }
     }
@@ -145,11 +148,12 @@ PlasmoidItem {
         onTriggered: {
             root.pinStandaloneWindow()
             ticks += 1
-            // Retry for ~5s — plasmawindowed geometry often arrives late.
-            if (ticks >= 25)
+            // Stop once size settles (win.x is ignored on Wayland; KWin script handles placement).
+            if (ticks >= 10)
                 pinTimer.stop()
-            else if (root.Window.window && root.Window.window.height >= root.shellHeight - 2
-                     && root.Window.window.x >= (Screen.width - root.shellWidth - 4))
+            else if (root.Window.window
+                     && root.Window.window.height >= root.shellHeight - 2
+                     && root.Window.window.width >= root.shellWidth - 2)
                 pinTimer.stop()
         }
     }
@@ -188,7 +192,7 @@ PlasmoidItem {
         type: PlasmaCore.Dialog.PopupMenu
         location: PlasmaCore.Types.RightEdge
         hideOnWindowDeactivate: true
-        backgroundHints: PlasmaCore.Types.NoBackground
+        backgroundHints: PlasmaCore.Dialog.NoBackground
         visible: false
 
         onVisibleChanged: {

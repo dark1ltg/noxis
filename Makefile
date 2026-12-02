@@ -1,6 +1,6 @@
 PREFIX ?= /usr
 DESTDIR ?=
-VERSION ?= 0.2.2
+VERSION ?= $(shell sed -n '1s/^[^(]*(\([^)]*\)).*/\1/p' packaging/debian/changelog 2>/dev/null || echo 0.2.3)
 
 .PHONY: all install install-plasmoid install-laf install-defaults install-kwin package iso-docs clean
 

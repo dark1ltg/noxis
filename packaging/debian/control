@@ -16,7 +16,7 @@ Description: Noxis Control Center side shell (Plasma plasmoid)
 
 Package: noxis-look-and-feel
 Architecture: all
-Depends: plasma-noxis-sideshell (>= 0.2.2), breeze, breeze-icon-theme, fonts-ubuntu, python3-gi
+Depends: plasma-noxis-sideshell (>= ${source:Version}), breeze, breeze-icon-theme, fonts-ubuntu, python3-gi
 Recommends: fonts-ubuntu-console
 Description: Noxis Plasma Look-and-Feel defaults
  Breeze Dark, Ubuntu fonts, left panel layout, KWin titlebar
@@ -35,8 +35,8 @@ Description: Noxis default application policy
 
 Package: noxis-desktop
 Architecture: all
-Depends: plasma-noxis-sideshell (>= 0.2.2), noxis-look-and-feel (>= 0.2.2),
- noxis-default-apps (>= 0.2.2), plasma-desktop, plasma-workspace
+Depends: plasma-noxis-sideshell (>= ${source:Version}), noxis-look-and-feel (>= ${source:Version}),
+ noxis-default-apps (>= ${source:Version}), plasma-desktop, plasma-workspace
 Description: Noxis desktop metapackage
  Pulls the Noxis side shell, look-and-feel, and default-app policy
  onto a Kubuntu/Plasma base. Does not depend on snapd or flatpak.

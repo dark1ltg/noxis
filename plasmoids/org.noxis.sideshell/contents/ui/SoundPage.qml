@@ -163,6 +163,12 @@ ColumnLayout {
                         }
                     }
                 }
+                PlasmaComponents3.Label {
+                    text: Math.round(micSlider.value) + "%"
+                    color: root.accent
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5
+                    horizontalAlignment: Text.AlignRight
+                }
             }
         }
     }

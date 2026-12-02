@@ -6,24 +6,52 @@ Item {
 
     signal finished(string cmd, int exitCode, string stdout)
 
+    property int timeoutMs: 8000
     property var _queue: []
     property bool _busy: false
+    property string _activeCmd: ""
+    readonly property bool idle: !_busy && _queue.length === 0
 
     Plasma5Support.DataSource {
         id: executable
         engine: "executable"
         connectedSources: []
         onNewData: function(source, data) {
+            if (source !== root._activeCmd) {
+                disconnectSource(source)
+                return
+            }
+            watchdog.stop()
             var code = data["exit code"]
             var out = data["stdout"] || ""
             disconnectSource(source)
+            root._activeCmd = ""
             root._busy = false
             root.finished(source, code, out)
             root._pump()
         }
     }
 
+    Timer {
+        id: watchdog
+        interval: root.timeoutMs
+        repeat: false
+        onTriggered: {
+            if (!root._busy)
+                return
+            var timedOut = root._activeCmd
+            if (timedOut.length)
+                executable.disconnectSource(timedOut)
+            root._activeCmd = ""
+            root._busy = false
+            root.finished(timedOut, 124, "")
+            root._pump()
+        }
+    }
+
     function run(cmd) {
+        if (!cmd || !cmd.length)
+            return
         root._queue.push(cmd)
         root._pump()
     }
@@ -32,6 +60,8 @@ Item {
         if (root._busy || root._queue.length === 0)
             return
         root._busy = true
-        executable.connectSource(root._queue.shift())
+        root._activeCmd = root._queue.shift()
+        watchdog.restart()
+        executable.connectSource(root._activeCmd)
     }
 }

@@ -1,5 +1,6 @@
 [kdeglobals][General]
 ColorScheme=BreezeDark
+BrowserApplication=vivaldi-stable.desktop
 font=Ubuntu,10,-1,5,50,0,0,0,0,0
 menuFont=Ubuntu,10,-1,5,50,0,0,0,0,0
 smallestReadableFont=Ubuntu,8,-1,5,50,0,0,0,0,0
@@ -8,6 +9,7 @@ fixed=Ubuntu Mono,10,-1,5,50,0,0,0,0,0
 
 [kdeglobals][KDE]
 LookAndFeelPackage=org.noxis.desktop
+DefaultDarkLookAndFeel=org.noxis.desktop
 
 [kdeglobals][Icons]
 Theme=breeze-dark

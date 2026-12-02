@@ -9,14 +9,33 @@ ColumnLayout {
 
     property string dndCookie: ""
     property bool dndPending: false
+    property var pendingRefreshCmds: []
     property date now: new Date()
     readonly property color accent: "#2ecfff"
+
+    function scheduleStatusCheck(cmd) {
+        if (root.pendingRefreshCmds.indexOf(cmd) === -1)
+            root.pendingRefreshCmds.push(cmd)
+        statusSettleTimer.restart()
+    }
+
+    Timer {
+        id: statusSettleTimer
+        interval: 350
+        repeat: false
+        onTriggered: {
+            const cmds = root.pendingRefreshCmds.slice()
+            root.pendingRefreshCmds = []
+            for (let i = 0; i < cmds.length; ++i)
+                exec.run(cmds[i])
+        }
+    }
 
     ExecHelper {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
             if (cmd === "noxis-cc-helpers dnd-on") {
-                root.dndCookie = (stdout || "").trim()
+                root.dndCookie = exitCode === 0 ? (stdout || "").trim() : ""
                 root.dndPending = false
                 exec.run("noxis-cc-helpers dnd-status")
             } else if (cmd.indexOf("noxis-cc-helpers dnd-off") === 0) {
@@ -24,15 +43,20 @@ ColumnLayout {
                 root.dndPending = false
                 exec.run("noxis-cc-helpers dnd-status")
             } else if (cmd === "noxis-cc-helpers dnd-status") {
-                const on = (stdout || "").trim() === "on"
-                dndCard.checked = on
-                root.dndCookie = on ? "1" : ""
+                if (exitCode === 0) {
+                    const on = (stdout || "").trim() === "on"
+                    dndCard.checked = on
+                    root.dndCookie = on ? "1" : ""
+                }
             } else if (cmd === "noxis-cc-helpers night-light-status") {
-                nightLightCard.checked = (stdout || "").trim() === "on"
+                if (exitCode === 0)
+                    nightLightCard.checked = (stdout || "").trim() === "on"
             } else if (cmd === "nmcli radio wifi") {
-                wifiCard.checked = (stdout || "").toLowerCase().indexOf("enabled") !== -1
+                if (exitCode === 0)
+                    wifiCard.checked = (stdout || "").toLowerCase().indexOf("enabled") !== -1
             } else if (cmd === "bluetoothctl show") {
-                btCard.checked = (stdout || "").indexOf("Powered: yes") !== -1
+                if (exitCode === 0)
+                    btCard.checked = (stdout || "").indexOf("Powered: yes") !== -1
             }
         }
     }
@@ -132,8 +156,10 @@ ColumnLayout {
                 iconName: "notifications-disabled"
                 accent: root.accent
                 onToggled: function(checked) {
-                    if (root.dndPending)
+                    if (root.dndPending) {
+                        dndCard.checked = !checked
                         return
+                    }
                     root.dndPending = true
                     if (checked) {
                         exec.run("noxis-cc-helpers dnd-on")
@@ -149,7 +175,7 @@ ColumnLayout {
                 accent: root.accent
                 onToggled: function(checked) {
                     exec.run("noxis-cc-helpers night-light " + (checked ? "true" : "false"))
-                    exec.run("noxis-cc-helpers night-light-status")
+                    root.scheduleStatusCheck("noxis-cc-helpers night-light-status")
                 }
             }
             ToggleCard {
@@ -160,7 +186,7 @@ ColumnLayout {
                 checked: false
                 onToggled: function(checked) {
                     exec.run("nmcli radio wifi " + (checked ? "on" : "off"))
-                    exec.run("nmcli radio wifi")
+                    root.scheduleStatusCheck("nmcli radio wifi")
                 }
             }
             ToggleCard {
@@ -171,7 +197,7 @@ ColumnLayout {
                 checked: false
                 onToggled: function(checked) {
                     exec.run("bluetoothctl power " + (checked ? "on" : "off"))
-                    exec.run("bluetoothctl show")
+                    root.scheduleStatusCheck("bluetoothctl show")
                 }
             }
         }

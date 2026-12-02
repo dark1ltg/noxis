@@ -17,6 +17,7 @@ from gi.repository import Gio, GLib
 
 BUS_NAME = "org.noxis.SideShell"
 OBJ_PATH = "/SideShell"
+IDLE_TIMEOUT_SECS = 60
 IFACE_XML = """
 <node>
   <interface name="org.noxis.SideShell">
@@ -44,10 +45,23 @@ def main() -> int:
     node_info = Gio.DBusNodeInfo.new_for_xml(IFACE_XML)
     iface_info = node_info.interfaces[0]
     loop = GLib.MainLoop()
+    idle_source_id: list[int] = [0]
+
+    def reset_idle_timer() -> None:
+        if idle_source_id[0]:
+            GLib.source_remove(idle_source_id[0])
+
+        def on_idle() -> bool:
+            idle_source_id[0] = 0
+            loop.quit()
+            return False
+
+        idle_source_id[0] = GLib.timeout_add_seconds(IDLE_TIMEOUT_SECS, on_idle)
 
     def on_method_call(
         connection, sender, object_path, interface_name, method_name, parameters, invocation
     ):
+        reset_idle_timer()
         if method_name == "Toggle":
             try:
                 _launch_hotcorner()
@@ -60,7 +74,13 @@ def main() -> int:
             )
 
     def on_bus_acquired(connection, _name):
-        connection.register_object(OBJ_PATH, iface_info, on_method_call, None, None)
+        if hasattr(connection, "register_object_with_closures2"):
+            connection.register_object_with_closures2(
+                OBJ_PATH, iface_info, on_method_call, None, None
+            )
+        else:
+            connection.register_object(OBJ_PATH, iface_info, on_method_call, None, None)
+        reset_idle_timer()
 
     def on_name_lost(_connection, _name):
         loop.quit()

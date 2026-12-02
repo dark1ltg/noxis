@@ -9,17 +9,51 @@ RUNTIME="${XDG_RUNTIME_DIR:-/tmp}"
 CMDDIR="$RUNTIME/noxis"
 CMDFILE="$CMDDIR/sideshell.cmd"
 LOCKFILE="$CMDDIR/sideshell.lock"
+FLOCKFILE="$CMDDIR/sideshell.flock"
 mkdir -p "$CMDDIR"
 
-# Debounce duplicate hot-corner / dual-klauncher invocations (~1s).
-now=$(date +%s)
-if [ -f "$LOCKFILE" ]; then
-  age=$((now - $(stat -c %Y "$LOCKFILE" 2>/dev/null || echo 0)))
-  if [ "$age" -lt 1 ]; then
-    exit 0
+# Millisecond timestamp compatible with both GNU date and uutils date (Ubuntu 26.04).
+now_ms() {
+  raw="$(date +%s.%N 2>/dev/null || date +%s)"
+  sec="${raw%%.*}"
+  if [ "$raw" != "$sec" ]; then
+    frac="${raw#*.}"
+    case "$frac" in
+      [0-9]*)
+        ms3="$(printf '%.3s' "${frac}000")"
+        printf '%s%s\n' "$sec" "$ms3"
+        return
+        ;;
+    esac
   fi
+  printf '%s000\n' "$sec"
+}
+
+# Atomic 300ms debounce so rapid double-fires don't bounce while intentional clicks pass.
+check_debounce() {
+  now="$(now_ms)"
+  last=0
+  if [ -f "$LOCKFILE" ]; then
+    last="$(cat "$LOCKFILE" 2>/dev/null || echo 0)"
+  fi
+  case "$last" in
+    ''|*[!0-9]*) last=0 ;;
+  esac
+  if [ "$((now - last))" -lt 300 ] && [ "$now" -ge "$last" ]; then
+    return 1
+  fi
+  printf '%s\n' "$now" > "$LOCKFILE"
+  return 0
+}
+
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"$FLOCKFILE"
+  flock -w 1 9 || exit 0
+  check_debounce || exit 0
+  flock -u 9
+else
+  check_debounce || exit 0
 fi
-echo "$now" > "$LOCKFILE"
 
 close_windowed() {
   if pgrep -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then

@@ -36,6 +36,10 @@ qdbus_bin() {
 case "$cmd" in
   wallpaper-color)
     color="${1:?color}"
+    if [[ ! "$color" =~ ^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$ ]]; then
+      echo "Invalid hex color: $color" >&2
+      exit 2
+    fi
     js="var ds=desktops(); for(var i=0;i<ds.length;++i){var d=ds[i]; d.wallpaperPlugin='org.kde.color'; d.currentConfigGroup=['Wallpaper','org.kde.color','General']; d.writeConfig('Color','${color}');}"
     "$(qdbus_bin)" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js"
     ;;
@@ -65,8 +69,10 @@ case "$cmd" in
     fi
     ;;
   dnd-on)
-    # Plasma 6 NotificationManager::DoNotDisturbSettings reads [DoNotDisturb] Until.
-    kwrite --file plasmanotifyrc --group DoNotDisturb --key Until "2099-01-01T00:00:00"
+    # Plasma 6 NotificationManager::DoNotDisturbSettings reads [DoNotDisturb] Until
+    # via KCoreConfigSkeleton::ItemDateTime, which expects KF6 comma-separated
+    # YYYY,M,D,H,M,S (libKF6ConfigCore does not parse ISO-8601 strings).
+    kwrite --file plasmanotifyrc --group DoNotDisturb --key Until "2099,1,1,0,0,0"
     echo 1
     ;;
   dnd-off)
@@ -75,7 +81,34 @@ case "$cmd" in
     ;;
   dnd-status)
     v="$(kread --file plasmanotifyrc --group DoNotDisturb --key Until 2>/dev/null || true)"
-    if [ -n "$v" ]; then echo on; else echo off; fi
+    if [ -z "$v" ]; then
+      echo off
+    elif command -v python3 >/dev/null 2>&1; then
+      python3 - "$v" <<'PY'
+import datetime, sys
+
+raw = sys.argv[1].strip()
+dt = None
+parts = [p.strip() for p in raw.split(",")]
+if len(parts) >= 6:
+    try:
+        nums = [int(float(p)) for p in parts[:6]]
+        dt = datetime.datetime(nums[0], nums[1], nums[2], nums[3], nums[4], nums[5])
+    except ValueError:
+        dt = None
+if dt is None:
+    try:
+        dt = datetime.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if dt.tzinfo is not None:
+            dt = dt.astimezone().replace(tzinfo=None)
+    except ValueError:
+        dt = None
+
+print("on" if (dt is not None and dt > datetime.datetime.now()) else "off")
+PY
+    else
+      echo on
+    fi
     ;;
   colorscheme-status)
     kread --file kdeglobals --group General --key ColorScheme --default BreezeDark 2>/dev/null || echo BreezeDark

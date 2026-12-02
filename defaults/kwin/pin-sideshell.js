@@ -9,7 +9,10 @@ for (let i = 0; i < clients.length; ++i) {
         continue;
     try {
         const area = workspace.clientArea(KWin.MaximizeArea, c);
-        const w = Math.min(560, Math.floor(area.width * 0.32));
+        const curW = c.frameGeometry ? c.frameGeometry.width : 0;
+        const w = (curW >= 420 && curW <= 700)
+            ? curW
+            : Math.min(612, Math.floor(area.width * 0.32));
         c.frameGeometry = {
             x: area.x + area.width - w,
             y: area.y,
@@ -19,7 +22,10 @@ for (let i = 0; i < clients.length; ++i) {
     } catch (e) {
         try {
             const area = workspace.clientArea(KWin.MaximizeArea, c.screen, c.desktop);
-            const w = Math.min(560, Math.floor(area.width * 0.32));
+            const curW = c.geometry ? c.geometry.width : 0;
+            const w = (curW >= 420 && curW <= 700)
+                ? curW
+                : Math.min(612, Math.floor(area.width * 0.32));
             c.geometry = {
                 x: area.x + area.width - w,
                 y: area.y,

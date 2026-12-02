@@ -15,14 +15,18 @@ fi
 systemctl stop snapd.socket snapd.service 2>/dev/null || true
 systemctl disable snapd.socket snapd.service 2>/dev/null || true
 
+# Only pass currently-installed packages so a package absent from the archive
+# (e.g. appimagelauncher) never aborts the entire apt-get purge invocation.
 pkgs=()
 while IFS= read -r line || [ -n "$line" ]; do
   [[ -z "$line" || "$line" =~ ^# ]] && continue
-  pkgs+=("$line")
+  if dpkg-query -W -f='${Status}\n' "$line" 2>/dev/null | grep -q 'install ok installed'; then
+    pkgs+=("$line")
+  fi
 done < "$LIST"
 
 if [ "${#pkgs[@]}" -gt 0 ]; then
-  apt-get purge -y "${pkgs[@]}" || true
+  apt-get purge -y "${pkgs[@]}"
   apt-get autoremove -y --purge || true
 fi
 

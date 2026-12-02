@@ -8,17 +8,20 @@ export DEBIAN_FRONTEND=noninteractive
 
 echo 'ti-lucid-msttcorefonts msttcorefonts/accepted-mscorefonts-eula select true' | debconf-set-selections
 echo 'ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true' | debconf-set-selections
+echo 'kubuntu-restricted-addons kubuntu-restricted-addons/accept-eula boolean true' | debconf-set-selections 2>/dev/null || true
 
-if [ ! -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json ]; then
-  echo "ERROR: plasma-noxis-sideshell not installed" >&2
-  exit 1
-fi
+apt-get update
 
 if ls "$ROOT/dist"/plasma-noxis-sideshell_*.deb >/dev/null 2>&1; then
   apt-get install -y "$ROOT/dist"/plasma-noxis-sideshell_*.deb \
     "$ROOT/dist"/noxis-look-and-feel_*.deb \
     "$ROOT/dist"/noxis-default-apps_*.deb \
     "$ROOT/dist"/noxis-desktop_*.deb
+fi
+
+if [ ! -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json ]; then
+  echo "ERROR: plasma-noxis-sideshell not installed" >&2
+  exit 1
 fi
 
 if ls "$ROOT/dist"/cinelerra-gg_*.deb >/dev/null 2>&1; then
@@ -34,7 +37,6 @@ while IFS= read -r line || [ -n "$line" ]; do
   pkgs+=("$line")
 done < "$LIST"
 
-apt-get update
 if [ "${#pkgs[@]}" -gt 0 ]; then
   apt-get install -y "${pkgs[@]}" || {
     echo "WARN: some seed packages missing from archive; continuing." >&2

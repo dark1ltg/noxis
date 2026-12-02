@@ -15,9 +15,22 @@ fi
 # Do not override all sessions via /etc/xdg/kwinrc
 rm -f /etc/xdg/kwinrc
 
-cat > "$SKEL/kdeglobals" <<'EOF'
+# Override kubuntu-default-settings' BrowserApplication=firefox_firefox.desktop
+# with Vivaldi when installed, falling back to an installed browser otherwise.
+BROWSER_APP="vivaldi-stable.desktop"
+if [ ! -f "/usr/share/applications/$BROWSER_APP" ]; then
+  for candidate in firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop org.kde.falkon.desktop; do
+    if [ -f "/usr/share/applications/$candidate" ]; then
+      BROWSER_APP="$candidate"
+      break
+    fi
+  done
+fi
+
+cat > "$SKEL/kdeglobals" <<EOF
 [General]
 ColorScheme=BreezeDark
+BrowserApplication=$BROWSER_APP
 font=Ubuntu,10,-1,5,50,0,0,0,0,0
 menuFont=Ubuntu,10,-1,5,50,0,0,0,0,0
 smallestReadableFont=Ubuntu,8,-1,5,50,0,0,0,0,0
@@ -26,6 +39,7 @@ fixed=Ubuntu Mono,10,-1,5,50,0,0,0,0,0
 
 [KDE]
 LookAndFeelPackage=org.noxis.desktop
+DefaultDarkLookAndFeel=org.noxis.desktop
 
 [Icons]
 Theme=breeze-dark
@@ -37,6 +51,16 @@ EOF
 cat > "$SKEL/plasmarc" <<'EOF'
 [Theme]
 name=breeze-dark
+EOF
+
+# Override Kubuntu About This System metadata
+install -d /etc/xdg
+cat > /etc/xdg/kcm-about-distrorc <<'EOF'
+[General]
+Name=Noxis
+UseOSReleaseVersion=false
+Version=26.04.1 LTS
+Website=https://github.com/dark1ltg/noxis
 EOF
 
 if [ -f /etc/xdg/mimeapps.list ]; then

@@ -1,3 +1,26 @@
+noxis-desktop (0.2.3) resolute; urgency=medium
+
+  * Fix Do Not Disturb Until format in noxis-cc-helpers to KF6 comma-separated
+    QDateTime (YYYY,M,D,H,M,S) and compare against current time in dnd-status;
+    validate hex color input in wallpaper-color.
+  * Override kubuntu-default-settings BrowserApplication=firefox_firefox.desktop
+    (to Vivaldi), DefaultDarkLookAndFeel, and /etc/xdg/kcm-about-distrorc.
+  * Fix noxis-sideshell-launch to use KWin 6 Scripting D-Bus loadScript ->
+    Script<id>.run -> unloadScript instead of removed runScript; align
+    pin-sideshell.js width with main.qml.
+  * Add watchdog timeout and idle guard in ExecHelper.qml + main.qml cmdPoll.
+  * Fix PlasmaCore.Dialog.NoBackground enum and Wayland pinTimer stop condition.
+  * Fix HomePage dndPending visual revert and post-toggle settle delay; add
+    PowerPage active profile highlight and SoundPage mic volume readout.
+  * Use atomic flock + millisecond debounce in noxis-hotcorner.sh and
+    non-deprecated register_object_with_closures2 + idle exit in
+    noxis-sideshell-dbus.
+  * Fix 03-seed-defaults.sh chicken-and-egg plasmoid check, 01-purge-snap.sh
+    uninstalled-package filter, remaster.sh live-user seeding order, and
+    derive build version from debian/changelog.
+
+ -- Noxis <noxis@localhost>  Wed, 02 Dec 2026 17:30:00 +0000
+
 noxis-desktop (0.2.2) resolute; urgency=medium
 
   * Replace dead KF5 KLauncher hot-corner call with a Plasma 6 session D-Bus
