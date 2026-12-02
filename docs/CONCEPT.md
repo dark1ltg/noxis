@@ -5,21 +5,23 @@
 
 ---
 
-## 1. Product Vision
+## 1. The Idea Behind Noxis
 
-**Noxis** is an opinionated, **APT-first KDE Plasma 6 desktop distribution** derived from **Kubuntu 26.04 LTS**. It is built for people who want the reliability, hardware support, and sheer capability of Ubuntu LTS + KDE Plasma — without Plasma's cluttered default layout, without digging through deep multi-level System Settings windows for everyday toggles, and without a Snap-heavy base image.
+**KDE Plasma's power, without the clutter. Ubuntu LTS's stability, without the Snap baggage.**
 
-Noxis is **not** a from-scratch Linux distribution and **not** a fork of KDE Plasma or KWin. Its core engineering rule is **Plasma-first restraint**:
+**Noxis** is an opinionated, **APT-first Linux desktop** built on **Kubuntu 26.04 LTS** and **KDE Plasma 6**. Most Linux distros force an awkward compromise: either you accept a busy, old-school desktop that takes an hour of tweaking before it feels right, or you switch to a heavily forked desktop environment that breaks when upstream moves on.
 
-> Use Plasma's native services — KWin Wayland, PipeWire, NetworkManager, PowerProfiles, KScreen, Plasma notifications, and System Settings KCMs — as the single source of truth. Custom work lives strictly in a thin desktop veneer, cohesive branding, and disciplined packaging policy.
+Noxis takes a simpler, smarter route. Under the hood, it stays 100% true to Ubuntu LTS and upstream KDE Plasma — stock KWin Wayland, PipeWire, NetworkManager, PowerProfiles, standard APT repositories, and full System Settings when you need them. On top of that foundation, Noxis reshapes the everyday experience into a calm, cohesive **night-sky desktop** that feels finished the moment it boots:
 
-What Noxis changes is deliberate and focused:
+> **Design rule: Plasma-first restraint.** Never fork what KDE already does well. Put the craft into a cleaner spatial layout, a fast right-edge Control Center for everyday adjustments, thoughtful native `.deb` defaults, and cohesive branding from boot to desktop.
 
-1. **Spatial desktop ergonomics** — a compact 56px left panel paired with distraction-free left-side window controls (Minimize & Close only; double-click titlebar to maximize).
-2. **One custom Qt 6 / QML Side Shell (`org.noxis.sideshell`)** — a Deepin-inspired right-edge Control Center with a Raven-style Home view that acts as a fast, everyday interaction layer over stock Plasma services.
-3. **APT-first packaging without lock-in** — zero `snapd`, Snap Store, Discover Snap backend, Flatpak, or AppImage helpers on the base image, paired with out-of-the-box restricted media codecs and **zero Mint-style APT blocking**.
-4. **A curated native `.deb` application suite** — Vivaldi, AppGrid, Meridian, Cinelerra-GG 5.1 Infinity, Calligra, VLC, HomeBank, and GDebi, while preserving Dolphin and core Plasma utilities.
-5. **End-to-end visual identity** — cohesive Noxis design from GRUB and animated Plymouth boot splash through SDDM, the live Welcome prompt, Calamares installer & slideshow, KSplash, and Breeze Dark + Ubuntu typography.
+### Five Things That Set Noxis Apart
+
+1. **A calmer, screen-friendly layout** — A slim 56px left dock gives you back vertical space on laptops and widescreens, while left-aligned **Minimize & Close** buttons remove visual clutter (with double-click titlebar to maximize still one effortless gesture away).
+2. **Everyday controls in one smooth slide (`org.noxis.sideshell`)** — Flick the bottom-right corner or press `Meta+A`, and a Deepin-inspired right-edge Control Center glides in with your clock, volume, brightness, Wi-Fi, Bluetooth, Night Light, Do Not Disturb, power modes, and notifications — plus one clean button to open full KDE System Settings whenever you want to go deeper.
+3. **Fast native `.deb` apps — zero Snap baggage, zero artificial lock-in** — `snapd`, Snap Store, Discover's Snap backend, Flatpak, and AppImage helpers are absent from the base ISO, and media codecs are ready to play out of the box. Unlike distros that hard-block Snaps with APT pins, Noxis leaves you in charge: install them later anytime if you want.
+4. **Curated apps with real character** — Vivaldi, AppGrid, Meridian, classic 4-window Cinelerra-GG 5.1 Infinity (unified cleanly under one dock tile), Calligra, VLC, HomeBank, and GDebi — while keeping Dolphin and KDE's best core utilities untouched.
+5. **Polished from power button to desktop** — One consistent dark night-sky identity across GRUB, a 32-frame animated Plymouth boot splash, SDDM, the live Welcome prompt, the branded Calamares installer & 7-slide tour, KSplash, and Breeze Dark + Ubuntu typography.
 
 ---
 
