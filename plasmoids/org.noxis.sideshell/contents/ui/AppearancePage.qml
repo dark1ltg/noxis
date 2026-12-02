@@ -163,9 +163,13 @@ ColumnLayout {
             PlasmaComponents3.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: i18n("Quick solid colors. Use Advanced to pick an image wallpaper.")
+                text: i18n("Quick solid colors, or open Wallpaper settings to pick an image.")
                 color: Qt.rgba(1, 1, 1, 0.55)
                 font.pointSize: Kirigami.Theme.smallFont.pointSize
+            }
+            PlasmaComponents3.Button {
+                text: i18n("Open wallpaper settings…")
+                onClicked: Qt.openUrlExternally("systemsettings://kcm_wallpaper")
             }
 
             GridLayout {

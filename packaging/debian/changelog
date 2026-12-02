@@ -1,3 +1,25 @@
+noxis-desktop (0.2.5) resolute; urgency=medium
+
+  * Fix org.noxis.sideshell edgeDialog for Plasma 6 Wayland: switch to
+    PlasmaCore.Dialog.Dock with reactive right-edge x/y bindings (matching
+    Plasma's own sidePanel) instead of PopupMenu + post-show Qt.callLater.
+  * Restrict pin-sideshell.js to plasmawindowed/sideshell windows so
+    unrelated apps with "Noxis" in their title are never resized or pinned.
+  * Ship /etc/xdg/kdeglobals and /etc/xdg/plasmarc (with DefaultLightLookAndFeel
+    and BrowserApplication fallback) to override kubuntu-default-settings.
+  * Rewrite org.kde.plasma.desktop-layout.js using Plasma 6's imperative Panel
+    API with consistent 56px width, Alt+F1 on Kickoff, curated Noxis icontasks
+    launchers, and vertical-friendly digitalclock formatting.
+  * Fix PDF MIME default to okularApplication_pdf.desktop and clear stale
+    Kubuntu Thunderbird Snap mailto fallback in mimeapps.list.
+  * Harden Control Center pages: reset Home Wi-Fi/Bluetooth cards when hardware
+    is absent, route Home Advanced to systemsettings://kcm_landingpage, remove
+    duplicate GenericSettingsPage KCM button, add kcm_wallpaper button to
+    Appearance, check exitCode + >100% volume in SoundPage, add settle delay +
+    error reporting in NetworkPage, and replace leftover "Raven" label.
+
+ -- Noxis <noxis@localhost>  Wed, 02 Dec 2026 17:50:00 +0000
+
 noxis-desktop (0.2.4) resolute; urgency=medium
 
   * Keep /boot in remastered filesystem.squashfs so Calamares disk installs

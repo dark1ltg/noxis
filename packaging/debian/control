@@ -10,7 +10,7 @@ Package: plasma-noxis-sideshell
 Architecture: all
 Depends: plasma-workspace, qml6-module-org-kde-plasma-plasma5support, qml6-module-org-kde-kirigami | qml-module-org-kde-kirigami2
 Description: Noxis Control Center side shell (Plasma plasmoid)
- Deepin-styled Plasma 6 side shell with Raven Home glanceables.
+ Deepin-styled Plasma 6 side shell with Home quick toggles and glanceables.
  Good/Limited settings in-sidebar; Advanced opens System Settings.
  Plasma services remain authoritative.
 

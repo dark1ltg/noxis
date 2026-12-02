@@ -54,9 +54,13 @@ ColumnLayout {
             } else if (cmd === "nmcli radio wifi") {
                 if (exitCode === 0)
                     wifiCard.checked = (stdout || "").toLowerCase().indexOf("enabled") !== -1
+                else
+                    wifiCard.checked = false
             } else if (cmd === "bluetoothctl show") {
-                if (exitCode === 0)
+                if (exitCode === 0 && (stdout || "").indexOf("No default controller") === -1)
                     btCard.checked = (stdout || "").indexOf("Powered: yes") !== -1
+                else
+                    btCard.checked = false
             }
         }
     }
@@ -92,7 +96,7 @@ ColumnLayout {
             spacing: 2
 
             PlasmaComponents3.Label {
-                text: i18n("Raven")
+                text: i18n("Noxis Control Center")
                 color: Qt.rgba(1, 1, 1, 0.45)
                 font.pointSize: Kirigami.Theme.smallFont.pointSize
             }

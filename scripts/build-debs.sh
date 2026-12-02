@@ -32,7 +32,7 @@ Architecture: all
 Maintainer: Noxis <noxis@localhost>
 Depends: plasma-workspace, qml6-module-org-kde-plasma-plasma5support, qml6-module-org-kde-kirigami | qml-module-org-kde-kirigami2
 Description: Noxis Control Center side shell (Plasma plasmoid)
- Deepin-styled full-height right-edge slide-out with Raven Home and Advanced → System Settings.
+ Deepin-styled full-height right-edge slide-out Control Center with Quick Toggles and Advanced → System Settings.
 EOF
 dpkg-deb --root-owner-group --build "$DIST/plasma-noxis-sideshell" \
   "$DIST/plasma-noxis-sideshell_${VERSION}_all.deb"
@@ -55,8 +55,11 @@ install -m 0755 "$ROOT/defaults/bin/noxis-sideshell-dbus" "$DIST/noxis-look-and-
 install -m 0644 "$ROOT/defaults/dbus-1/services/org.noxis.SideShell.service" \
   "$DIST/noxis-look-and-feel/usr/share/dbus-1/services/org.noxis.SideShell.service"
 install -m 0644 "$ROOT/defaults/kwin/pin-sideshell.js" "$DIST/noxis-look-and-feel/usr/share/noxis/pin-sideshell.js"
+mkdir -p "$DIST/noxis-look-and-feel/etc/xdg"
 mkdir -p "$DIST/noxis-look-and-feel/etc/xdg/autostart"
 mkdir -p "$DIST/noxis-look-and-feel/usr/share/applications"
+install -m 0644 "$ROOT/defaults/xdg/kdeglobals" "$ROOT/defaults/xdg/plasmarc" \
+  "$DIST/noxis-look-and-feel/etc/xdg/"
 if compgen -G "$ROOT/defaults/autostart/*.desktop" > /dev/null; then
   install -m 0644 "$ROOT/defaults/autostart/"*.desktop "$DIST/noxis-look-and-feel/etc/xdg/autostart/"
 fi

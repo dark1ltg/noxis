@@ -10,5 +10,16 @@ if [ -f /etc/xdg/kwinrc ] && grep -q 'noxis-hotcornerEnabled' /etc/xdg/kwinrc 2>
   rm -f /etc/xdg/kwinrc
 fi
 
+# If Vivaldi is missing (package-only install), fall back BrowserApplication
+# in /etc/xdg/kdeglobals to an installed browser instead of a broken desktop ID.
+if [ ! -f /usr/share/applications/vivaldi-stable.desktop ] && [ -f /etc/xdg/kdeglobals ]; then
+  for candidate in firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop org.kde.falkon.desktop; do
+    if [ -f "/usr/share/applications/$candidate" ]; then
+      sed -i "s/^BrowserApplication=vivaldi-stable\\.desktop$/BrowserApplication=${candidate}/" /etc/xdg/kdeglobals || true
+      break
+    fi
+  done
+fi
+
 #DEBHELPER#
 exit 0

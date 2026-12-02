@@ -27,14 +27,8 @@ ColumnLayout {
                 text: root.blurb !== "" ? root.blurb
                       : (root.tier === "good"
                          ? i18n("Common %1 controls. Changes apply through Plasma services.", root.categoryName)
-                         : i18n("Basic %1 options live here. Use Advanced for full System Settings.", root.categoryName))
+                         : i18n("Basic %1 options live here. Use Advanced settings below for full System Settings.", root.categoryName))
                 color: Qt.rgba(1, 1, 1, 0.6)
-            }
-
-            PlasmaComponents3.Button {
-                visible: root.kcmId.length > 0
-                text: i18n("Open %1 settings…", root.categoryName)
-                onClicked: root.openKcm(root.kcmId)
             }
         }
     }

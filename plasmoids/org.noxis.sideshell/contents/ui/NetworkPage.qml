@@ -13,9 +13,19 @@ ColumnLayout {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
             if (cmd === "nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device") {
-                root.statusText = stdout.trim().length ? stdout.trim() : i18n("No devices")
+                if (exitCode !== 0)
+                    root.statusText = i18n("Unable to query NetworkManager (nmcli exited %1).", exitCode)
+                else
+                    root.statusText = stdout.trim().length ? stdout.trim() : i18n("No devices")
             }
         }
+    }
+
+    Timer {
+        id: settleTimer
+        interval: 500
+        repeat: false
+        onTriggered: root.refresh()
     }
 
     Component.onCompleted: refresh()
@@ -59,14 +69,14 @@ ColumnLayout {
             text: i18n("Wi‑Fi on")
             onClicked: {
                 exec.run("nmcli radio wifi on")
-                root.refresh()
+                settleTimer.restart()
             }
         }
         PlasmaComponents3.Button {
             text: i18n("Wi‑Fi off")
             onClicked: {
                 exec.run("nmcli radio wifi off")
-                root.refresh()
+                settleTimer.restart()
             }
         }
     }

@@ -69,7 +69,7 @@ PlasmoidItem {
         if (kcmId && kcmId.length)
             Qt.openUrlExternally("systemsettings://" + kcmId)
         else
-            Qt.openUrlExternally("systemsettings://")
+            Qt.openUrlExternally("systemsettings://kcm_landingpage")
     }
 
     property double lastHideMs: 0
@@ -203,11 +203,31 @@ PlasmoidItem {
     PlasmaCore.Dialog {
         id: edgeDialog
         flags: Qt.WindowStaysOnTopHint
-        type: PlasmaCore.Dialog.PopupMenu
+        type: PlasmaCore.Dialog.Dock
         location: PlasmaCore.Types.RightEdge
         hideOnWindowDeactivate: true
         backgroundHints: PlasmaCore.Dialog.NoBackground
         visible: false
+
+        x: {
+            const w = Math.max(edgeDialog.width, root.shellWidth)
+            const containment = Plasmoid.containment
+            if (containment && containment.screenGeometry) {
+                const geom = containment.screenGeometry
+                return geom.x + geom.width - w
+            }
+            if (typeof Screen !== "undefined" && Screen.width)
+                return Screen.virtualX + Screen.width - w
+            return 0
+        }
+        y: {
+            const containment = Plasmoid.containment
+            if (containment && containment.screenGeometry)
+                return containment.screenGeometry.y
+            if (typeof Screen !== "undefined")
+                return Screen.virtualY
+            return 0
+        }
 
         onVisibleChanged: {
             if (root.embeddedFull)
@@ -216,22 +236,6 @@ PlasmoidItem {
                 root.lastHideMs = Date.now()
             if (root.shellOpen !== visible)
                 root.shellOpen = visible
-            if (visible)
-                Qt.callLater(edgeDialog.pinToRightEdge)
-        }
-
-        function pinToRightEdge() {
-            const containment = Plasmoid.containment
-            if (containment && containment.screenGeometry) {
-                const geom = containment.screenGeometry
-                edgeDialog.x = geom.x + geom.width - edgeDialog.width
-                edgeDialog.y = geom.y
-                return
-            }
-            if (typeof Screen !== "undefined" && Screen.width) {
-                edgeDialog.x = Screen.virtualX + Screen.width - edgeDialog.width
-                edgeDialog.y = Screen.virtualY
-            }
         }
 
         mainItem: SideShellBody {

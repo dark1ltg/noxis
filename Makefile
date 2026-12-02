@@ -16,6 +16,8 @@ install-plasmoid:
 install-laf:
 	install -d $(DESTDIR)$(PREFIX)/share/plasma/look-and-feel
 	cp -a look-and-feel/org.noxis.desktop $(DESTDIR)$(PREFIX)/share/plasma/look-and-feel/
+	install -d $(DESTDIR)/etc/xdg
+	install -m 0644 defaults/xdg/kdeglobals defaults/xdg/plasmarc $(DESTDIR)/etc/xdg/
 
 install-defaults:
 	install -d $(DESTDIR)/etc/xdg

@@ -299,6 +299,7 @@ fixed=Ubuntu Mono,10,-1,5,50,0,0,0,0,0
 [KDE]
 LookAndFeelPackage=org.noxis.desktop
 DefaultDarkLookAndFeel=org.noxis.desktop
+DefaultLightLookAndFeel=org.noxis.desktop
 
 [Icons]
 Theme=breeze-dark
@@ -312,8 +313,13 @@ cat > /etc/skel/.config/plasmarc <<'EOF'
 name=breeze-dark
 EOF
 
-# Override Kubuntu About This System metadata
+# Mirror into /etc/xdg so XDG_CONFIG_DIRS resolves Noxis ahead of
+# /usr/share/kubuntu-default-settings/kf5-settings even on config resets.
 install -d /etc/xdg
+install -m 0644 /etc/skel/.config/kdeglobals /etc/xdg/kdeglobals
+install -m 0644 /etc/skel/.config/plasmarc /etc/xdg/plasmarc
+
+# Override Kubuntu About This System metadata
 cat > /etc/xdg/kcm-about-distrorc <<'EOF'
 [General]
 Name=Noxis

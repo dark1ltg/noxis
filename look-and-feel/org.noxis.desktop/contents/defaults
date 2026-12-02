@@ -11,6 +11,7 @@ fixed=Ubuntu Mono,10,-1,5,50,0,0,0,0,0
 widgetStyle=Breeze
 LookAndFeelPackage=org.noxis.desktop
 DefaultDarkLookAndFeel=org.noxis.desktop
+DefaultLightLookAndFeel=org.noxis.desktop
 
 [kdeglobals][Icons]
 Theme=breeze-dark

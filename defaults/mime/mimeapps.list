@@ -26,5 +26,9 @@ application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=org.kde.callig
 application/vnd.oasis.opendocument.presentation=org.kde.calligra.stage.desktop
 application/vnd.ms-powerpoint=org.kde.calligra.stage.desktop
 application/vnd.openxmlformats-officedocument.presentationml.presentation=org.kde.calligra.stage.desktop
-application/pdf=org.kde.okular.desktop
+application/pdf=okularApplication_pdf.desktop;org.kde.okular.desktop;
 inode/directory=org.kde.dolphin.desktop
+
+[Removed Associations]
+# Clear Kubuntu's purged Thunderbird Snap fallback from kubuntu-default-settings.
+x-scheme-handler/mailto=thunderbird_thunderbird.desktop;

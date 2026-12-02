@@ -15,11 +15,15 @@ ColumnLayout {
     ExecHelper {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
+            if (exitCode !== 0)
+                return
             if (cmd.indexOf("pactl get-sink-volume") === 0) {
                 var m = stdout.match(/(\d+)%/)
                 if (m) {
+                    const vol = Number(m[1])
                     root.syncing = true
-                    volumeSlider.value = Number(m[1])
+                    volumeSlider.to = vol > 100 ? Math.min(150, Math.ceil(vol / 10) * 10) : 100
+                    volumeSlider.value = Math.min(vol, volumeSlider.to)
                     root.syncing = false
                 }
             } else if (cmd.indexOf("pactl get-sink-mute") === 0) {
@@ -29,8 +33,10 @@ ColumnLayout {
             } else if (cmd.indexOf("pactl get-source-volume") === 0) {
                 var m2 = stdout.match(/(\d+)%/)
                 if (m2) {
+                    const mvol = Number(m2[1])
                     root.syncing = true
-                    micSlider.value = Number(m2[1])
+                    micSlider.to = mvol > 100 ? Math.min(150, Math.ceil(mvol / 10) * 10) : 100
+                    micSlider.value = Math.min(mvol, micSlider.to)
                     root.syncing = false
                 }
             } else if (cmd.indexOf("pactl get-source-mute") === 0) {
@@ -176,7 +182,7 @@ ColumnLayout {
     PlasmaComponents3.Label {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: i18n("Bound to PulseAudio via pactl. Use Advanced for full device settings.")
+        text: i18n("Bound to PipeWire / PulseAudio via pactl. Use Advanced for full device settings.")
         color: Qt.rgba(1, 1, 1, 0.4)
         font.pointSize: Kirigami.Theme.smallFont.pointSize
     }
