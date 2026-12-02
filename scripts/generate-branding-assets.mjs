@@ -571,7 +571,7 @@ async function main() {
         bodyHtml: {
           left: `<div class="bullets">
             <div class="bullet"><div class="b-dot"></div><div><strong>Vivaldi Browser (Native APT Repo)</strong><p>Replaces Snap Firefox with a fast, power-user browser featuring vertical tabs, workspaces, and built-in ad &amp; tracker controls.</p></div></div>
-            <div class="bullet"><div class="b-dot"></div><div><strong>Meridian &amp; Cinelerra-GG</strong><p>Chart your local music library like stars with Meridian (100% offline mood map), and edit video natively with Qt 6 Cinelerra-GG.</p></div></div>
+            <div class="bullet"><div class="b-dot"></div><div><strong>Meridian &amp; Cinelerra-GG</strong><p>Chart your local music library like stars with Meridian (100% offline mood map), and edit video natively with Cinelerra-GG Infinity.</p></div></div>
             <div class="bullet"><div class="b-dot"></div><div><strong>Calligra, VLC, HomeBank &amp; KDE Core</strong><p>Plasma-native Calligra replaces LibreOffice, joined by VLC + Mint-style codecs, HomeBank, GDebi, Dolphin, and Konsole.</p></div></div>
           </div>`,
           right: `<div class="visual-card" style="padding:28px;">
@@ -579,7 +579,7 @@ async function main() {
               ${[
                 ["Vivaldi", "Web Browser", "Native .deb • Workspaces & vertical tabs", "#ef4444"],
                 ["Meridian", "Local Music Player", "Mood-map night sky & context queue", "#fbbf24"],
-                ["Cinelerra-GG", "Video Editor", "Native Qt 6 .deb • Zero AppImage", "#38bdf8"],
+                ["Cinelerra-GG", "Video Editor", "Native 5.1 Infinity .deb • 4-Window UI", "#38bdf8"],
                 ["Calligra Suite", "Office & Docs", "KDE-native Words, Sheets & Stage", "#2ecfff"],
                 ["VLC + Codecs", "Media Playback", "Plays every format out of the box", "#f97316"],
                 ["HomeBank & GDebi", "Finance & .deb", "Personal budgets + one-click installs", "#22c55e"],

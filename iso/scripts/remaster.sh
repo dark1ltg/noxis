@@ -249,14 +249,14 @@ done < "$REPO/defaults/seed/install.list"
 
 # Install vendored native .debs: AppGrid (no-install-recommends so Flatpak stays
 # optional per AppGrid's design), Meridian (local mood-map music player), and
-# Cinelerra-GG Qt6 (native Ubuntu 26.04 video editor).
+# Cinelerra-GG 5.1 Infinity (stable multi-window video editor).
 shopt -s nullglob
 appgrid_debs=(/tmp/noxis-stage/vendor/appgrid_*.deb)
 meridian_debs=(/tmp/noxis-stage/vendor/meridian_*.deb)
-cin_debs=(/tmp/noxis-stage/vendor/cin-qt6_*.deb)
+cin_debs=(/tmp/noxis-stage/vendor/cinelerra-gg_*.deb)
 shopt -u nullglob
 if [ ${#appgrid_debs[@]} -eq 0 ] || [ ${#meridian_debs[@]} -eq 0 ] || [ ${#cin_debs[@]} -eq 0 ]; then
-  echo "ERROR: missing required vendor .deb in /tmp/noxis-stage/vendor (appgrid/meridian/cin-qt6)" >&2
+  echo "ERROR: missing required vendor .deb in /tmp/noxis-stage/vendor (appgrid/meridian/cinelerra-gg)" >&2
   exit 13
 fi
 apt-get install -y --no-install-recommends "${appgrid_debs[@]}"
@@ -266,7 +266,8 @@ apt-get -f install -y
 # Verify AppGrid, Meridian, Cinelerra-GG, and Noxis services/prompt are present
 test -x /usr/bin/appgrid
 test -x /usr/bin/meridian
-test -x /usr/bin/cin-qt6
+test -x /usr/bin/cin
+test -f /usr/share/applications/cinelerra.desktop
 test -x /usr/bin/noxis-installer-prompt
 test -f /etc/xdg/autostart/noxis-sideshell-dbus.desktop
 python3 -c 'import appgrid'

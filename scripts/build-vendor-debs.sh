@@ -143,17 +143,114 @@ EOF
   dpkg-deb --build --root-owner-group "$MPKG" "$MERIDIAN_OUT"
 fi
 
-# --- 3. Cinelerra-GG Qt6 native Ubuntu 26.04 .deb ---
-CIN_VER="6.0~qt6alpha.20261015-1"
-CIN_URL="https://download.cinelerra-gg.org/files/qt6-alpha/cin-qt6_${CIN_VER}_ubuntu_amd64.deb"
-CIN_SHA="256e9cdca242b7140350ec52291a3eafa5b972d8f372ea51f366bf8c0bac8730"
-CIN_OUT="$OUT/cin-qt6_${CIN_VER}_ubuntu_amd64.deb"
+# --- 3. Cinelerra-GG 5.1 Infinity native Ubuntu 26.04 .deb ---
+# Repackaged from the official stable Cinelerra-GG 5.1 Infinity build (classic
+# 4-window layout: Program, Compositor, Viewer, Resources) rather than the
+# single-window Qt6 alpha. Only the minimal legacy .so files absent from
+# Ubuntu 26.04 (OpenEXR 2.3, jbig, GTK2 for lv2ui) are shipped in
+# /usr/lib/cinelerra-gg/lib, resolved via the binary's built-in $ORIGIN/../lib
+# RUNPATH so no LD_LIBRARY_PATH leaks to child processes.
+# cinelerra.desktop sets StartupWMClass=Cinelerra so KWin resolves
+# desktopFileName="cinelerra" on all 4 windows and Plasma groups them into a
+# single application tile (like multi-window GIMP).
+CIN_VER="5.1.20261031-1"
+CIN_APPIMAGE_URL="https://download.cinelerra-gg.org/download.php?file=images%2FCinGG-20261031-x86_64.AppImage"
+CIN_APPIMAGE_SHA="527097b5982d5b43097ed21c005bd90b1169b0683cb67ef3e836459642d770a1"
+CIN_OUT="$OUT/cinelerra-gg_${CIN_VER}_amd64.deb"
 
+rm -f "$OUT"/cin-qt6_*.deb
 if [ "$FORCE" -eq 1 ] || [ ! -s "$CIN_OUT" ]; then
-  echo "Fetching Cinelerra-GG ${CIN_VER} (native Ubuntu 26.04 Qt6 .deb)..."
-  curl -fsSL "$CIN_URL" -o "$WORK/cin-qt6.deb"
-  echo "${CIN_SHA}  $WORK/cin-qt6.deb" | sha256sum -c -
-  mv -f "$WORK/cin-qt6.deb" "$CIN_OUT"
+  echo "Building Cinelerra-GG ${CIN_VER} (native Ubuntu 26.04 .deb)..."
+  if [ -s /tmp/cin-hunt/CinGG-20261031-x86_64.AppImage ]; then
+    cp /tmp/cin-hunt/CinGG-20261031-x86_64.AppImage "$WORK/CinGG.AppImage"
+  else
+    curl -fsSL "$CIN_APPIMAGE_URL" -o "$WORK/CinGG.AppImage"
+  fi
+  echo "${CIN_APPIMAGE_SHA}  $WORK/CinGG.AppImage" | sha256sum -c -
+  chmod +x "$WORK/CinGG.AppImage"
+  mkdir -p "$WORK/cin-extract"
+  (cd "$WORK/cin-extract" && "$WORK/CinGG.AppImage" --appimage-extract >/dev/null)
+  CINSQ="$WORK/cin-extract/squashfs-root"
+
+  CPKG="$WORK/cinelerra-pkg"
+  mkdir -p "$CPKG/DEBIAN" \
+           "$CPKG/usr/lib/cinelerra-gg/bin" \
+           "$CPKG/usr/lib/cinelerra-gg/lib" \
+           "$CPKG/usr/bin" \
+           "$CPKG/usr/share/applications" \
+           "$CPKG/usr/share/icons/hicolor/scalable/apps"
+
+  cp -a "$CINSQ/usr/bin/"* "$CPKG/usr/lib/cinelerra-gg/bin/"
+  # Remove stray nested desktop dir inside bin/ from upstream AppDir
+  rm -rf "$CPKG/usr/lib/cinelerra-gg/bin/applications"
+
+  # Bundle only the legacy shared libraries not shipped in Ubuntu 26.04
+  for lib in \
+    libIlmImf-2_3.so.24 \
+    libHalf.so.24 \
+    libIex-2_3.so.24 \
+    libIexMath-2_3.so.24 \
+    libIlmThread-2_3.so.24 \
+    libImath-2_3.so.24 \
+    libjbig.so.2.1 \
+    libgtk-x11-2.0.so.0 \
+    libgdk-x11-2.0.so.0 \
+    libatk-1.0.so.0; do
+    cp -a "$CINSQ/usr/lib/$lib" "$CPKG/usr/lib/cinelerra-gg/lib/"
+  done
+
+  ln -sfn ../lib/cinelerra-gg/bin/cin "$CPKG/usr/bin/cin"
+  ln -sfn ../lib/cinelerra-gg/bin/bdwrite "$CPKG/usr/bin/bdwrite"
+
+  cp -a "$CINSQ/usr/share/icons/hicolor/scalable/apps/cin.svg" \
+        "$CPKG/usr/share/icons/hicolor/scalable/apps/cin.svg"
+  ln -sfn cin.svg "$CPKG/usr/share/icons/hicolor/scalable/apps/cinelerra.svg"
+
+  cat > "$CPKG/usr/share/applications/cinelerra.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Cinelerra-GG
+GenericName=Video Editor
+Comment=Multi-window professional video editor and compositor
+Exec=/usr/bin/cin %F
+Icon=cin
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;
+StartupWMClass=Cinelerra
+EOF
+
+  cat > "$CPKG/DEBIAN/control" <<EOF
+Package: cinelerra-gg
+Version: ${CIN_VER}
+Section: video
+Priority: optional
+Architecture: amd64
+Conflicts: cin-qt6, cin
+Replaces: cin-qt6, cin
+Provides: cin
+Depends: libx11-6, libxext6, libxinerama1, libxfixes3, libxft2, libxv1, libgl1, libglu1-mesa | libglu1, libasound2t64, libpulse0, libva2, libva-drm2, libva-x11-2, libvdpau1, libgif7, libusb-1.0-0, libnuma1, libfontconfig1, libfreetype6, libpng16-16t64, libbz2-1.0, liblzma5, zlib1g
+Maintainer: Noxis Linux <noxis@local>
+Homepage: https://www.cinelerra-gg.org/
+Description: Cinelerra-GG Infinity multi-window video editor
+ Stable Cinelerra-GG 5.1 Infinity packaged as a native Ubuntu 26.04 .deb
+ with classic 4-window workspace (Program, Compositor, Viewer, Resources)
+ grouped under a single Plasma application tile via StartupWMClass=Cinelerra.
+EOF
+
+  cat > "$CPKG/DEBIAN/postinst" <<'EOF'
+#!/bin/sh
+set -e
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database /usr/share/applications 2>/dev/null || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -q /usr/share/icons/hicolor 2>/dev/null || true
+fi
+exit 0
+EOF
+  chmod 0755 "$CPKG/DEBIAN/postinst"
+
+  dpkg-deb --build --root-owner-group "$CPKG" "$CIN_OUT"
 fi
 
 ls -lh "$OUT"/*.deb
