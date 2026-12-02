@@ -1,51 +1,59 @@
 # Noxis 26.04.1 LTS
 
-**A calm, focused, APT-first Linux desktop built on Kubuntu 26.04 LTS and KDE Plasma 6 — pairing KDE's stability with a Deepin-inspired slide-over Control Center, disciplined left-rail ergonomics, zero Snap on the base image, and a curated native `.deb` application suite.**
+### KDE Plasma's power, without the clutter. Ubuntu LTS's stability, without the Snap baggage.
+
+**Noxis** is a sleek, dark-by-default Linux desktop built on **Kubuntu 26.04 LTS** and **KDE Plasma 6** — designed to feel calm, cohesive, and genuinely ready to use from the very first boot.
+
+Instead of handing you a traditional bottom taskbar, a maze of settings windows, and a Snap-heavy software stack, Noxis pairs rock-solid Ubuntu LTS foundations with a clean left-edge workspace, a fast slide-over Control Center on the right, native `.deb` apps with real personality, and a consistent night-sky look from the moment your PC turns on.
 
 ![Noxis 26.04.1 LTS desktop with 56px left panel, left-only window controls, and the live Noxis Side Shell](docs/screenshots/03-desktop-sideshell.png)
 
 ---
 
-## Why Noxis?
+## What Makes Noxis Different?
 
-Stock KDE Plasma is extraordinarily capable, but out of the box it defaults to a traditional bottom taskbar, right-aligned window buttons, deeply nested System Settings pages, and — on Ubuntu-based spins — a Snap-seeded software stack.
+Most Linux distros ask you to pick a side: polished and opinionated *or* flexible and rock-solid; clean and Snap-free *or* free of heavy-handed package bans. **Noxis refuses that trade-off.**
 
-**Noxis** keeps everything that makes Kubuntu LTS and Plasma 6 rock-solid (stock KWin Wayland, PipeWire, NetworkManager, PowerProfiles, standard APT repositories, and full KDE power underneath), while rethinking the daily interaction layer into a single coherent **night-sky desktop**:
+- **A desktop built for modern screens and focus.** A slim **56px left-edge dock** gives you back vertical space on laptops and widescreens. Window titlebars keep just **Minimize and Close** on the left — no extra chrome cluttering your view, and a quick **double-click on any titlebar** maximizes or restores your window.
+- **Everyday controls in one smooth slide.** Flick your cursor to the bottom-right corner or tap **`Meta+A`**, and the **Noxis Side Shell** glides out from the right edge with everything you actually adjust every day: volume, brightness, Wi-Fi, Bluetooth, Night Light, Do Not Disturb, power modes, themes, and notifications. No hunting through ten settings tabs just to switch headphones — and when you *do* want deep KDE customization, full Plasma System Settings is always one click away.
+- **Native speed, zero Snap clutter, zero lock-in.** Every app that ships on Noxis is a fast, native `.deb` package, with media codecs preinstalled and ready to play. There is no `snapd` running in the background and no Snap listings cluttering your app store. Yet unlike distros that hard-block Snaps or Flatpaks, Noxis trusts you: if you ever want them later, a standard `sudo apt install` works without a fight.
+- **Hand-picked apps with actual personality.** Noxis skips the generic default bundle and ships a thoughtful daily toolkit out of the box — **Vivaldi** for power-user browsing, **AppGrid** for clean visual app discovery, **Meridian** for exploring your music library like a night sky, **Cinelerra-GG 5.1** for serious video editing, **Calligra**, **VLC**, **HomeBank**, and **Dolphin**.
+- **Finished from power button to desktop.** No abrupt jumps between mismatched boot screens and generic installers. Noxis carries one cohesive night-sky identity from the glowing boot animation and live Welcome screen through the dark Calamares installer, login screen, and desktop.
+- **Real KDE Plasma underneath — never a fragile fork.** Noxis doesn't reinvent KWin, PipeWire, NetworkManager, or Plasma's settings engine. Everything custom is a clean, lightweight layer over upstream Kubuntu LTS, so your updates stay boring and reliable.
 
-- **Zero-clutter spatial layout:** A compact **56px left panel** keeps your launcher, running apps, clock, and tray anchored on the left edge, freeing vertical screen space on modern widescreen displays.
-- **Right-edge Noxis Side Shell (`org.noxis.sideshell`):** A Deepin-inspired slide-over Control Center with a Raven-style Home view (clock, audio & brightness sliders, Do Not Disturb, Night Light, Bluetooth, notifications) and focused quick-settings pages (`Display`, `Sound`, `Network`, `Bluetooth`, `Power`, `Appearance`, `Keyboard`, `About`). Everything advanced hands off cleanly to full Plasma System Settings via one button — no parallel settings daemon, no dead categories. Open it anytime with **`Meta+A`**, the **bottom-right hot corner**, or the **panel button**.
-- **Minimalist window chrome:** Titlebars keep only **Minimize** and **Close** on the **left** edge. There is no maximize button cluttering the decoration — **double-click any titlebar** to maximize or restore.
-- **APT-first, zero Snap on base — without blocking:** `snapd`, Snap Store, Discover's Snap backend, Flatpak, and AppImage helpers are completely absent from the base image. Unlike Linux Mint, Noxis **never APT-pins or forbids** them: if you want `snapd` or `flatpak` later, a standard `sudo apt install` works without fighting your OS.
-- **Curated native `.deb` defaults:** Every headline app — including **Vivaldi**, **AppGrid**, **Meridian**, **Cinelerra-GG 5.1 Infinity**, **Calligra**, **VLC** (with restricted codecs), **HomeBank**, and **GDebi** — ships as a real `.deb` package ready out of the box.
-- **Cohesive end-to-end identity:** Custom Noxis branding runs seamlessly from GRUB and a 32-frame animated Plymouth boot splash through SDDM, the live `Welcome to Noxis` prompt, a branded Calamares installer with a 7-slide feature tour, KSplash, and Breeze Dark + Ubuntu typography.
+### Who Noxis Is Built For
+
+- People who love **KDE Plasma's speed and power**, but want a calmer, more modern Deepin/macOS-inspired daily flow right out of the box.
+- **Ubuntu & Kubuntu users** who want a clean, fast **APT-first system without Snaps**, without being lectured or locked out of installing other formats later.
+- **Creators and everyday power users** who want codecs, a great browser, a visual software center, and real creative tools ready on first boot — not after an hour of post-install chores.
 
 ---
 
-## What Makes Noxis Unique — Visual Tour
+## See What Sets It Apart
 
-All screenshots below were captured directly from a live 1440×900 session booted from `noxis-26.04.1-amd64.iso`.
+Every screenshot below was captured directly from a live 1440×900 session booted from `noxis-26.04.1-amd64.iso`.
 
-### 1. APT-First Software with AppGrid & Zero Snap Stack
+### Fast, Visual Native Software — With Zero Snap Baggage
 
-**AppGrid** (`dark1ltg/AppGrid`) is Noxis's primary software center — a fast, visual, category-driven storefront backed directly by native APT/AppStream packages. **Discover** remains installed (with its Snap backend removed) for KDE add-ons, and **GDebi** handles local `.deb` files on double-click. As shown in Konsole, `snapd` is completely absent from the base system while every default app is a native binary under `/usr/bin`.
+**AppGrid** puts native Ubuntu software front and center in a clean, browseable grid — no Snap packages sneaking into your search results and no background `snapd` daemon. **Discover** stays on board (APT-only) for KDE add-ons, and **GDebi** installs local `.deb` files on a double-click.
 
 ![AppGrid software center and Konsole verifying zero Snap and native packages](docs/screenshots/04-appgrid-and-chrome.png)
 
-### 2. Classic 4-Window Cinelerra-GG 5.1 Infinity — Grouped Into One Panel Tile
+### Serious Multi-Window Video Editing, Tamed for a Clean Dock
 
-Noxis ships stable **Cinelerra-GG 5.1 Infinity** packaged as a native Ubuntu 26.04 `.deb` (`cinelerra-gg`) in its authentic **4-window studio workspace** (`Viewer`, `Compositor`, `Program`, and `Resources`) — rather than forcing an experimental alpha or shipping an unintegrated AppImage. Its desktop entry sets `StartupWMClass=Cinelerra`, so KWin and Plasma cleanly bind all four independent windows under **a single Cinelerra-GG tile** on the left panel.
+Most distros either skip a pro editor or hand you a stripped-down default. Noxis ships stable **Cinelerra-GG 5.1 Infinity** as a native `.deb` in its authentic **4-window studio layout** (`Viewer`, `Compositor`, `Program`, and `Resources`) — and wires it cleanly into Plasma so all four windows stay grouped under **one single Cinelerra-GG icon** on the left panel instead of sprawling across your dock.
 
 ![Cinelerra-GG 5.1 Infinity 4-window layout grouped into one left-panel tile](docs/screenshots/05-cinelerra-multiwindow.png)
 
-### 3. Meridian — Night-Sky Offline Music Player
+### Meridian — A Music Player Made for the Same Night Sky
 
-Designed in the same night-sky visual family as Noxis, **Meridian** (`dark1ltg/Meridian`) ships out of the box as the default music player — bringing an interactive constellation and mood-map library view to your local audio collection.
+Bundled right out of the box, **Meridian** turns your local offline music library into an interactive constellation and mood map — sharing the same dark, focused visual language as the rest of Noxis.
 
 ![Meridian music player running on Noxis](docs/screenshots/06-meridian-music.png)
 
-### 4. First-Boot Welcome & Branded Calamares Installer
+### Polished From the Very First Screen
 
-Booting the live ISO greets you with a custom PyQt6 **Welcome to Noxis 26.04.1 LTS** prompt (`Try Noxis` or `Install Noxis` plus language and Wi-Fi setup) and launches directly into a dark-themed **Noxis Calamares Installer** featuring a 7-slide visual tour of the distro.
+Boot the live USB and you're greeted by a clean **Welcome to Noxis** prompt where you can jump straight into **Try Noxis** or **Install Noxis**, pick your language, or join Wi-Fi — leading directly into a custom dark **Noxis Installer** with a 7-slide tour of the desktop.
 
 ![Welcome to Noxis live boot prompt](docs/screenshots/01-welcome-prompt.png)
 
@@ -53,25 +61,25 @@ Booting the live ISO greets you with a custom PyQt6 **Welcome to Noxis 26.04.1 L
 
 ---
 
-## System & Application Overview
+## At a Glance
 
-| Area | Noxis 26.04.1 LTS Default | Notes |
-|------|---------------------------|-------|
-| **Base OS** | Kubuntu 26.04.1 LTS (Resolute Raccoon) | KDE Plasma 6 (Wayland), Ubuntu 26.04 APT repos |
-| **Visual Identity** | Breeze Dark + Ubuntu / Ubuntu Mono | Custom GRUB, animated Plymouth, SDDM, KSplash, wallpaper |
-| **Primary Panel** | 56px left-edge vertical panel | Kickoff launcher, grouped icon tasks, tray, clock, Side Shell button |
-| **Window Controls** | Left-aligned **Minimize** & **Close** only | Double-click titlebar to maximize/restore |
-| **Side Shell** | `org.noxis.sideshell` (right-edge dock) | Raven-style Home + live Plasma settings; **Advanced** → System Settings |
-| **Hot Corner & Key** | Bottom-right hot corner (`noxis-hotcorner`) & `Meta+A` | Preserves Plasma's top-left Overview hot corner |
-| **Web Browser** | **Vivaldi** | Official APT repo; Firefox removed from base |
-| **Software Store** | **AppGrid** (primary) + **Discover** (APT-only) | Local `.deb` files open in **GDebi** |
-| **Office Suite** | **Calligra** | Plasma-native suite; LibreOffice removed from base |
-| **Music Player** | **Meridian** | Native `.deb`; Elisa removed from base |
-| **Video Player** | **VLC** + restricted codecs | `kubuntu-restricted-extras` + GStreamer `libav`/`ugly`/`bad`; Haruna removed |
-| **Video Editor** | **Cinelerra-GG 5.1 Infinity** | Native `.deb`; classic 4-window UI grouped under 1 panel tile; Kdenlive removed |
-| **Personal Finance** | **HomeBank** | Native `.deb` |
-| **File Manager & Core** | **Dolphin**, Konsole, Kate, Okular, Spectacle, Gwenview | Standard Plasma apps preserved |
-| **Snap / Flatpak / AppImage** | Absent from base image | **Not APT-blocked** — install anytime if desired |
+| Area | Noxis 26.04.1 LTS Default | Why It's There |
+|------|---------------------------|----------------|
+| **Foundation** | Kubuntu 26.04.1 LTS (Resolute Raccoon) | Long-term Ubuntu stability + modern KDE Plasma 6 (Wayland) |
+| **Look & Feel** | Breeze Dark + Ubuntu / Ubuntu Mono | Custom GRUB, animated Plymouth splash, SDDM, KSplash, and wallpaper |
+| **Workspace Panel** | 56px left-edge vertical dock | Maximizes vertical screen space with grouped app icons, tray, and clock |
+| **Window Controls** | Left-aligned **Minimize** & **Close** only | Less clutter; double-click any titlebar to maximize/restore |
+| **Control Center** | **Noxis Side Shell** (`org.noxis.sideshell`) | Right-edge slide-over for daily toggles + one-click **Advanced Settings** |
+| **Quick Access** | Bottom-right hot corner & **`Meta+A`** | Instant Side Shell without giving up Plasma's top-left Overview corner |
+| **Web Browser** | **Vivaldi** | Power-user tab & sidebar workflow via official APT repo (Firefox removed) |
+| **Software Store** | **AppGrid** + **Discover** (APT-only) | Fast visual `.deb` storefront; **GDebi** handles local `.deb` downloads |
+| **Office Suite** | **Calligra** | Lightweight, Qt/KDE-native suite (LibreOffice removed from base) |
+| **Music Player** | **Meridian** | Offline constellation & mood-map music player built for Noxis |
+| **Video Player** | **VLC** + media codecs | Plays virtually anything immediately (`kubuntu-restricted-extras` + GStreamer) |
+| **Video Editor** | **Cinelerra-GG 5.1 Infinity** | Native `.deb`; classic 4-window workspace grouped into 1 panel tile |
+| **Personal Finance** | **HomeBank** | Clean, private, offline budgeting right out of the box |
+| **Core KDE Apps** | **Dolphin**, Konsole, Kate, Okular, Spectacle, Gwenview | Keeps Plasma's best everyday tools untouched |
+| **Snap / Flatpak / AppImage** | Not preinstalled — **never blocked** | Clean APT base by default; install any format later with zero roadblocks |
 
 ---
 
@@ -146,7 +154,7 @@ docs/               Product write-up (CONCEPT.md), roadmap, feedback, and live s
 
 ## Documentation
 
-- **[docs/CONCEPT.md](docs/CONCEPT.md)** — Full product description, design philosophy, and architectural rationale
+- **[docs/CONCEPT.md](docs/CONCEPT.md)** — Full product story, design philosophy, and architecture
 - **[docs/ROADMAP.md](docs/ROADMAP.md)** — Shipped milestones and locked product decisions
 - **[docs/FEEDBACK.md](docs/FEEDBACK.md)** — Critique & review notes
 - **[iso/README.md](iso/README.md)** — ISO remastering and Cubic hook guide
