@@ -10,6 +10,7 @@ WORKDIR="$(mkdir -p "$WORKDIR" && cd "$WORKDIR" && pwd)"
 BASE_URL="https://cdimage.ubuntu.com/kubuntu/releases/26.04.1/release"
 ISO_NAME="kubuntu-26.04.1-desktop-amd64.iso"
 SRC_ISO="$WORKDIR/$ISO_NAME"
+PART_ISO="$SRC_ISO.part"
 
 need() { command -v "$1" >/dev/null 2>&1; }
 
@@ -19,17 +20,29 @@ if ! need xorriso || ! need mksquashfs || ! need unsquashfs || ! need curl || ! 
   sudo apt-get install -y xorriso squashfs-tools curl gnupg python3
 fi
 
-if [ ! -f "$SRC_ISO" ]; then
-  echo "Downloading $ISO_NAME …"
-  curl -fL -C - -o "$SRC_ISO" "$BASE_URL/$ISO_NAME"
+expected="$(curl -fsSL "$BASE_URL/SHA256SUMS" | awk -v n="*$ISO_NAME" '$2 == n || $2 == "'"$ISO_NAME"'" {print $1}')"
+if [ -z "$expected" ]; then
+  echo "ERROR: could not fetch expected SHA256 for $ISO_NAME" >&2
+  exit 1
 fi
 
-echo "Verifying checksum…"
-expected="$(curl -fsSL "$BASE_URL/SHA256SUMS" | awk -v n="*$ISO_NAME" '$2 == n || $2 == "'"$ISO_NAME"'" {print $1}')"
-actual="$(sha256sum "$SRC_ISO" | cut -d' ' -f1)"
-if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
-  echo "ERROR: checksum mismatch for $SRC_ISO (expected '$expected', got '$actual')" >&2
-  exit 1
+if [ ! -f "$SRC_ISO" ]; then
+  echo "Downloading $ISO_NAME …"
+  curl -fL -C - -o "$PART_ISO" "$BASE_URL/$ISO_NAME"
+  echo "Verifying downloaded checksum…"
+  actual="$(sha256sum "$PART_ISO" | cut -d' ' -f1)"
+  if [ "$expected" != "$actual" ]; then
+    echo "ERROR: checksum mismatch for $PART_ISO (expected '$expected', got '$actual')" >&2
+    exit 1
+  fi
+  mv -f "$PART_ISO" "$SRC_ISO"
+else
+  echo "Verifying cached checksum…"
+  actual="$(sha256sum "$SRC_ISO" | cut -d' ' -f1)"
+  if [ "$expected" != "$actual" ]; then
+    echo "ERROR: checksum mismatch for cached $SRC_ISO (expected '$expected', got '$actual'); remove it to re-download" >&2
+    exit 1
+  fi
 fi
 
 "$ROOT/scripts/build-debs.sh"

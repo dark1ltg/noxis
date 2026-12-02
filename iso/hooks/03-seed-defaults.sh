@@ -28,29 +28,24 @@ if ls "$ROOT/dist"/cinelerra-gg_*.deb >/dev/null 2>&1; then
   apt-get install -y "$ROOT/dist"/cinelerra-gg_*.deb || true
 fi
 
-pkgs=()
-norec_pkgs=()
+# Install seed packages individually: fail on core apps, warn only on optional codecs.
 while IFS= read -r line || [ -n "$line" ]; do
   [[ -z "$line" || "$line" =~ ^# ]] && continue
   case "$line" in
     noxis-*|plasma-noxis-*) continue ;;
-    plasma-discover) norec_pkgs+=("$line"); continue ;;
+    plasma-discover)
+      apt-get install -y --no-install-recommends "$line"
+      continue
+      ;;
+    kubuntu-restricted-extras|gstreamer1.0-*)
+      apt-get install -y "$line" || echo "WARN: optional codec package skipped: $line" >&2
+      continue
+      ;;
   esac
-  pkgs+=("$line")
+  apt-get install -y "$line"
 done < "$LIST"
 
-if [ "${#pkgs[@]}" -gt 0 ]; then
-  apt-get install -y "${pkgs[@]}" || {
-    echo "WARN: some seed packages missing from archive; continuing." >&2
-  }
-fi
-if [ "${#norec_pkgs[@]}" -gt 0 ]; then
-  apt-get install -y --no-install-recommends "${norec_pkgs[@]}" || {
-    echo "WARN: some no-recommends seed packages missing from archive; continuing." >&2
-  }
-fi
-
-if [ -d "$ROOT/defaults/vendor/debs" ]; then
+if [ -d "$ROOT/defaults/vendor/debs" ] && ls "$ROOT/defaults/vendor/debs"/*.deb >/dev/null 2>&1; then
   apt-get install -y "$ROOT/defaults/vendor/debs"/*.deb || true
 fi
 

@@ -37,6 +37,7 @@ def main() -> int:
         out_iso,
     ]
 
+    seen_volid = False
     for line in raw.splitlines():
         line = line.strip()
         if not line or line.startswith("--modification-date"):
@@ -46,8 +47,12 @@ def main() -> int:
             continue
         if parts[0] == "-V":
             cmd.extend(["-V", volid])
+            seen_volid = True
             continue
         cmd.extend(parts)
+
+    if not seen_volid:
+        cmd.extend(["-V", volid])
 
     cmd.append(extract)
     print("+", " ".join(shlex.quote(c) for c in cmd), flush=True)

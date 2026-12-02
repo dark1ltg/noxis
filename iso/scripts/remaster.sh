@@ -70,6 +70,7 @@ if [ ! -f "$EXTRACT/casper/filesystem.squashfs" ]; then
   rm -rf --one-file-system "$EXTRACT"
   mkdir -p "$EXTRACT"
   xorriso -osirrox on -indev "$ISO_IN" -extract / "$EXTRACT"
+  chmod -R u+w "$EXTRACT"
 fi
 
 # Preserve the pristine squashfs from the *source ISO* (not a prior remaster
@@ -94,11 +95,7 @@ rm -rf --one-file-system "$EDIT"
 unsquashfs -d "$EDIT" "$ORIG_SQUASH"
 
 cleanup_chroot() {
-  umount "$EDIT/proc" 2>/dev/null || true
-  umount "$EDIT/sys" 2>/dev/null || true
-  umount "$EDIT/dev/pts" 2>/dev/null || true
-  umount "$EDIT/dev" 2>/dev/null || true
-  umount "$EDIT/run" 2>/dev/null || true
+  unmount_edit_tree
 }
 trap cleanup_chroot EXIT
 
@@ -122,15 +119,32 @@ cp -a "$ROOT/iso" "$ROOT/defaults" "$ROOT/plasmoids" "$ROOT/look-and-feel" "$ROO
 ln -sfn /tmp/noxis-stage/repo "$EDIT/tmp/noxis-repo"
 
 log "Installing Noxis packages inside chroot"
-chroot "$EDIT" /bin/bash -e <<'CHROOT'
+chroot "$EDIT" /bin/bash -euo pipefail <<'CHROOT'
 export DEBIAN_FRONTEND=noninteractive
 export PATH="/usr/sbin:/usr/bin:/sbin:/bin"
 
-# Live ISO apt often pins file:/cdrom — disable so network mirrors work in chroot
-sed -i 's/^deb cdrom:/# deb cdrom:/' /etc/apt/sources.list 2>/dev/null || true
-rm -f /etc/apt/sources.list.d/cdrom*.list /etc/apt/sources.list.d/*cdrom* 2>/dev/null || true
-find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -print0 2>/dev/null \
-  | xargs -0 sed -i '/file:\/cdrom/d' 2>/dev/null || true
+# Back up live ISO cdrom apt sources before temporarily disabling them so
+# Calamares (before_bootloader_context.conf & shellprocess_rmcdrom.conf) still
+# finds /etc/apt/sources.list.d/cdrom.sources on disk installs.
+APT_BACKUP=/tmp/noxis-apt-backup
+rm -rf "$APT_BACKUP"
+mkdir -p "$APT_BACKUP/sources.list.d"
+shopt -s nullglob
+for f in /etc/apt/sources.list.d/*cdrom*; do
+  cp -a "$f" "$APT_BACKUP/sources.list.d/"
+  rm -f "$f"
+done
+if [ -f /etc/apt/sources.list ]; then
+  cp -a /etc/apt/sources.list "$APT_BACKUP/sources.list"
+  sed -i 's/^deb cdrom:/# deb cdrom:/' /etc/apt/sources.list || true
+fi
+for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+  if grep -q 'file:/cdrom' "$f" 2>/dev/null; then
+    cp -a "$f" "$APT_BACKUP/sources.list.d/"
+    sed -i '/file:\/cdrom/d' "$f" || true
+  fi
+done
+shopt -u nullglob
 
 apt-get update
 
@@ -145,44 +159,44 @@ if ! command -v curl >/dev/null 2>&1; then
 fi
 KEYRING=/usr/share/keyrings/vivaldi-archive-keyring.gpg
 if [ ! -f "$KEYRING" ]; then
-  curl -fsSL https://repo.vivaldi.com/archive/linux_signing_key.pub | gpg --dearmor -o "$KEYRING"
+  tmp_key="${KEYRING}.tmp"
+  rm -f "$tmp_key"
+  curl -fsSL https://repo.vivaldi.com/archive/linux_signing_key.pub | gpg --dearmor -o "$tmp_key"
+  test -s "$tmp_key"
+  chmod 0644 "$tmp_key"
+  mv -f "$tmp_key" "$KEYRING"
 fi
 echo "deb [signed-by=$KEYRING arch=amd64] https://repo.vivaldi.com/archive/deb/ stable main" \
   > /etc/apt/sources.list.d/vivaldi-archive.list
 apt-get update
 apt-get install -y vivaldi-stable
 test -f /usr/share/applications/vivaldi-stable.desktop
-# Vivaldi's postinst may add its own source — keep exactly one to avoid Signed-By conflicts.
+# Prefer Vivaldi's own postinst-managed source/keyring (keeps cron key rotation
+# working) and drop our bootstrap source to avoid Signed-By conflicts.
+has_native_vivaldi_src=0
 for f in /etc/apt/sources.list.d/*; do
   [ -f "$f" ] || continue
   case "$f" in /etc/apt/sources.list.d/vivaldi-archive.list) continue ;; esac
-  if grep -q 'repo.vivaldi.com' "$f" 2>/dev/null; then rm -f "$f"; fi
+  if grep -q 'repo.vivaldi.com' "$f" 2>/dev/null; then
+    has_native_vivaldi_src=1
+    break
+  fi
 done
+if [ "$has_native_vivaldi_src" -eq 1 ]; then
+  rm -f /etc/apt/sources.list.d/vivaldi-archive.list "$KEYRING"
+fi
 apt-get update
 
 # Local Noxis debs — MUST succeed (no || true)
 shopt -s nullglob
 debs=(/tmp/noxis-stage/dist/*.deb)
+shopt -u nullglob
 if [ ${#debs[@]} -eq 0 ]; then
   echo "ERROR: no Noxis .debs staged in /tmp/noxis-stage/dist" >&2
   exit 10
 fi
 apt-get install -y "${debs[@]}"
 apt-get -f install -y
-# Fail remaster if any package is half-configured / unpack failures remain
-audit="$(dpkg --audit 2>&1 || true)"
-if [ -n "$audit" ]; then
-  echo "ERROR: dpkg audit reported issues:" >&2
-  echo "$audit" >&2
-  exit 11
-fi
-# Fail on packages not in a clean installed state (ii/hi/ri/ni).
-broken="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' | awk '$1 !~ /^(ii|hi|ri|ni)/ {print}' || true)"
-if [ -n "$broken" ]; then
-  echo "ERROR: packages not in a clean installed state:" >&2
-  echo "$broken" >&2
-  exit 12
-fi
 
 # Required plasmoid and Plasma 6 hot-corner D-Bus service must exist
 test -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json
@@ -210,7 +224,7 @@ fi
 apt-get autoremove -y --purge || true
 rm -rf /snap /var/snap /var/lib/snapd /var/cache/snapd 2>/dev/null || true
 
-# Seed packages one-by-one so a missing optional name does not abort.
+# Seed packages: fail hard on required core apps, warn only on optional codecs.
 # Install plasma-discover with --no-install-recommends so it never pulls
 # plasma-discover-backend-snap / snapd back in.
 while IFS= read -r line || [ -n "$line" ]; do
@@ -218,31 +232,50 @@ while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in
     noxis-*|plasma-noxis-*|vivaldi-stable) continue ;;
     plasma-discover)
-      apt-get install -y --no-install-recommends "$line" || echo "WARN: seed skipped $line" >&2
+      apt-get install -y --no-install-recommends "$line"
+      continue
+      ;;
+    kubuntu-restricted-extras|gstreamer1.0-*)
+      apt-get install -y "$line" || echo "WARN: optional codec package skipped: $line" >&2
       continue
       ;;
   esac
-  apt-get install -y "$line" || echo "WARN: seed skipped $line" >&2
+  apt-get install -y "$line"
 done < "$REPO/defaults/seed/install.list"
 
-# Re-assert Vivaldi & sideshell present, and Snap / Firefox truly absent
+# Fail remaster if any package is half-configured / unpack failures remain
+# AFTER both local debs, purges, and seed installs have completed.
+audit="$(dpkg --audit 2>&1 || true)"
+if [ -n "$audit" ]; then
+  echo "ERROR: dpkg audit reported issues:" >&2
+  echo "$audit" >&2
+  exit 11
+fi
+broken="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' | awk '$1 !~ /^(ii|hi|ri|ni)/ {print}' || true)"
+if [ -n "$broken" ]; then
+  echo "ERROR: packages not in a clean installed state:" >&2
+  echo "$broken" >&2
+  exit 12
+fi
+
+# Re-assert Vivaldi & sideshell present, and Snap / Firefox / Haruna truly absent
 test -f /usr/share/applications/vivaldi-stable.desktop
 test -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json
-for forbidden in snapd plasma-discover-backend-snap firefox; do
+for forbidden in snapd plasma-discover-backend-snap firefox haruna elisa; do
   if dpkg-query -W -f='${Status}\n' "$forbidden" 2>/dev/null | grep -q 'install ok installed'; then
     echo "ERROR: forbidden package still installed: $forbidden" >&2
     exit 13
   fi
 done
 
-# Sanitize Calamares installer modules so disk installs don't pull LibreOffice
-# back in, run snap-seed-glue-emb against deleted /var/lib/snapd/seed, or
-# remove okular / fail on already-purged packages in Minimal mode.
+# Sanitize Calamares installer modules so disk installs don't offer Kubuntu's
+# Snap/LibreOffice pkgselect page, don't pull LibreOffice back in, and don't
+# remove okular or run snap-seed-glue-emb against deleted /var/lib/snapd/seed.
 if [ -f /etc/calamares/modules/packages.conf ]; then
   sed -i -E '/libreoffice-(help|l10n)-/d' /etc/calamares/modules/packages.conf
 fi
 if [ -f /etc/calamares/settings.conf ]; then
-  sed -i '/contextualprocess@pkgselect_snap_action/d' /etc/calamares/settings.conf
+  sed -i -E '/^[[:space:]]*-[[:space:]]+(pkgselect|contextualprocess@pkgselect_action|contextualprocess@pkgselect_snap_action)[[:space:]]*$/d' /etc/calamares/settings.conf
 fi
 if [ -f /etc/calamares/modules/pkgselect_snap_context.conf ]; then
   cat > /etc/calamares/modules/pkgselect_snap_context.conf <<'EOF'
@@ -252,90 +285,49 @@ timeout: 30
 EOF
 fi
 if [ -f /etc/calamares/modules/pkgselect_context.conf ]; then
-  sed -i -E 's/[[:space:]]+(okular|libreoffice\*|elisa|snapd)([[:space:]"]|$)/\2/g; s/[[:space:]]+(okular|libreoffice\*|elisa|snapd)([[:space:]"]|$)/\2/g' /etc/calamares/modules/pkgselect_context.conf
+  sed -i -E 's/[[:space:]]+(okular|libreoffice\*|elisa|haruna|snapd)([[:space:]"]|$)/\2/g; s/[[:space:]]+(okular|libreoffice\*|elisa|haruna|snapd)([[:space:]"]|$)/\2/g' /etc/calamares/modules/pkgselect_context.conf
 fi
 
-# Look-and-feel / skel — do NOT write global /etc/xdg/kwinrc (session-wide chrome).
-# Defaults come from the Look-and-Feel package + per-user skel.
-# Leave mimeapps.list in /etc/xdg (not /etc/skel) so future noxis-default-apps
-# updates are not shadowed by a static per-user copy.
-install -d /etc/skel/.config
+# Brand Calamares & live desktop installer launcher as Noxis
+if [ -f /etc/calamares/branding/kubuntu/branding.desc ]; then
+  sed -i \
+    -e 's/\(productName:[[:space:]]*\)Kubuntu/\1Noxis/' \
+    -e 's/\(shortProductName:[[:space:]]*\)Kubuntu/\1Noxis/' \
+    -e 's/\(versionedName:[[:space:]]*\)Kubuntu/\1Noxis/' \
+    -e 's/\(shortVersionedName:[[:space:]]*\)Kubuntu.*/\1Noxis 26.04.1/' \
+    -e 's/\(bootloaderEntryName:[[:space:]]*\)Kubuntu/\1Noxis/' \
+    -e 's|https://kubuntu\.org/contact/|https://github.com/dark1ltg/noxis/issues|g' \
+    -e 's|https://kubuntu\.org/|https://github.com/dark1ltg/noxis|g' \
+    /etc/calamares/branding/kubuntu/branding.desc
+fi
+if [ -f /usr/share/applications/kubuntu-calamares.desktop ]; then
+  sed -i -e 's/Kubuntu/Noxis/g' /usr/share/applications/kubuntu-calamares.desktop
+fi
+
+# Look-and-feel / skel — mirror package-installed Noxis XDG defaults into
+# /etc/skel/.config and any pre-existing live casper user, without writing
+# global /etc/xdg/kwinrc or duplicating /etc/xdg/mimeapps.list into skel.
+install -d /etc/skel/.config /etc/skel/.config/autostart
 if [ -f /usr/share/noxis/kwinrc ]; then
   install -m 0644 /usr/share/noxis/kwinrc /etc/skel/.config/kwinrc
 fi
-rm -f /etc/skel/.config/mimeapps.list
-# Remove any previously remastered global kwinrc override
-rm -f /etc/xdg/kwinrc
+for cfg in kdeglobals plasmarc kded5rc plasma-welcomerc kscreenlockerrc; do
+  if [ -f "/etc/xdg/$cfg" ]; then
+    install -m 0644 "/etc/xdg/$cfg" "/etc/skel/.config/$cfg"
+  fi
+done
+rm -f /etc/skel/.config/mimeapps.list /etc/xdg/kwinrc
 
-# Hide Plasma Welcome under both historical autostart IDs (package + force).
-install -d /etc/xdg/autostart /etc/skel/.config/autostart
 for welcome in plasma-welcome.desktop org.kde.plasma-welcome.desktop; do
-  printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "/etc/xdg/autostart/$welcome"
   printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "/etc/skel/.config/autostart/$welcome"
 done
 
-# Override kubuntu-default-settings' BrowserApplication=firefox_firefox.desktop
-# so KDE/Qt apps open links in Vivaldi instead of purged Firefox.
-BROWSER_APP="vivaldi-stable.desktop"
-if [ ! -f "/usr/share/applications/$BROWSER_APP" ]; then
-  for candidate in firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop org.kde.falkon.desktop; do
-    if [ -f "/usr/share/applications/$candidate" ]; then
-      BROWSER_APP="$candidate"
-      break
-    fi
-  done
-fi
-
-cat > /etc/skel/.config/kdeglobals <<EOF
-[General]
-ColorScheme=BreezeDark
-BrowserApplication=$BROWSER_APP
-font=Ubuntu,10,-1,5,50,0,0,0,0,0
-menuFont=Ubuntu,10,-1,5,50,0,0,0,0,0
-smallestReadableFont=Ubuntu,8,-1,5,50,0,0,0,0,0
-toolBarFont=Ubuntu,9,-1,5,50,0,0,0,0,0
-fixed=Ubuntu Mono,10,-1,5,50,0,0,0,0,0
-
-[KDE]
-LookAndFeelPackage=org.noxis.desktop
-DefaultDarkLookAndFeel=org.noxis.desktop
-DefaultLightLookAndFeel=org.noxis.desktop
-
-[Icons]
-Theme=breeze-dark
-
-[WM]
-activeFont=Ubuntu Medium,10,-1,5,57,0,0,0,0,0
-EOF
-
-cat > /etc/skel/.config/plasmarc <<'EOF'
-[Theme]
-name=breeze-dark
-EOF
-
-# Mirror into /etc/xdg so XDG_CONFIG_DIRS resolves Noxis ahead of
-# /usr/share/kubuntu-default-settings/kf5-settings even on config resets.
-install -d /etc/xdg
-install -m 0644 /etc/skel/.config/kdeglobals /etc/xdg/kdeglobals
-install -m 0644 /etc/skel/.config/plasmarc /etc/xdg/plasmarc
-
-# Override Kubuntu About This System metadata
-cat > /etc/xdg/kcm-about-distrorc <<'EOF'
-[General]
-Name=Noxis
-UseOSReleaseVersion=false
-Version=26.04.1 LTS
-Website=https://github.com/dark1ltg/noxis
-EOF
-
-# Live casper user (kubuntu/ubuntu) may already exist — seed full skel config
-# there too so first boot never misses kdeglobals, plasmarc, mimeapps, or kwinrc.
 for liveuser in kubuntu ubuntu; do
   if id "$liveuser" >/dev/null 2>&1; then
     home=$(getent passwd "$liveuser" | cut -d: -f6)
     if [ -n "$home" ] && [ -d "$home" ]; then
       install -d -o "$liveuser" -g "$liveuser" "$home/.config" "$home/.config/autostart"
-      for cfg in kwinrc kdeglobals plasmarc; do
+      for cfg in kwinrc kdeglobals plasmarc kded5rc plasma-welcomerc kscreenlockerrc; do
         if [ -f "/etc/skel/.config/$cfg" ]; then
           install -m 0644 -o "$liveuser" -g "$liveuser" "/etc/skel/.config/$cfg" "$home/.config/$cfg"
         fi
@@ -354,6 +346,17 @@ mkdir -p /etc/noxis
 echo "Noxis 26.04.1" > /etc/noxis/issue
 printf 'Noxis 26.04.1 LTS \\n \\l\n' > /etc/issue
 printf 'Noxis 26.04.1 LTS\n' > /etc/issue.net
+
+# Restore live ISO cdrom apt sources for Calamares before leaving chroot
+shopt -s nullglob
+for f in "$APT_BACKUP/sources.list.d"/*; do
+  cp -a "$f" /etc/apt/sources.list.d/
+done
+shopt -u nullglob
+if [ -f "$APT_BACKUP/sources.list" ]; then
+  cp -a "$APT_BACKUP/sources.list" /etc/apt/sources.list
+fi
+rm -rf "$APT_BACKUP"
 
 # Cleanup for smaller squashfs
 apt-get clean
@@ -375,6 +378,17 @@ done
 cleanup_chroot
 trap - EXIT
 
+log "Branding ISO bootloader and disk metadata"
+for cfg in "$EXTRACT/boot/grub/grub.cfg" "$EXTRACT/boot/grub/loopback.cfg"; do
+  if [ -f "$cfg" ]; then
+    sed -i -e 's/Try or Install Kubuntu/Try or Install Noxis/g' \
+      -e 's/Kubuntu (safe graphics)/Noxis (safe graphics)/g' "$cfg"
+  fi
+done
+if [ -f "$EXTRACT/.disk/info" ]; then
+  sed -i -e 's/^Kubuntu/Noxis/' "$EXTRACT/.disk/info"
+fi
+
 log "Rebuilding filesystem.squashfs"
 rm -f "$EXTRACT/casper/filesystem.squashfs"
 # Keep /boot inside filesystem.squashfs (matches upstream Kubuntu squashfs and
@@ -390,11 +404,15 @@ log "Updating md5sum.txt"
   find . -type f ! -name 'md5sum.txt' ! -path '*/boot.catalog' -print0 | xargs -0 md5sum > md5sum.txt
 )
 
-VOLID="Noxis 26.04.1 LTS amd64"
+VOLID="NOXIS_26_04_1"
 log "Writing hybrid ISO from source boot layout → $OUT_ISO"
 rm -f "$OUT_ISO"
-python3 "$XORRISO_HELPER" "$ISO_IN" "$OUT_ISO" "$VOLID" "$EXTRACT" \
-  2>"$WORKDIR/xorriso-build.log"
+if ! python3 "$XORRISO_HELPER" "$ISO_IN" "$OUT_ISO" "$VOLID" "$EXTRACT" \
+  2>"$WORKDIR/xorriso-build.log"; then
+  echo "ERROR: xorriso ISO build failed; last 40 lines of $WORKDIR/xorriso-build.log:" >&2
+  tail -n 40 "$WORKDIR/xorriso-build.log" >&2 || true
+  exit 20
+fi
 
 ls -lh "$OUT_ISO"
 sha256sum "$OUT_ISO" | tee "$OUT_ISO.sha256"

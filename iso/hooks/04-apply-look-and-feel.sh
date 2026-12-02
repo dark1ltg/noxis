@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 SKEL=/etc/skel/.config
-install -d "$SKEL"
+install -d "$SKEL" "$SKEL/autostart"
 
 if [ -f /usr/share/noxis/kwinrc ]; then
   install -m 0644 /usr/share/noxis/kwinrc "$SKEL/kwinrc"
@@ -15,59 +15,38 @@ fi
 # Do not override all sessions via /etc/xdg/kwinrc
 rm -f /etc/xdg/kwinrc
 
-# Override kubuntu-default-settings' BrowserApplication=firefox_firefox.desktop
-# with Vivaldi when installed, falling back to an installed browser otherwise.
-BROWSER_APP="vivaldi-stable.desktop"
-if [ ! -f "/usr/share/applications/$BROWSER_APP" ]; then
-  for candidate in firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop org.kde.falkon.desktop; do
-    if [ -f "/usr/share/applications/$candidate" ]; then
-      BROWSER_APP="$candidate"
-      break
-    fi
-  done
+# Ensure /etc/xdg defaults are present when invoked outside .deb install
+install -d /etc/xdg /etc/xdg/autostart /etc/sddm.conf.d
+for cfg in plasmarc kded5rc plasma-welcomerc kicker-extra-favoritesrc kcm-about-distrorc kscreenlockerrc; do
+  if [ ! -f "/etc/xdg/$cfg" ] && [ -f "$ROOT/defaults/xdg/$cfg" ]; then
+    install -m 0644 "$ROOT/defaults/xdg/$cfg" "/etc/xdg/$cfg"
+  fi
+done
+if [ ! -f /etc/sddm.conf.d/30-noxis.conf ] && [ -f "$ROOT/defaults/sddm/30-noxis.conf" ]; then
+  install -m 0644 "$ROOT/defaults/sddm/30-noxis.conf" /etc/sddm.conf.d/30-noxis.conf
 fi
 
-cat > "$SKEL/kdeglobals" <<EOF
-[General]
-ColorScheme=BreezeDark
-BrowserApplication=$BROWSER_APP
-font=Ubuntu,10,-1,5,50,0,0,0,0,0
-menuFont=Ubuntu,10,-1,5,50,0,0,0,0,0
-smallestReadableFont=Ubuntu,8,-1,5,50,0,0,0,0,0
-toolBarFont=Ubuntu,9,-1,5,50,0,0,0,0,0
-fixed=Ubuntu Mono,10,-1,5,50,0,0,0,0,0
+if [ ! -f /etc/xdg/kdeglobals ] && [ -f "$ROOT/defaults/xdg/kdeglobals" ]; then
+  BROWSER_APP="vivaldi-stable.desktop"
+  if [ ! -f "/usr/share/applications/$BROWSER_APP" ]; then
+    for candidate in firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop org.kde.falkon.desktop; do
+      if [ -f "/usr/share/applications/$candidate" ] || [ -f "/var/lib/snapd/desktop/applications/$candidate" ]; then
+        BROWSER_APP="$candidate"
+        break
+      fi
+    done
+  fi
+  sed "s/^BrowserApplication=vivaldi-stable\\.desktop$/BrowserApplication=${BROWSER_APP}/" \
+    "$ROOT/defaults/xdg/kdeglobals" > /etc/xdg/kdeglobals
+  chmod 0644 /etc/xdg/kdeglobals
+fi
 
-[KDE]
-LookAndFeelPackage=org.noxis.desktop
-DefaultDarkLookAndFeel=org.noxis.desktop
-DefaultLightLookAndFeel=org.noxis.desktop
-
-[Icons]
-Theme=breeze-dark
-
-[WM]
-activeFont=Ubuntu Medium,10,-1,5,57,0,0,0,0,0
-EOF
-
-cat > "$SKEL/plasmarc" <<'EOF'
-[Theme]
-name=breeze-dark
-EOF
-
-# Mirror into /etc/xdg so XDG_CONFIG_DIRS resolves Noxis ahead of
-# /usr/share/kubuntu-default-settings/kf5-settings even on config resets.
-install -d /etc/xdg
-install -m 0644 "$SKEL/kdeglobals" /etc/xdg/kdeglobals
-install -m 0644 "$SKEL/plasmarc" /etc/xdg/plasmarc
-
-# Override Kubuntu About This System metadata
-cat > /etc/xdg/kcm-about-distrorc <<'EOF'
-[General]
-Name=Noxis
-UseOSReleaseVersion=false
-Version=26.04.1 LTS
-Website=https://github.com/dark1ltg/noxis
-EOF
+# Mirror /etc/xdg defaults into /etc/skel/.config
+for cfg in kdeglobals plasmarc kded5rc plasma-welcomerc kscreenlockerrc; do
+  if [ -f "/etc/xdg/$cfg" ]; then
+    install -m 0644 "/etc/xdg/$cfg" "$SKEL/$cfg"
+  fi
+done
 
 # Do not duplicate /etc/xdg/mimeapps.list into /etc/skel/.config/mimeapps.list:
 # XDG_CONFIG_DIRS puts /etc/xdg ahead of kubuntu-default-settings, so keeping
@@ -75,7 +54,6 @@ EOF
 rm -f "$SKEL/mimeapps.list"
 
 # Hide Plasma Welcome under both historical autostart IDs.
-install -d /etc/xdg/autostart "$SKEL/autostart"
 for welcome in plasma-welcome.desktop org.kde.plasma-welcome.desktop; do
   printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "/etc/xdg/autostart/$welcome"
   printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "$SKEL/autostart/$welcome"
