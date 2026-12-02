@@ -119,7 +119,9 @@ cp -a "$ROOT/iso" "$ROOT/defaults" "$ROOT/plasmoids" "$ROOT/look-and-feel" "$ROO
 ln -sfn /tmp/noxis-stage/repo "$EDIT/tmp/noxis-repo"
 
 log "Installing Noxis packages inside chroot"
-chroot "$EDIT" /bin/bash -euo pipefail <<'CHROOT'
+cat > "$STAGE/chroot-run.sh" <<'CHROOT'
+#!/bin/bash
+set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 export PATH="/usr/sbin:/usr/bin:/sbin:/bin"
 
@@ -364,6 +366,8 @@ rm -rf /var/lib/apt/lists/* /tmp/noxis-stage /tmp/noxis-repo
 rm -f /etc/resolv.conf
 ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf 2>/dev/null || true
 CHROOT
+chmod 0755 "$STAGE/chroot-run.sh"
+chroot "$EDIT" /bin/bash /tmp/noxis-stage/chroot-run.sh </dev/null
 
 log "Refreshing casper manifests to match the remastered rootfs"
 INSTALLED_NAMES="$WORKDIR/installed-packages.txt"
