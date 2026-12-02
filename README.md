@@ -67,7 +67,7 @@ Boot the live USB and you're greeted by a clean **Welcome to Noxis** prompt wher
 |------|---------------------------|----------------|
 | **Foundation** | Kubuntu 26.04.1 LTS (Resolute Raccoon) | Long-term Ubuntu stability + modern KDE Plasma 6 (Wayland) |
 | **Look & Feel** | Breeze Dark + Ubuntu / Ubuntu Mono | Custom GRUB, animated Plymouth splash, SDDM, KSplash, and wallpaper |
-| **Workspace Panel** | 56px left-edge vertical dock | Maximizes vertical screen space with grouped app icons, tray, and clock |
+| **Workspace Panel** | 56px left-edge vertical dock | Maximizes vertical screen space with grouped app icons, clipboard and notifications, and the Side Shell toggle |
 | **Window Controls** | Left-aligned **Minimize** & **Close** only | Less clutter; double-click any titlebar to maximize/restore |
 | **Control Center** | **Noxis Side Shell** (`org.noxis.sideshell`) | Right-edge slide-over for daily toggles + one-click **Advanced Settings** |
 | **Quick Access** | Bottom-right hot corner & **`Meta+A`** | Instant Side Shell without giving up Plasma's top-left Overview corner |

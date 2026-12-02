@@ -40,7 +40,7 @@ Instead of a traditional bottom bar that eats vertical space on 16:9 and 16:10 s
 
 - The **Noxis Kickoff launcher** (`Alt+F1`)
 - Pinned & active **grouped icon-only tasks** (Vivaldi, AppGrid, Dolphin, Meridian, Konsole, Discover, Cinelerra-GG)
-- System tray, vertical-friendly digital clock, and the **Side Shell** toggle button
+- A minimal tray (clipboard and notifications only), and the **Side Shell** toggle button, with volume, network, Bluetooth, battery, brightness, and the clock all living in the Side Shell
 
 ### Minimalist Window Chrome
 

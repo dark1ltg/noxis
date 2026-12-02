@@ -38,10 +38,23 @@ panel.addWidget("org.kde.plasma.marginsseparator");
 const sideshell = panel.addWidget("org.noxis.sideshell");
 sideshell.currentConfigGroup = ["Shortcuts"];
 sideshell.writeConfig("global", "Meta+A");
-panel.addWidget("org.kde.plasma.systemtray");
-
-const clock = panel.addWidget("org.kde.plasma.digitalclock");
-clock.currentConfigGroup = ["Appearance"];
-clock.writeConfig("showDate", true);
-clock.writeConfig("dateFormat", "shortDate");
-clock.writeConfig("showSeconds", 0);
+const tray = panel.addWidget("org.kde.plasma.systemtray");
+tray.currentConfigGroup = ["General"];
+tray.writeConfig("extraItems", [
+    "org.kde.plasma.clipboard",
+    "org.kde.plasma.notifications"
+]);
+// Plasma auto-enables every tray plasmoid it has not seen before, so list all of them as known to keep the ones we hide disabled.
+tray.writeConfig("knownItems", [
+    "org.kde.plasma.volume",
+    "org.kde.plasma.networkmanagement",
+    "org.kde.plasma.bluetooth",
+    "org.kde.plasma.battery",
+    "org.kde.plasma.brightness",
+    "org.kde.plasma.clipboard",
+    "org.kde.plasma.notifications",
+    "org.kde.plasma.devicenotifier",
+    "org.kde.plasma.mediacontroller",
+    "org.kde.plasma.manage-inputmethod",
+    "org.kde.plasma.cameraindicator"
+]);
