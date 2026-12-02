@@ -161,4 +161,8 @@ docs/               Product write-up (CONCEPT.md), roadmap, feedback, and live s
 
 ## License
 
-TBD.
+Noxis-authored code, configuration, and artwork is licensed under the [BSD 2-Clause License](LICENSE).
+
+This covers the build and remaster scripts, `.deb` packaging, the Side Shell plasmoid and KWin scripts, the look-and-feel package, Noxis defaults and configuration, and the generated Noxis branding.
+
+Not covered: Kubuntu and KDE packages, the vendored apps (AppGrid, Meridian, Cinelerra-GG), and third-party assets such as the Plymouth icon set. Those keep their upstream licenses. The Ubuntu and Kubuntu names and logos are Canonical trademarks, and the Noxis name and logo are not granted under this license either. The full list of excluded files is in [packaging/debian/copyright](packaging/debian/copyright).

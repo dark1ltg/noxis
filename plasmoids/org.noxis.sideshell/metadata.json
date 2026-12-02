@@ -12,7 +12,7 @@
         "EnabledByDefault": true,
         "Icon": "preferences-system",
         "Id": "org.noxis.sideshell",
-        "License": "GPL-2.0+",
+        "License": "BSD-2-Clause",
         "Name": "Noxis Side Shell",
         "Version": "0.2.7",
         "Website": "https://github.com/dark1ltg/noxis"
