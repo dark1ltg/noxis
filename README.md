@@ -52,6 +52,12 @@ sudo ./iso/scripts/remaster.sh /path/to/kubuntu-26.04.1-desktop-amd64.iso /path/
 # → workdir/noxis-26.04.1-amd64.iso
 ```
 
+One command (downloads + verifies Kubuntu, builds debs, remasters; needs sudo and ~25 GB):
+
+```bash
+./scripts/build-iso-local.sh        # → ./iso-build/noxis-26.04.1-amd64.iso
+```
+
 Cubic + hooks under `iso/hooks/` also work; see **[iso/README.md](iso/README.md)**.
 
 ## Repo layout
