@@ -32,26 +32,24 @@ case "$cmd" in
     fi
     ;;
   dnd-on)
-    if command -v qdbus6 >/dev/null 2>&1; then
-      qdbus6 org.freedesktop.Notifications /org/freedesktop/Notifications \
-        org.freedesktop.Notifications.Inhibit noxis 'Do Not Disturb' {}
-    else
-      qdbus org.freedesktop.Notifications /org/freedesktop/Notifications \
-        org.freedesktop.Notifications.Inhibit noxis 'Do Not Disturb' {}
-    fi
+    # Notifications.Inhibit is tied to the caller's D-Bus connection and drops
+    # when this short-lived process exits; use the persistent setting instead.
+    if command -v kwriteconfig6 >/dev/null 2>&1; then KW=kwriteconfig6; else KW=kwriteconfig5; fi
+    "$KW" --file plasmanotifyrc --group DoNotDisturb --key NotificationsInhibitedUntil "2099-01-01T00:00:00"
+    echo 1
     ;;
   dnd-off)
-    cookie="${1:?cookie}"
-    if command -v qdbus6 >/dev/null 2>&1; then
-      qdbus6 org.freedesktop.Notifications /org/freedesktop/Notifications \
-        org.freedesktop.Notifications.UnInhibit "$cookie"
-    else
-      qdbus org.freedesktop.Notifications /org/freedesktop/Notifications \
-        org.freedesktop.Notifications.UnInhibit "$cookie"
-    fi
+    if command -v kwriteconfig6 >/dev/null 2>&1; then KW=kwriteconfig6; else KW=kwriteconfig5; fi
+    "$KW" --file plasmanotifyrc --group DoNotDisturb --key NotificationsInhibitedUntil --delete
+    echo 0
+    ;;
+  dnd-status)
+    if command -v kreadconfig6 >/dev/null 2>&1; then KR=kreadconfig6; else KR=kreadconfig5; fi
+    v="$("$KR" --file plasmanotifyrc --group DoNotDisturb --key NotificationsInhibitedUntil 2>/dev/null || true)"
+    if [ -n "$v" ]; then echo on; else echo off; fi
     ;;
   *)
-    echo "Usage: $0 {wallpaper-color|night-light|dnd-on|dnd-off} ..." >&2
+    echo "Usage: $0 {wallpaper-color|night-light|dnd-on|dnd-off|dnd-status} ..." >&2
     exit 2
     ;;
 esac

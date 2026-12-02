@@ -36,36 +36,58 @@ if ! ls "$ROOT/dist"/plasma-noxis-sideshell_*.deb >/dev/null 2>&1; then
   sudo -u "${SUDO_USER:-ubuntu}" "$ROOT/scripts/build-debs.sh" || "$ROOT/scripts/build-debs.sh"
 fi
 
+# Safe teardown of any leftover chroot mounts under $EDIT (e.g. after SIGKILL).
+unmount_edit_tree() {
+  [ -d "$EDIT" ] || return 0
+  local m
+  while IFS= read -r m; do
+    [ -n "$m" ] && umount -l "$m" 2>/dev/null || true
+  done < <(awk -v p="$EDIT/" 'index($2, p) == 1 { print $2 }' /proc/self/mounts | sort -r)
+  if awk -v p="$EDIT/" 'index($2, p) == 1 { f=1 } END { exit !f }' /proc/self/mounts; then
+    echo "ERROR: mounts still present under $EDIT; refusing to rm -rf" >&2
+    exit 4
+  fi
+}
+
+# Workdir is tied to the source ISO: a different ISO must never reuse
+# extract/ or filesystem.squashfs.orig from a previous run.
+ORIG_SQUASH="$WORKDIR/filesystem.squashfs.orig"
+STAMP_FILE="$WORKDIR/source-iso.stamp"
+ISO_STAMP="$(stat -c '%s:%Y' "$ISO_IN"):$(head -c 4194304 "$ISO_IN" | sha256sum | cut -d' ' -f1)"
+if [ ! -f "$STAMP_FILE" ] || [ "$(cat "$STAMP_FILE")" != "$ISO_STAMP" ]; then
+  log "Source ISO changed (or first run) — resetting extract/ and pristine squashfs"
+  unmount_edit_tree
+  rm -rf --one-file-system "$EXTRACT" "$ORIG_SQUASH" "$EDIT" "$WORKDIR/orig-extract"
+  printf '%s' "$ISO_STAMP" > "$STAMP_FILE"
+fi
+
 # Extract ISO if needed (no iso9660 mount required)
 if [ ! -f "$EXTRACT/casper/filesystem.squashfs" ]; then
   log "Extracting ISO → $EXTRACT"
-  rm -rf "$EXTRACT"
+  rm -rf --one-file-system "$EXTRACT"
   mkdir -p "$EXTRACT"
   xorriso -osirrox on -indev "$ISO_IN" -extract / "$EXTRACT"
 fi
 
 # Preserve the pristine squashfs from the *source ISO* (not a prior remaster
 # output), then always rebuild $EDIT from it so new .debs are never skipped.
-ORIG_SQUASH="$WORKDIR/filesystem.squashfs.orig"
 if [ ! -f "$ORIG_SQUASH" ]; then
   log "Extracting pristine squashfs from source ISO → $ORIG_SQUASH"
-  rm -rf "$WORKDIR/orig-extract"
+  rm -rf --one-file-system "$WORKDIR/orig-extract"
   mkdir -p "$WORKDIR/orig-extract"
-  xorriso -osirrox on -indev "$ISO_IN" -extract /casper/filesystem.squashfs "$WORKDIR/orig-extract/"
-  # xorriso may write casper/filesystem.squashfs under the target dir
-  if [ -f "$WORKDIR/orig-extract/casper/filesystem.squashfs" ]; then
-    mv -f "$WORKDIR/orig-extract/casper/filesystem.squashfs" "$ORIG_SQUASH"
-  elif [ -f "$WORKDIR/orig-extract/filesystem.squashfs" ]; then
-    mv -f "$WORKDIR/orig-extract/filesystem.squashfs" "$ORIG_SQUASH"
+  xorriso -osirrox on -indev "$ISO_IN" -extract /casper/filesystem.squashfs "$WORKDIR/orig-extract/casper-filesystem.squashfs"
+  if [ -f "$WORKDIR/orig-extract/casper-filesystem.squashfs" ]; then
+    mv -f "$WORKDIR/orig-extract/casper-filesystem.squashfs" "$ORIG_SQUASH"
   else
-    # Fallback: copy from extract tree only if it still matches first ISO extract
-    cp -f "$EXTRACT/casper/filesystem.squashfs" "$ORIG_SQUASH"
+    echo "ERROR: could not extract pristine filesystem.squashfs from $ISO_IN" >&2
+    exit 5
   fi
-  rm -rf "$WORKDIR/orig-extract"
+  rm -rf --one-file-system "$WORKDIR/orig-extract"
 fi
 
 log "Rebuilding edit tree from pristine squashfs (never reuse stale \$EDIT)"
-rm -rf "$EDIT"
+unmount_edit_tree
+rm -rf --one-file-system "$EDIT"
 unsquashfs -d "$EDIT" "$ORIG_SQUASH"
 
 cleanup_chroot() {
@@ -82,7 +104,8 @@ mount --bind /proc "$EDIT/proc"
 mount --bind /sys "$EDIT/sys"
 mount --bind /dev "$EDIT/dev"
 mount --bind /dev/pts "$EDIT/dev/pts" || true
-mount --bind /run "$EDIT/run" || true
+mkdir -p "$EDIT/run"
+mount -t tmpfs tmpfs "$EDIT/run"
 # Live images often have resolv.conf as a dangling symlink into /run
 rm -f "$EDIT/etc/resolv.conf"
 cp /etc/resolv.conf "$EDIT/etc/resolv.conf"
@@ -122,10 +145,17 @@ if [ ! -f "$KEYRING" ]; then
   curl -fsSL https://repo.vivaldi.com/archive/linux_signing_key.pub | gpg --dearmor -o "$KEYRING"
 fi
 echo "deb [signed-by=$KEYRING arch=amd64] https://repo.vivaldi.com/archive/deb/ stable main" \
-  > /etc/apt/sources.list.d/vivaldi.list
+  > /etc/apt/sources.list.d/vivaldi-archive.list
 apt-get update
 apt-get install -y vivaldi-stable
 test -f /usr/share/applications/vivaldi-stable.desktop
+# Vivaldi's postinst may add its own source — keep exactly one to avoid Signed-By conflicts.
+for f in /etc/apt/sources.list.d/*; do
+  [ -f "$f" ] || continue
+  case "$f" in /etc/apt/sources.list.d/vivaldi-archive.list) continue ;; esac
+  if grep -q 'repo.vivaldi.com' "$f" 2>/dev/null; then rm -f "$f"; fi
+done
+apt-get update
 
 # Local Noxis debs — MUST succeed (no || true)
 shopt -s nullglob
@@ -252,6 +282,16 @@ rm -rf /var/lib/apt/lists/* /tmp/noxis-stage /tmp/noxis-repo
 rm -f /etc/resolv.conf
 ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf 2>/dev/null || true
 CHROOT
+
+log "Refreshing casper manifests to match the remastered rootfs"
+INSTALLED_NAMES="$WORKDIR/installed-packages.txt"
+chroot "$EDIT" dpkg-query -W -f='${Package}\n' | sort -u > "$INSTALLED_NAMES"
+chroot "$EDIT" dpkg-query -W -f='${Package}\t${Version}\n' > "$EXTRACT/casper/filesystem.manifest"
+for rm_manifest in "$EXTRACT"/casper/filesystem.manifest-remove "$EXTRACT"/casper/filesystem.manifest-minimal-remove; do
+  [ -f "$rm_manifest" ] || continue
+  grep -Fxf "$INSTALLED_NAMES" "$rm_manifest" > "$rm_manifest.new" || true
+  mv -f "$rm_manifest.new" "$rm_manifest"
+done
 
 cleanup_chroot
 trap - EXIT

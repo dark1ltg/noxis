@@ -1,7 +1,8 @@
 #!/bin/sh
 # Unified Control Center toggle for Noxis.
-# Speaks to the panel plasmoid via a runtime command file (Plasma 6-safe),
-# and falls back to plasmawindowed when no panel applet is listening.
+# Speaks to the panel plasmoid via a runtime command file (Plasma 6-safe).
+# The plasmoid deletes the file once it has consumed the command; if nothing
+# consumes it within a generous window, fall back to plasmawindowed.
 set -e
 
 RUNTIME="${XDG_RUNTIME_DIR:-/tmp}"
@@ -28,26 +29,24 @@ close_windowed() {
   return 1
 }
 
-printf 'toggle\n' > "$CMDFILE"
-
-# Best-effort legacy expanded nudge (ignored if unsupported).
-SCRIPT='var panelsList = panels(); for (var i = 0; i < panelsList.length; ++i) { var widgets = panelsList[i].widgets(); for (var j = 0; j < widgets.length; ++j) { if (widgets[j].type === "org.noxis.sideshell") { try { widgets[j].expanded = true; } catch (e) {} return; } } }'
-if command -v qdbus6 >/dev/null 2>&1; then
-  qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$SCRIPT" >/dev/null 2>&1 || true
-elif command -v qdbus >/dev/null 2>&1; then
-  qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$SCRIPT" >/dev/null 2>&1 || true
-fi
-
-sleep 0.4
-if [ ! -f "$CMDFILE" ]; then
-  close_windowed || true
-  exit 0
-fi
-
-rm -f "$CMDFILE"
+# A standalone window is open: close it and do not also toggle the panel.
 if close_windowed; then
   exit 0
 fi
+
+printf 'toggle\n' > "$CMDFILE"
+
+# Plasmoid polls ~2x/sec; allow up to ~3s for slow sessions before falling back.
+i=0
+while [ "$i" -lt 30 ]; do
+  if [ ! -f "$CMDFILE" ]; then
+    exit 0
+  fi
+  sleep 0.1
+  i=$((i + 1))
+done
+
+rm -f "$CMDFILE"
 
 if command -v noxis-sideshell-launch >/dev/null 2>&1; then
   exec noxis-sideshell-launch

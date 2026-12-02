@@ -14,24 +14,32 @@ ColumnLayout {
     ExecHelper {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
-            if (cmd.indexOf("dnd-on") !== -1) {
+            if (cmd === "noxis-cc-helpers dnd-on") {
                 root.dndCookie = (stdout || "").trim()
                 root.dndPending = false
-            } else if (cmd.indexOf("dnd-off") !== -1) {
+            } else if (cmd.indexOf("noxis-cc-helpers dnd-off") === 0) {
                 root.dndCookie = ""
                 root.dndPending = false
-            } else if (cmd.indexOf("nmcli radio wifi") === 0) {
+            } else if (cmd === "noxis-cc-helpers dnd-status") {
+                const on = (stdout || "").trim() === "on"
+                dndCard.checked = on
+                root.dndCookie = on ? "1" : ""
+            } else if (cmd === "nmcli radio wifi") {
                 wifiCard.checked = (stdout || "").toLowerCase().indexOf("enabled") !== -1
-            } else if (cmd.indexOf("bluetoothctl show") === 0) {
+            } else if (cmd === "bluetoothctl show") {
                 btCard.checked = (stdout || "").indexOf("Powered: yes") !== -1
             }
         }
     }
 
-    Component.onCompleted: {
+    function refreshToggles() {
         exec.run("nmcli radio wifi")
         exec.run("bluetoothctl show")
+        exec.run("noxis-cc-helpers dnd-status")
     }
+
+    Component.onCompleted: refreshToggles()
+    onVisibleChanged: if (visible) refreshToggles()
 
     Rectangle {
         Layout.fillWidth: true
@@ -139,6 +147,7 @@ ColumnLayout {
                 checked: false
                 onToggled: function(checked) {
                     exec.run("nmcli radio wifi " + (checked ? "on" : "off"))
+                    exec.run("nmcli radio wifi")
                 }
             }
             ToggleCard {
@@ -149,6 +158,7 @@ ColumnLayout {
                 checked: false
                 onToggled: function(checked) {
                     exec.run("bluetoothctl power " + (checked ? "on" : "off"))
+                    exec.run("bluetoothctl show")
                 }
             }
         }

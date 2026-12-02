@@ -58,7 +58,13 @@ PlasmoidItem {
             Qt.openUrlExternally("systemsettings://")
     }
 
+    property double lastHideMs: 0
+
     function toggleShell() {
+        // hideOnWindowDeactivate closes the Dialog on the same click that
+        // would toggle it; swallow the immediate re-open.
+        if (!root.shellOpen && Date.now() - root.lastHideMs < 300)
+            return
         root.shellOpen = !root.shellOpen
     }
 
@@ -122,11 +128,11 @@ PlasmoidItem {
 
     Timer {
         id: cmdPoll
-        interval: 250
+        interval: 500
         running: !root.standalone
         repeat: true
         onTriggered: {
-            cmdExec.run("sh -c 'f=\"${XDG_RUNTIME_DIR:-/tmp}/noxis/sideshell.cmd\"; if [ -f \"$f\" ]; then cat \"$f\"; rm -f \"$f\"; fi'")
+            cmdExec.run("sh -c 'f=\"${XDG_RUNTIME_DIR:-/tmp}/noxis/sideshell.cmd\"; if [ -f \"$f\" ] && mv -f \"$f\" \"$f.rd\" 2>/dev/null; then cat \"$f.rd\"; rm -f \"$f.rd\"; fi'")
         }
     }
 
@@ -188,6 +194,8 @@ PlasmoidItem {
         onVisibleChanged: {
             if (root.standalone)
                 return
+            if (!visible)
+                root.lastHideMs = Date.now()
             if (root.shellOpen !== visible)
                 root.shellOpen = visible
             if (visible)
