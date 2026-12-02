@@ -10,10 +10,9 @@ TitlebarDoubleClickCommand=Maximize
 [Plugins]
 noxis-hotcornerEnabled=true
 
-# Keep bottom-right free for the Noxis hot-corner script.
-# Clear Overview / Present Windows electric borders that would steal BR.
+# Keep bottom-right free for the Noxis hot-corner script while preserving
+# Plasma 6's default top-left Overview hot corner.
 [Effect-overview]
-BorderActivate=
 BorderActivateAll=
 
 [TabBox]

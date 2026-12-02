@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
 import sys
 
@@ -42,10 +43,15 @@ def _launch_hotcorner() -> None:
 
 
 def main() -> int:
+    # Auto-reap spawned helper processes so no <defunct> zombies accumulate.
+    signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+
     node_info = Gio.DBusNodeInfo.new_for_xml(IFACE_XML)
     iface_info = node_info.interfaces[0]
     loop = GLib.MainLoop()
     idle_source_id: list[int] = [0]
+    owner_id_box: list[int] = [0]
+    unowned: list[bool] = [False]
 
     def reset_idle_timer() -> None:
         if idle_source_id[0]:
@@ -53,7 +59,14 @@ def main() -> int:
 
         def on_idle() -> bool:
             idle_source_id[0] = 0
-            loop.quit()
+            # Release the bus name first so D-Bus re-queues/re-activates any
+            # concurrent Toggle() instead of racing loop shutdown.
+            if owner_id_box[0] and not unowned[0]:
+                unowned[0] = True
+                Gio.bus_unown_name(owner_id_box[0])
+                GLib.timeout_add_seconds(2, lambda: (loop.quit(), False)[1])
+            else:
+                loop.quit()
             return False
 
         idle_source_id[0] = GLib.timeout_add_seconds(IDLE_TIMEOUT_SECS, on_idle)
@@ -85,7 +98,7 @@ def main() -> int:
     def on_name_lost(_connection, _name):
         loop.quit()
 
-    owner_id = Gio.bus_own_name(
+    owner_id_box[0] = Gio.bus_own_name(
         Gio.BusType.SESSION,
         BUS_NAME,
         Gio.BusNameOwnerFlags.NONE,
@@ -96,7 +109,8 @@ def main() -> int:
     try:
         loop.run()
     finally:
-        Gio.bus_unown_name(owner_id)
+        if owner_id_box[0] and not unowned[0]:
+            Gio.bus_unown_name(owner_id_box[0])
     return 0
 
 

@@ -1,15 +1,15 @@
 #!/bin/sh
 # Unified Control Center toggle for Noxis.
-# Speaks to the panel plasmoid via a runtime command file (Plasma 6-safe).
-# The plasmoid deletes the file once it has consumed the command; if nothing
-# consumes it within a generous window, fall back to plasmawindowed.
+# Signals the panel plasmoid directly via PlasmaShell.evaluateScript (zero
+# background polling); falls back to standalone plasmawindowed if no panel
+# plasmoid instance exists.
 set -e
 
 RUNTIME="${XDG_RUNTIME_DIR:-/tmp}"
 CMDDIR="$RUNTIME/noxis"
-CMDFILE="$CMDDIR/sideshell.cmd"
 LOCKFILE="$CMDDIR/sideshell.lock"
 FLOCKFILE="$CMDDIR/sideshell.flock"
+UID_NUM="$(id -u)"
 mkdir -p "$CMDDIR"
 
 # Millisecond timestamp compatible with both GNU date and uutils date (Ubuntu 26.04).
@@ -46,18 +46,18 @@ check_debounce() {
   return 0
 }
 
+# Hold the lock across the entire toggle/launch decision so concurrent triggers
+# cannot race and spawn duplicate plasmawindowed instances.
 if command -v flock >/dev/null 2>&1; then
   exec 9>"$FLOCKFILE"
-  flock -w 1 9 || exit 0
-  check_debounce || exit 0
-  flock -u 9
-else
-  check_debounce || exit 0
+  flock -n 9 || exit 0
 fi
 
+check_debounce || exit 0
+
 close_windowed() {
-  if pgrep -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then
-    pkill -f '[p]lasmawindowed org.noxis.sideshell' 2>/dev/null || true
+  if pgrep -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then
+    pkill -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' 2>/dev/null || true
     return 0
   fi
   return 1
@@ -68,19 +68,41 @@ if close_windowed; then
   exit 0
 fi
 
-printf 'toggle\n' > "$CMDFILE"
+# Toggle the panel plasmoid instantaneously via PlasmaShell.evaluateScript.
+QD=""
+if command -v qdbus6 >/dev/null 2>&1; then
+  QD=qdbus6
+elif command -v qdbus >/dev/null 2>&1; then
+  QD=qdbus
+fi
 
-# Plasmoid polls ~2x/sec; allow up to ~3s for slow sessions before falling back.
-i=0
-while [ "$i" -lt 30 ]; do
-  if [ ! -f "$CMDFILE" ]; then
-    exit 0
-  fi
-  sleep 0.1
-  i=$((i + 1))
-done
+if [ -n "$QD" ]; then
+  TOGGLE_JS='
+var ps = panels();
+var hit = false;
+for (var i = 0; i < ps.length && !hit; ++i) {
+  var ws = ps[i].widgets();
+  for (var j = 0; j < ws.length; ++j) {
+    if (ws[j].type === "org.noxis.sideshell") {
+      ws[j].currentConfigGroup = ["General"];
+      var n = parseInt(ws[j].readConfig("toggleNonce", "0"), 10);
+      if (isNaN(n)) n = 0;
+      ws[j].writeConfig("toggleNonce", String(n + 1));
+      print("toggled");
+      hit = true;
+      break;
+    }
+  }
+}
+'
+  out="$("$QD" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$TOGGLE_JS" 2>/dev/null || true)"
+  case "$out" in
+    *toggled*) exit 0 ;;
+  esac
+fi
 
-rm -f "$CMDFILE"
+# Close lock fd before spawning long-lived standalone launcher.
+exec 9>&- 2>/dev/null || true
 
 if command -v noxis-sideshell-launch >/dev/null 2>&1; then
   exec noxis-sideshell-launch

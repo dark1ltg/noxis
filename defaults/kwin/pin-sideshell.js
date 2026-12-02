@@ -7,8 +7,12 @@ for (let i = 0; i < clients.length; ++i) {
     const resName = (c.resourceName || "").toString().toLowerCase();
     const resClass = (c.resourceClass || "").toString().toLowerCase();
     const caption = (c.caption || "").toString();
-    const isWindowed = resName === "plasmawindowed" || resClass === "plasmawindowed"
-        || resName.indexOf("sideshell") !== -1 || resClass.indexOf("sideshell") !== -1;
+    const isWindowed = resName === "plasmawindowed"
+        || resClass === "plasmawindowed"
+        || resName === "org.kde.plasmawindowed"
+        || resClass === "org.kde.plasmawindowed"
+        || resName.indexOf("sideshell") !== -1
+        || resClass.indexOf("sideshell") !== -1;
     const isSideshell = caption.indexOf("Noxis") !== -1
         || caption.toLowerCase().indexOf("sideshell") !== -1
         || resName.indexOf("sideshell") !== -1
@@ -18,7 +22,7 @@ for (let i = 0; i < clients.length; ++i) {
     try {
         const area = workspace.clientArea(KWin.MaximizeArea, c);
         const curW = c.frameGeometry ? c.frameGeometry.width : 0;
-        const w = (curW >= 420 && curW <= 700)
+        const w = (curW >= 320 && curW <= 700)
             ? curW
             : Math.min(612, Math.floor(area.width * 0.32));
         c.frameGeometry = {
@@ -31,7 +35,7 @@ for (let i = 0; i < clients.length; ++i) {
         try {
             const area = workspace.clientArea(KWin.MaximizeArea, c.screen, c.desktop);
             const curW = c.geometry ? c.geometry.width : 0;
-            const w = (curW >= 420 && curW <= 700)
+            const w = (curW >= 320 && curW <= 700)
                 ? curW
                 : Math.min(612, Math.floor(area.width * 0.32));
             c.geometry = {
