@@ -77,6 +77,9 @@ Booting the live ISO greets you with a custom PyQt6 **Welcome to Noxis 26.04.1 L
 
 ## Building & Remastering
 
+<details>
+<summary><strong>Expand build &amp; ISO remastering guide</strong> (<code>.deb</code> packages, vendor apps, and full bootable ISO)</summary>
+
 ### 1. Build the Noxis system packages (`.deb`)
 
 ```bash
@@ -123,6 +126,8 @@ sudo ./iso/scripts/remaster.sh /path/to/kubuntu-26.04.1-desktop-amd64.iso /path/
 ```
 
 Cubic + hooks under `iso/hooks/` are also supported; see **[iso/README.md](iso/README.md)** for full remastering details.
+
+</details>
 
 ---
 
