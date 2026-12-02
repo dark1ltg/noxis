@@ -17,11 +17,26 @@ ColumnLayout {
         { name: "Ocean", color: "#123048" },
         { name: "Graphite", color: "#222528" }
     ]
-    property int selectedWallpaper: 0
+    property int selectedWallpaper: -1
+    property string selectedScheme: "BreezeDark"
 
     ExecHelper {
         id: exec
+        onFinished: function(cmd, exitCode, stdout) {
+            if (cmd === "noxis-cc-helpers colorscheme-status") {
+                const s = (stdout || "").trim()
+                if (s.length)
+                    root.selectedScheme = s
+            }
+        }
     }
+
+    function refresh() {
+        exec.run("noxis-cc-helpers colorscheme-status")
+    }
+
+    Component.onCompleted: refresh()
+    onVisibleChanged: if (visible) refresh()
 
     AccordionSection {
         title: i18n("Theme")
@@ -47,15 +62,15 @@ ColumnLayout {
                     model: [
                         { label: i18n("Dark"), scheme: "BreezeDark" },
                         { label: i18n("Light"), scheme: "BreezeLight" },
-                        { label: i18n("Auto"), scheme: "" }
+                        { label: i18n("Classic"), scheme: "BreezeClassic" }
                     ]
                     delegate: Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Kirigami.Units.gridUnit * 3.2
                         radius: 8
                         color: Qt.rgba(1, 1, 1, 0.07)
-                        border.color: index === 0 ? "#2ecfff" : Qt.rgba(1, 1, 1, 0.08)
-                        border.width: index === 0 ? 2 : 1
+                        border.color: root.selectedScheme === modelData.scheme ? "#2ecfff" : Qt.rgba(1, 1, 1, 0.08)
+                        border.width: root.selectedScheme === modelData.scheme ? 2 : 1
 
                         PlasmaComponents3.Label {
                             anchors.centerIn: parent
@@ -67,8 +82,8 @@ ColumnLayout {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                if (modelData.scheme.length)
-                                    exec.run("plasma-apply-colorscheme " + modelData.scheme)
+                                root.selectedScheme = modelData.scheme
+                                exec.run("plasma-apply-colorscheme " + modelData.scheme)
                             }
                         }
                     }

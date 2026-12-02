@@ -2,7 +2,7 @@
 Type=Application
 Name=Noxis Control Center
 Comment=Deepin-style full-height right-edge Control Center
-Exec=noxis-sideshell-launch
+Exec=noxis-hotcorner
 Icon=preferences-system
 Categories=Settings;Qt;KDE;
 StartupNotify=false

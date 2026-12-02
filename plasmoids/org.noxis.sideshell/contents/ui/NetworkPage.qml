@@ -12,13 +12,14 @@ ColumnLayout {
     ExecHelper {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
-            if (cmd.indexOf("nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device") === 0) {
+            if (cmd === "nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device") {
                 root.statusText = stdout.trim().length ? stdout.trim() : i18n("No devices")
             }
         }
     }
 
     Component.onCompleted: refresh()
+    onVisibleChanged: if (visible) refresh()
 
     function refresh() {
         exec.run("nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device")
@@ -56,11 +57,17 @@ ColumnLayout {
         }
         PlasmaComponents3.Button {
             text: i18n("Wi‑Fi on")
-            onClicked: exec.run("nmcli radio wifi on")
+            onClicked: {
+                exec.run("nmcli radio wifi on")
+                root.refresh()
+            }
         }
         PlasmaComponents3.Button {
             text: i18n("Wi‑Fi off")
-            onClicked: exec.run("nmcli radio wifi off")
+            onClicked: {
+                exec.run("nmcli radio wifi off")
+                root.refresh()
+            }
         }
     }
 

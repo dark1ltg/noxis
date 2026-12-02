@@ -16,11 +16,28 @@ override_dh_auto_install:
 	install -d debian/noxis-look-and-feel/usr/share/noxis
 	install -d debian/noxis-look-and-feel/usr/bin
 	install -d debian/noxis-look-and-feel/usr/share/kwin/scripts
+	install -d debian/noxis-look-and-feel/usr/share/dbus-1/services
+	install -d debian/noxis-look-and-feel/etc/xdg/autostart
+	install -d debian/noxis-look-and-feel/usr/share/applications
 	cp -a $(SRC)/kwin/scripts/noxis-hotcorner \
 		debian/noxis-look-and-feel/usr/share/kwin/scripts/
 	install -m 0644 $(SRC)/kwin/kwinrc debian/noxis-look-and-feel/usr/share/noxis/kwinrc
+	install -m 0644 $(SRC)/defaults/kwin/pin-sideshell.js \
+		debian/noxis-look-and-feel/usr/share/noxis/pin-sideshell.js
 	install -m 0755 $(SRC)/kwin/noxis-hotcorner.sh \
 		debian/noxis-look-and-feel/usr/bin/noxis-hotcorner
+	install -m 0755 $(SRC)/defaults/bin/noxis-cc-helpers.sh \
+		debian/noxis-look-and-feel/usr/bin/noxis-cc-helpers
+	install -m 0755 $(SRC)/defaults/bin/noxis-sideshell-launch \
+		debian/noxis-look-and-feel/usr/bin/noxis-sideshell-launch
+	install -m 0755 $(SRC)/defaults/bin/noxis-sideshell-dbus \
+		debian/noxis-look-and-feel/usr/bin/noxis-sideshell-dbus
+	install -m 0644 $(SRC)/defaults/dbus-1/services/org.noxis.SideShell.service \
+		debian/noxis-look-and-feel/usr/share/dbus-1/services/org.noxis.SideShell.service
+	install -m 0644 $(SRC)/defaults/autostart/*.desktop \
+		debian/noxis-look-and-feel/etc/xdg/autostart/
+	install -m 0644 $(SRC)/defaults/applications/*.desktop \
+		debian/noxis-look-and-feel/usr/share/applications/
 	install -d debian/noxis-default-apps/etc/xdg
 	install -d debian/noxis-default-apps/usr/share/noxis/seed
 	install -m 0644 $(SRC)/defaults/mime/mimeapps.list \
@@ -29,4 +46,3 @@ override_dh_auto_install:
 		debian/noxis-default-apps/usr/share/noxis/seed/
 	install -d debian/noxis-desktop/usr/share/doc/noxis-desktop
 	install -m 0644 $(SRC)/README.md debian/noxis-desktop/usr/share/doc/noxis-desktop/
-

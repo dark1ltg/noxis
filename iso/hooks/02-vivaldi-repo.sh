@@ -16,10 +16,19 @@ if [ ! -f "$KEYRING" ]; then
 fi
 
 echo "deb [signed-by=$KEYRING arch=amd64] https://repo.vivaldi.com/archive/deb/ stable main" \
-  > /etc/apt/sources.list.d/vivaldi.list
-
+  > /etc/apt/sources.list.d/vivaldi-archive.list
 apt-get update
 apt-get install -y vivaldi-stable
 test -f /usr/share/applications/vivaldi-stable.desktop
+
+# Vivaldi's postinst may add its own source — keep exactly one to avoid Signed-By conflicts.
+for f in /etc/apt/sources.list.d/*; do
+  [ -f "$f" ] || continue
+  case "$f" in /etc/apt/sources.list.d/vivaldi-archive.list) continue ;; esac
+  if grep -q 'repo.vivaldi.com' "$f" 2>/dev/null; then
+    rm -f "$f"
+  fi
+done
+apt-get update
 
 echo "02-vivaldi-repo: done"

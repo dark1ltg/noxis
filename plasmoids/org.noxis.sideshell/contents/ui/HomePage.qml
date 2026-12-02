@@ -9,6 +9,7 @@ ColumnLayout {
 
     property string dndCookie: ""
     property bool dndPending: false
+    property date now: new Date()
     readonly property color accent: "#2ecfff"
 
     ExecHelper {
@@ -17,13 +18,17 @@ ColumnLayout {
             if (cmd === "noxis-cc-helpers dnd-on") {
                 root.dndCookie = (stdout || "").trim()
                 root.dndPending = false
+                exec.run("noxis-cc-helpers dnd-status")
             } else if (cmd.indexOf("noxis-cc-helpers dnd-off") === 0) {
                 root.dndCookie = ""
                 root.dndPending = false
+                exec.run("noxis-cc-helpers dnd-status")
             } else if (cmd === "noxis-cc-helpers dnd-status") {
                 const on = (stdout || "").trim() === "on"
                 dndCard.checked = on
                 root.dndCookie = on ? "1" : ""
+            } else if (cmd === "noxis-cc-helpers night-light-status") {
+                nightLightCard.checked = (stdout || "").trim() === "on"
             } else if (cmd === "nmcli radio wifi") {
                 wifiCard.checked = (stdout || "").toLowerCase().indexOf("enabled") !== -1
             } else if (cmd === "bluetoothctl show") {
@@ -36,10 +41,18 @@ ColumnLayout {
         exec.run("nmcli radio wifi")
         exec.run("bluetoothctl show")
         exec.run("noxis-cc-helpers dnd-status")
+        exec.run("noxis-cc-helpers night-light-status")
     }
 
     Component.onCompleted: refreshToggles()
     onVisibleChanged: if (visible) refreshToggles()
+
+    Timer {
+        interval: 1000
+        running: root.visible
+        repeat: true
+        onTriggered: root.now = new Date()
+    }
 
     Rectangle {
         Layout.fillWidth: true
@@ -60,28 +73,21 @@ ColumnLayout {
                 font.pointSize: Kirigami.Theme.smallFont.pointSize
             }
             PlasmaComponents3.Label {
-                text: Qt.formatDate(new Date(), "MMMM yyyy")
+                text: Qt.formatDate(root.now, "MMMM yyyy")
                 color: "white"
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.25
                 font.weight: Font.DemiBold
             }
             PlasmaComponents3.Label {
-                text: Qt.formatDate(new Date(), Locale.LongFormat)
+                text: Qt.formatDate(root.now, Locale.LongFormat)
                 color: Qt.rgba(1, 1, 1, 0.75)
             }
             Item { Layout.fillHeight: true }
             PlasmaComponents3.Label {
-                text: Qt.formatTime(new Date(), "hh:mm:ss")
+                text: Qt.formatTime(root.now, "hh:mm:ss")
                 color: root.accent
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.6
                 font.weight: Font.Medium
-
-                Timer {
-                    interval: 1000
-                    running: true
-                    repeat: true
-                    onTriggered: parent.text = Qt.formatTime(new Date(), "hh:mm:ss")
-                }
             }
         }
     }
@@ -90,15 +96,22 @@ ColumnLayout {
         title: i18n("Notifications")
         expanded: true
 
-        Rectangle {
+        ColumnLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: Kirigami.Units.gridUnit * 4
-            radius: 8
-            color: Qt.rgba(0, 0, 0, 0.25)
+            spacing: Kirigami.Units.smallSpacing
+
             PlasmaComponents3.Label {
-                anchors.centerIn: parent
-                text: i18n("No notifications")
-                color: Qt.rgba(1, 1, 1, 0.45)
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: dndCard.checked
+                      ? i18n("Do Not Disturb is enabled. Manage history in the system tray.")
+                      : i18n("Notifications are managed by the Plasma tray.")
+                color: Qt.rgba(1, 1, 1, 0.55)
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+            }
+            PlasmaComponents3.Button {
+                text: i18n("Notification settings…")
+                onClicked: Qt.openUrlExternally("systemsettings://kcm_notifications")
             }
         }
     }
@@ -124,19 +137,19 @@ ColumnLayout {
                     root.dndPending = true
                     if (checked) {
                         exec.run("noxis-cc-helpers dnd-on")
-                    } else if (root.dndCookie !== "") {
-                        exec.run("noxis-cc-helpers dnd-off " + root.dndCookie)
                     } else {
-                        root.dndPending = false
+                        exec.run("noxis-cc-helpers dnd-off")
                     }
                 }
             }
             ToggleCard {
+                id: nightLightCard
                 text: i18n("Night Light")
                 iconName: "redshift-status-on"
                 accent: root.accent
                 onToggled: function(checked) {
                     exec.run("noxis-cc-helpers night-light " + (checked ? "true" : "false"))
+                    exec.run("noxis-cc-helpers night-light-status")
                 }
             }
             ToggleCard {

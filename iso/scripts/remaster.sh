@@ -30,10 +30,13 @@ LOG="$WORKDIR/remaster.log"
 
 log() { echo "[noxis-remaster] $*" | tee -a "$LOG"; }
 
-# Build Noxis .debs if missing
-if ! ls "$ROOT/dist"/plasma-noxis-sideshell_*.deb >/dev/null 2>&1; then
-  log "Building Noxis .debs"
-  sudo -u "${SUDO_USER:-ubuntu}" "$ROOT/scripts/build-debs.sh" || "$ROOT/scripts/build-debs.sh"
+# Always rebuild Noxis .debs from the current source tree so stale dist/*.deb
+# packages from an earlier run are never shipped.
+log "Building fresh Noxis .debs"
+if [ -n "${SUDO_USER:-}" ] && id "${SUDO_USER}" >/dev/null 2>&1; then
+  sudo -u "${SUDO_USER}" "$ROOT/scripts/build-debs.sh"
+else
+  "$ROOT/scripts/build-debs.sh"
 fi
 
 # Safe teardown of any leftover chroot mounts under $EDIT (e.g. after SIGKILL).
@@ -181,18 +184,29 @@ if [ -n "$broken" ]; then
   exit 12
 fi
 
-# Required plasmoid must exist for the Look-and-Feel panel layout
+# Required plasmoid and Plasma 6 hot-corner D-Bus service must exist
 test -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json
 test -d /usr/share/plasma/look-and-feel/org.noxis.desktop
 test -x /usr/bin/noxis-hotcorner
+test -x /usr/bin/noxis-cc-helpers
+test -x /usr/bin/noxis-sideshell-dbus
+test -f /usr/share/dbus-1/services/org.noxis.SideShell.service
 
 REPO=/tmp/noxis-stage/repo
 
-# Purge Snap stack + replaced apps (Firefox safe: Vivaldi already installed)
+# Purge Snap stack + replaced apps (Firefox safe: Vivaldi already installed).
+# Pass all currently-installed targets together so apt doesn't swap e.g.
+# libreoffice-core -> libreoffice-core-nogui mid-loop.
+purge_pkgs=()
 while IFS= read -r line || [ -n "$line" ]; do
   [[ -z "$line" || "$line" =~ ^# ]] && continue
-  apt-get purge -y "$line" 2>/dev/null || true
+  if dpkg-query -W -f='${Status}\n' "$line" 2>/dev/null | grep -q 'install ok installed'; then
+    purge_pkgs+=("$line")
+  fi
 done < "$REPO/defaults/seed/purge.list"
+if [ "${#purge_pkgs[@]}" -gt 0 ]; then
+  apt-get purge -y "${purge_pkgs[@]}" || true
+fi
 apt-get autoremove -y --purge || true
 rm -rf /snap /var/snap /var/lib/snapd /var/cache/snapd 2>/dev/null || true
 

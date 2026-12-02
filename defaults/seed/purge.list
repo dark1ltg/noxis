@@ -2,7 +2,9 @@
 firefox
 firefox-locale-en
 libreoffice
+libreoffice-common
 libreoffice-core
+libreoffice-core-nogui
 libreoffice-writer
 libreoffice-calc
 libreoffice-impress
@@ -10,6 +12,11 @@ libreoffice-draw
 libreoffice-math
 libreoffice-kde
 libreoffice-plasma
+libreoffice-style-breeze
+libreoffice-style-colibre
+libreoffice-uiconfig-common
+python3-uno
+ure
 elisa
 dragonplayer
 kdenlive

@@ -5,51 +5,109 @@ set -euo pipefail
 cmd="${1:-}"
 shift || true
 
+kwrite() {
+  if command -v kwriteconfig6 >/dev/null 2>&1; then
+    kwriteconfig6 --notify "$@"
+  elif command -v kwriteconfig5 >/dev/null 2>&1; then
+    kwriteconfig5 "$@"
+  else
+    return 1
+  fi
+}
+
+kread() {
+  if command -v kreadconfig6 >/dev/null 2>&1; then
+    kreadconfig6 "$@"
+  elif command -v kreadconfig5 >/dev/null 2>&1; then
+    kreadconfig5 "$@"
+  else
+    return 1
+  fi
+}
+
+qdbus_bin() {
+  if command -v qdbus6 >/dev/null 2>&1; then
+    echo qdbus6
+  else
+    echo qdbus
+  fi
+}
+
 case "$cmd" in
   wallpaper-color)
     color="${1:?color}"
-    js="var d=desktops()[0]; if(d){d.wallpaperPlugin='org.kde.color';d.currentConfigGroup=['Wallpaper','org.kde.color','General'];d.writeConfig('Color','${color}');}"
-    if command -v qdbus6 >/dev/null 2>&1; then
-      qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js"
-    else
-      qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js"
-    fi
+    js="var ds=desktops(); for(var i=0;i<ds.length;++i){var d=ds[i]; d.wallpaperPlugin='org.kde.color'; d.currentConfigGroup=['Wallpaper','org.kde.color','General']; d.writeConfig('Color','${color}');}"
+    "$(qdbus_bin)" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js"
     ;;
   night-light)
     enabled="${1:?true|false}"
-    if dbus-send --session --type=method_call \
-        --dest=org.kde.KWin.NightLight /org/kde/KWin/NightLight \
-        org.freedesktop.DBus.Properties.Set \
-        string:org.kde.KWin.NightLight string:enabled "variant:boolean:$enabled" 2>/dev/null; then
-      exit 0
+    # org.kde.KWin.NightLight's `enabled` D-Bus property is read-only in KWin 6;
+    # toggle via kwinrc [NightColor] Active + KWin.reconfigure.
+    kwrite --file kwinrc --group NightColor --key Active --type bool "$enabled"
+    "$(qdbus_bin)" org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
+    ;;
+  night-light-status)
+    # Prefer live KWin 6 D-Bus read-only property; fall back to kwinrc.
+    live=""
+    if command -v gdbus >/dev/null 2>&1; then
+      live="$(gdbus call --session --dest org.kde.KWin.NightLight \
+        --object-path /org/kde/KWin/NightLight \
+        --method org.freedesktop.DBus.Properties.Get \
+        org.kde.KWin.NightLight enabled 2>/dev/null || true)"
     fi
-    kwriteconfig6 --file kwinrc --group NightColor --key Active "$enabled" 2>/dev/null || \
-      kwriteconfig5 --file kwinrc --group NightColor --key Active "$enabled" 2>/dev/null || true
-    if command -v qdbus6 >/dev/null 2>&1; then
-      qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
+    if [[ "$live" == *true* ]]; then
+      echo on
+    elif [[ "$live" == *false* ]]; then
+      echo off
     else
-      qdbus org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
+      v="$(kread --file kwinrc --group NightColor --key Active --default false 2>/dev/null || echo false)"
+      if [ "$v" = "true" ]; then echo on; else echo off; fi
     fi
     ;;
   dnd-on)
-    # Notifications.Inhibit is tied to the caller's D-Bus connection and drops
-    # when this short-lived process exits; use the persistent setting instead.
-    if command -v kwriteconfig6 >/dev/null 2>&1; then KW=kwriteconfig6; else KW=kwriteconfig5; fi
-    "$KW" --file plasmanotifyrc --group DoNotDisturb --key NotificationsInhibitedUntil "2099-01-01T00:00:00"
+    # Plasma 6 NotificationManager::DoNotDisturbSettings reads [DoNotDisturb] Until.
+    kwrite --file plasmanotifyrc --group DoNotDisturb --key Until "2099-01-01T00:00:00"
     echo 1
     ;;
   dnd-off)
-    if command -v kwriteconfig6 >/dev/null 2>&1; then KW=kwriteconfig6; else KW=kwriteconfig5; fi
-    "$KW" --file plasmanotifyrc --group DoNotDisturb --key NotificationsInhibitedUntil --delete
+    kwrite --file plasmanotifyrc --group DoNotDisturb --key Until --delete
     echo 0
     ;;
   dnd-status)
-    if command -v kreadconfig6 >/dev/null 2>&1; then KR=kreadconfig6; else KR=kreadconfig5; fi
-    v="$("$KR" --file plasmanotifyrc --group DoNotDisturb --key NotificationsInhibitedUntil 2>/dev/null || true)"
+    v="$(kread --file plasmanotifyrc --group DoNotDisturb --key Until 2>/dev/null || true)"
     if [ -n "$v" ]; then echo on; else echo off; fi
     ;;
+  colorscheme-status)
+    kread --file kdeglobals --group General --key ColorScheme --default BreezeDark 2>/dev/null || echo BreezeDark
+    ;;
+  power-status)
+    shopt -s nullglob
+    bats=(/sys/class/power_supply/BAT*)
+    out=""
+    for b in "${bats[@]}"; do
+      name="$(basename "$b")"
+      st="$(cat "$b/status" 2>/dev/null || echo Unknown)"
+      cap="$(cat "$b/capacity" 2>/dev/null || echo "?")"
+      out+="${name}: ${st} ${cap}%"$'\n'
+    done
+    acs=(/sys/class/power_supply/A*/online /sys/class/power_supply/Mains*/online)
+    ac_state=""
+    for a in "${acs[@]}"; do
+      val="$(cat "$a" 2>/dev/null || true)"
+      if [ -n "$val" ]; then
+        if [ "$val" = "1" ]; then ac_state="Connected"; else ac_state="Disconnected"; fi
+        break
+      fi
+    done
+    if [ -n "$ac_state" ]; then
+      out+="AC: ${ac_state}"
+    elif [ -z "$out" ]; then
+      out="Desktop / no battery detected"
+    fi
+    printf '%s\n' "${out%$'\n'}"
+    ;;
   *)
-    echo "Usage: $0 {wallpaper-color|night-light|dnd-on|dnd-off|dnd-status} ..." >&2
+    echo "Usage: $0 {wallpaper-color|night-light|night-light-status|dnd-on|dnd-off|dnd-status|colorscheme-status|power-status} ..." >&2
     exit 2
     ;;
 esac

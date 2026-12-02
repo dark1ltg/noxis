@@ -8,7 +8,7 @@ Homepage: https://github.com/dark1ltg/noxis
 
 Package: plasma-noxis-sideshell
 Architecture: all
-Depends: plasma-framework | plasma-framework6, qml-module-org-kde-kirigami2 | kirigami2-dev, qml6-module-org-kde-kirigami | qml-module-qtquick-layouts, plasma-workspace
+Depends: plasma-workspace, qml6-module-org-kde-plasma-plasma5support, qml6-module-org-kde-kirigami | qml-module-org-kde-kirigami2
 Description: Noxis Control Center side shell (Plasma plasmoid)
  Deepin-styled Plasma 6 side shell with Raven Home glanceables.
  Good/Limited settings in-sidebar; Advanced opens System Settings.
@@ -16,11 +16,11 @@ Description: Noxis Control Center side shell (Plasma plasmoid)
 
 Package: noxis-look-and-feel
 Architecture: all
-Depends: plasma-noxis-sideshell (>= 0.2.0), breeze, breeze-icon-theme, fonts-ubuntu
+Depends: plasma-noxis-sideshell (>= 0.2.2), breeze, breeze-icon-theme, fonts-ubuntu, python3-gi
 Recommends: fonts-ubuntu-console
 Description: Noxis Plasma Look-and-Feel defaults
  Breeze Dark, Ubuntu fonts, left panel layout, KWin titlebar
- (left minimize/close, double-click maximize), hot-corner KWin script.
+ (left minimize/close, double-click maximize), hot-corner KWin script + D-Bus service.
 
 Package: noxis-default-apps
 Architecture: all
@@ -35,8 +35,8 @@ Description: Noxis default application policy
 
 Package: noxis-desktop
 Architecture: all
-Depends: plasma-noxis-sideshell (>= 0.2.0), noxis-look-and-feel (>= 0.2.0),
- noxis-default-apps (>= 0.2.0), plasma-desktop, plasma-workspace
+Depends: plasma-noxis-sideshell (>= 0.2.2), noxis-look-and-feel (>= 0.2.2),
+ noxis-default-apps (>= 0.2.2), plasma-desktop, plasma-workspace
 Description: Noxis desktop metapackage
  Pulls the Noxis side shell, look-and-feel, and default-app policy
  onto a Kubuntu/Plasma base. Does not depend on snapd or flatpak.

@@ -8,6 +8,8 @@ ColumnLayout {
     spacing: Kirigami.Units.smallSpacing
 
     property bool syncing: false
+    property int pendingSinkVolume: -1
+    property int pendingSourceVolume: -1
     readonly property color accent: "#2ecfff"
 
     ExecHelper {
@@ -39,6 +41,30 @@ ColumnLayout {
         }
     }
 
+    Timer {
+        id: sinkVolTimer
+        interval: 60
+        repeat: false
+        onTriggered: {
+            if (root.pendingSinkVolume >= 0) {
+                exec.run("pactl set-sink-volume @DEFAULT_SINK@ " + root.pendingSinkVolume + "%")
+                root.pendingSinkVolume = -1
+            }
+        }
+    }
+
+    Timer {
+        id: sourceVolTimer
+        interval: 60
+        repeat: false
+        onTriggered: {
+            if (root.pendingSourceVolume >= 0) {
+                exec.run("pactl set-source-volume @DEFAULT_SOURCE@ " + root.pendingSourceVolume + "%")
+                root.pendingSourceVolume = -1
+            }
+        }
+    }
+
     function refresh() {
         exec.run("pactl get-sink-volume @DEFAULT_SINK@")
         exec.run("pactl get-sink-mute @DEFAULT_SINK@")
@@ -47,6 +73,7 @@ ColumnLayout {
     }
 
     Component.onCompleted: refresh()
+    onVisibleChanged: if (visible) refresh()
 
     AccordionSection {
         title: i18n("Output")
@@ -68,10 +95,12 @@ ColumnLayout {
                     Layout.fillWidth: true
                     from: 0
                     to: 100
-                    value: 75
+                    value: 0
                     onMoved: {
-                        if (!root.syncing)
-                            exec.run("pactl set-sink-volume @DEFAULT_SINK@ " + Math.round(value) + "%")
+                        if (!root.syncing) {
+                            root.pendingSinkVolume = Math.round(value)
+                            sinkVolTimer.restart()
+                        }
                     }
                 }
                 PlasmaComponents3.Label {
@@ -126,10 +155,12 @@ ColumnLayout {
                     Layout.fillWidth: true
                     from: 0
                     to: 100
-                    value: 60
+                    value: 0
                     onMoved: {
-                        if (!root.syncing)
-                            exec.run("pactl set-source-volume @DEFAULT_SOURCE@ " + Math.round(value) + "%")
+                        if (!root.syncing) {
+                            root.pendingSourceVolume = Math.round(value)
+                            sourceVolTimer.restart()
+                        }
                     }
                 }
             }

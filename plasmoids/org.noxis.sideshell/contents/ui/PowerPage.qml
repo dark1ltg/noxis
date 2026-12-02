@@ -12,15 +12,19 @@ ColumnLayout {
     ExecHelper {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
-            if (cmd.indexOf("upower") === 0 || cmd.indexOf("cat /sys/class/power_supply") === 0) {
-                root.batteryText = stdout.trim().length ? stdout.trim() : i18n("No battery info")
+            if (cmd === "noxis-cc-helpers power-status") {
+                const out = (stdout || "").trim()
+                root.batteryText = out.length ? out : i18n("No battery info")
             }
         }
     }
 
-    Component.onCompleted: {
-        exec.run("sh -c 'for b in /sys/class/power_supply/BAT*; do echo \"$b: $(cat $b/status 2>/dev/null) $(cat $b/capacity 2>/dev/null)%\"; done; echo AC: $(cat /sys/class/power_supply/A*/online 2>/dev/null | head -1)'")
+    function refresh() {
+        exec.run("noxis-cc-helpers power-status")
     }
+
+    Component.onCompleted: refresh()
+    onVisibleChanged: if (visible) refresh()
 
     PlasmaComponents3.Label {
         text: i18n("Battery")

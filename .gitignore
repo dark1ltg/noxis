@@ -16,3 +16,4 @@ packaging/debian/*.substvars
 SHA256SUMS
 *.swp
 iso-build/
+__pycache__/

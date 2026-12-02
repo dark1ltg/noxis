@@ -1,3 +1,18 @@
+noxis-desktop (0.2.2) resolute; urgency=medium
+
+  * Replace dead KF5 KLauncher hot-corner call with a Plasma 6 session D-Bus
+    service (org.noxis.SideShell -> noxis-sideshell-dbus -> noxis-hotcorner).
+  * Build .debs with --root-owner-group so /usr/bin and /etc/xdg stay root:root.
+  * Fix Do Not Disturb key in plasmanotifyrc (Until + kwriteconfig6 --notify).
+  * Fix Night Light helper (drop read-only D-Bus Set; query live/kwinrc status).
+  * Fix PowerPage battery readout, AppearancePage theme selection, SoundPage
+    slider debounce, NetworkPage auto-refresh, HomePage midnight date rollover.
+  * Apps-menu launcher routes through noxis-hotcorner; purge leftover
+    LibreOffice packages; sync Makefile, debian/rules, control, and Vivaldi hook;
+    remaster always rebuilds local .debs.
+
+ -- Noxis <noxis@localhost>  Wed, 02 Dec 2026 17:10:00 +0000
+
 noxis-desktop (0.2.1) resolute; urgency=medium
 
   * Remaster: workdir tied to source ISO; safe unmount + one-file-system rm;

@@ -1,6 +1,6 @@
 PREFIX ?= /usr
 DESTDIR ?=
-VERSION ?= 0.1.0
+VERSION ?= 0.2.2
 
 .PHONY: all install install-plasmoid install-laf install-defaults install-kwin package iso-docs clean
 
@@ -27,10 +27,21 @@ install-defaults:
 install-kwin:
 	install -d $(DESTDIR)$(PREFIX)/share/noxis
 	install -m 0644 kwin/kwinrc $(DESTDIR)$(PREFIX)/share/noxis/kwinrc
+	install -m 0644 defaults/kwin/pin-sideshell.js $(DESTDIR)$(PREFIX)/share/noxis/pin-sideshell.js
 	install -d $(DESTDIR)$(PREFIX)/bin
 	install -m 0755 kwin/noxis-hotcorner.sh $(DESTDIR)$(PREFIX)/bin/noxis-hotcorner
+	install -m 0755 defaults/bin/noxis-cc-helpers.sh $(DESTDIR)$(PREFIX)/bin/noxis-cc-helpers
+	install -m 0755 defaults/bin/noxis-sideshell-launch $(DESTDIR)$(PREFIX)/bin/noxis-sideshell-launch
+	install -m 0755 defaults/bin/noxis-sideshell-dbus $(DESTDIR)$(PREFIX)/bin/noxis-sideshell-dbus
+	install -d $(DESTDIR)$(PREFIX)/share/dbus-1/services
+	install -m 0644 defaults/dbus-1/services/org.noxis.SideShell.service \
+		$(DESTDIR)$(PREFIX)/share/dbus-1/services/org.noxis.SideShell.service
 	install -d $(DESTDIR)$(PREFIX)/share/kwin/scripts
 	cp -a kwin/scripts/noxis-hotcorner $(DESTDIR)$(PREFIX)/share/kwin/scripts/
+	install -d $(DESTDIR)/etc/xdg/autostart
+	install -m 0644 defaults/autostart/*.desktop $(DESTDIR)/etc/xdg/autostart/
+	install -d $(DESTDIR)$(PREFIX)/share/applications
+	install -m 0644 defaults/applications/*.desktop $(DESTDIR)$(PREFIX)/share/applications/
 
 package:
 	./scripts/build-debs.sh
