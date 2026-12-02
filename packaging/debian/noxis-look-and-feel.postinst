@@ -10,6 +10,23 @@ if [ -f /etc/xdg/kwinrc ] && grep -q 'noxis-hotcornerEnabled' /etc/xdg/kwinrc 2>
   rm -f /etc/xdg/kwinrc
 fi
 
+# Install diverted /etc/xdg overrides from templates so dpkg never sees a
+# dual-conffile prompt on files originally owned by kubuntu-settings-desktop.
+for name in kcm-about-distrorc kicker-extra-favoritesrc; do
+  tmpl="/usr/share/noxis/${name}.in"
+  dst="/etc/xdg/${name}"
+  if [ -f "$tmpl" ]; then
+    if [ ! -e "$dst" ] || head -n1 "$dst" 2>/dev/null | grep -q '^# Managed by noxis-look-and-feel$'; then
+      {
+        echo "# Managed by noxis-look-and-feel"
+        cat "$tmpl"
+      } > "${dst}.noxis.tmp"
+      chmod 0644 "${dst}.noxis.tmp"
+      mv -f "${dst}.noxis.tmp" "$dst"
+    fi
+  fi
+done
+
 # Generate /etc/xdg/kdeglobals from template (not a conffile, so browser
 # fallback never mutates a dpkg-tracked conffile).
 if [ -f /usr/share/noxis/kdeglobals.in ]; then

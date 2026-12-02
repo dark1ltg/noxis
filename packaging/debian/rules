@@ -28,11 +28,13 @@ override_dh_auto_install:
 	install -d debian/noxis-look-and-feel/usr/share/applications
 	install -m 0644 $(SRC)/defaults/xdg/kdeglobals \
 		debian/noxis-look-and-feel/usr/share/noxis/kdeglobals.in
+	install -m 0644 $(SRC)/defaults/xdg/kcm-about-distrorc \
+		debian/noxis-look-and-feel/usr/share/noxis/kcm-about-distrorc.in
+	install -m 0644 $(SRC)/defaults/xdg/kicker-extra-favoritesrc \
+		debian/noxis-look-and-feel/usr/share/noxis/kicker-extra-favoritesrc.in
 	install -m 0644 $(SRC)/defaults/xdg/plasmarc \
 		$(SRC)/defaults/xdg/kded5rc \
 		$(SRC)/defaults/xdg/plasma-welcomerc \
-		$(SRC)/defaults/xdg/kicker-extra-favoritesrc \
-		$(SRC)/defaults/xdg/kcm-about-distrorc \
 		$(SRC)/defaults/xdg/kscreenlockerrc \
 		debian/noxis-look-and-feel/etc/xdg/
 	install -m 0644 $(SRC)/defaults/sddm/30-noxis.conf \

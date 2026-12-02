@@ -82,12 +82,12 @@ install -m 0644 "$ROOT/defaults/dbus-1/services/org.noxis.SideShell.service" \
 install -m 0644 "$ROOT/defaults/kwin/pin-sideshell.js" "$DIST/noxis-look-and-feel/usr/share/noxis/pin-sideshell.js"
 install -m 0644 "$ROOT/defaults/branding/noxis-logo.svg" "$DIST/noxis-look-and-feel/usr/share/noxis/noxis-logo.svg"
 install -m 0644 "$ROOT/defaults/xdg/kdeglobals" "$DIST/noxis-look-and-feel/usr/share/noxis/kdeglobals.in"
+install -m 0644 "$ROOT/defaults/xdg/kcm-about-distrorc" "$DIST/noxis-look-and-feel/usr/share/noxis/kcm-about-distrorc.in"
+install -m 0644 "$ROOT/defaults/xdg/kicker-extra-favoritesrc" "$DIST/noxis-look-and-feel/usr/share/noxis/kicker-extra-favoritesrc.in"
 install -m 0644 \
   "$ROOT/defaults/xdg/plasmarc" \
   "$ROOT/defaults/xdg/kded5rc" \
   "$ROOT/defaults/xdg/plasma-welcomerc" \
-  "$ROOT/defaults/xdg/kicker-extra-favoritesrc" \
-  "$ROOT/defaults/xdg/kcm-about-distrorc" \
   "$ROOT/defaults/xdg/kscreenlockerrc" \
   "$DIST/noxis-look-and-feel/etc/xdg/"
 install -m 0644 "$ROOT/defaults/sddm/30-noxis.conf" \
