@@ -539,7 +539,10 @@ cat > /etc/casper.conf <<'EOF'
 export USERNAME="noxis"
 export USERFULLNAME="Noxis Live User"
 export HOST="noxis"
-export BUILD_SYSTEM="Noxis"
+# Keep BUILD_SYSTEM="Ubuntu" — casper-helpers only sets MP_QUIET="-q" for
+# Debian/Ubuntu, and casper's `modprobe "${MP_QUIET}" -b overlay` fails if
+# MP_QUIET is empty.
+export BUILD_SYSTEM="Ubuntu"
 export FLAVOUR="Noxis"
 EOF
 
@@ -548,10 +551,32 @@ echo "Noxis 26.04.1 LTS" > /etc/noxis/issue
 printf 'Noxis 26.04.1 LTS \\n \\l\n' > /etc/issue
 printf 'Noxis 26.04.1 LTS\n' > /etc/issue.net
 
-# Ensure Noxis Plymouth boot splash is active and baked into the initramfs
+# Ensure Noxis Plymouth boot splash is active and baked into both the disk
+# initramfs (/boot/initrd.img-*) and the live ISO casper initrd (which MUST
+# be built with CASPER_GENERATE_UUID=1 so conf/conf.d/default-boot-to-casper.conf
+# sets BOOT=casper and conf/uuid.conf matches .disk/casper-uuid-generic).
 update-alternatives --set default.plymouth /usr/share/plymouth/themes/noxis-logo/noxis-logo.plymouth
 update-alternatives --set text.plymouth /usr/share/plymouth/themes/noxis-text/noxis-text.plymouth
 update-initramfs -u -k all
+
+KVER="$(ls -1 /lib/modules | sort -V | tail -n 1)"
+rm -f /tmp/noxis-casper-initrd /tmp/noxis-casper-uuid
+CASPER_GENERATE_UUID=1 mkinitramfs -o /tmp/noxis-casper-initrd "$KVER"
+
+# Verify the live casper initrd has BOOT=casper, uuid.conf, and Noxis Plymouth
+INITRD_LIST="$(lsinitramfs /tmp/noxis-casper-initrd)"
+echo "$INITRD_LIST" | grep -q '^conf/conf.d/default-boot-to-casper.conf$'
+echo "$INITRD_LIST" | grep -q '^conf/uuid.conf$'
+echo "$INITRD_LIST" | grep -q 'plymouth/themes/noxis-logo/noxis-logo.plymouth$'
+echo "$INITRD_LIST" | grep -q 'plymouth/themes/noxis-text/noxis-text.plymouth$'
+
+rm -rf /tmp/noxis-initrd-extract && mkdir -p /tmp/noxis-initrd-extract
+unmkinitramfs /tmp/noxis-casper-initrd /tmp/noxis-initrd-extract
+UUID_SRC=/tmp/noxis-initrd-extract/conf/uuid.conf
+[ -f /tmp/noxis-initrd-extract/main/conf/uuid.conf ] && UUID_SRC=/tmp/noxis-initrd-extract/main/conf/uuid.conf
+cp -f "$UUID_SRC" /tmp/noxis-casper-uuid
+rm -rf /tmp/noxis-initrd-extract
+test -s /tmp/noxis-casper-uuid
 
 # Restore live ISO cdrom apt sources for Calamares before leaving chroot
 shopt -s nullglob
@@ -586,26 +611,24 @@ done
 cleanup_chroot
 trap - EXIT
 
-log "Updating ISO live casper/initrd with Noxis Plymouth boot splash"
-NEW_INITRD="$(readlink -f "$EDIT/boot/initrd.img" 2>/dev/null || true)"
-if [ -z "$NEW_INITRD" ] || [ ! -f "$NEW_INITRD" ]; then
-  NEW_INITRD="$(ls -1t "$EDIT"/boot/initrd.img-* 2>/dev/null | head -n 1 || true)"
-fi
-if [ -z "$NEW_INITRD" ] || [ ! -f "$NEW_INITRD" ]; then
-  echo "ERROR: rebuilt initrd.img not found in $EDIT/boot" >&2
+log "Updating ISO live casper/initrd and .disk/casper-uuid with CASPER_GENERATE_UUID=1 build"
+if [ ! -s "$EDIT/tmp/noxis-casper-initrd" ] || [ ! -s "$EDIT/tmp/noxis-casper-uuid" ]; then
+  echo "ERROR: rebuilt live casper initrd or uuid missing in $EDIT/tmp" >&2
   exit 15
 fi
-cp -f "$NEW_INITRD" "$EXTRACT/casper/initrd"
-if command -v lsinitramfs >/dev/null 2>&1; then
-  if ! lsinitramfs "$EXTRACT/casper/initrd" | grep -q 'plymouth/themes/noxis-logo/noxis-logo.plymouth'; then
-    echo "ERROR: noxis-logo Plymouth theme missing from rebuilt $EXTRACT/casper/initrd" >&2
-    exit 16
-  fi
-  if ! lsinitramfs "$EXTRACT/casper/initrd" | grep -q 'plymouth/themes/noxis-text/noxis-text.plymouth'; then
-    echo "ERROR: noxis-text Plymouth theme missing from rebuilt $EXTRACT/casper/initrd" >&2
-    exit 17
-  fi
+mv -f "$EDIT/tmp/noxis-casper-initrd" "$EXTRACT/casper/initrd"
+CASPER_UUID="$(cat "$EDIT/tmp/noxis-casper-uuid")"
+rm -f "$EDIT/tmp/noxis-casper-uuid"
+shopt -s nullglob
+uuid_files=("$EXTRACT"/.disk/casper-uuid-*)
+shopt -u nullglob
+if [ ${#uuid_files[@]} -eq 0 ]; then
+  uuid_files=("$EXTRACT/.disk/casper-uuid-generic")
 fi
+for uf in "${uuid_files[@]}"; do
+  printf '%s\n' "$CASPER_UUID" > "$uf"
+done
+log "Live casper/initrd UUID synced to .disk/: $CASPER_UUID"
 
 log "Branding ISO bootloader and disk metadata"
 for cfg in "$EXTRACT/boot/grub/grub.cfg" "$EXTRACT/boot/grub/loopback.cfg"; do
