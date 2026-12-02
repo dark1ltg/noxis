@@ -2,14 +2,18 @@
 # Prefer scripts/build-debs.sh from the repo root for day-to-day builds.
 # This rules file supports dpkg-buildpackage when packaging/ is the source root
 # with sibling trees at ../plasmoids etc., or when SRC is set.
-SRC ?= ../..
+SRC ?= ..
 %:
 	dh $@
 
 override_dh_auto_install:
 	install -d debian/plasma-noxis-sideshell/usr/share/plasma/plasmoids
+	install -d debian/plasma-noxis-sideshell/usr/bin
 	cp -a $(SRC)/plasmoids/org.noxis.sideshell \
 		debian/plasma-noxis-sideshell/usr/share/plasma/plasmoids/
+	install -m 0755 $(SRC)/defaults/bin/noxis-cc-helpers.sh \
+		debian/plasma-noxis-sideshell/usr/bin/noxis-cc-helpers
+
 	install -d debian/noxis-look-and-feel/usr/share/plasma/look-and-feel
 	cp -a $(SRC)/look-and-feel/org.noxis.desktop \
 		debian/noxis-look-and-feel/usr/share/plasma/look-and-feel/
@@ -19,18 +23,30 @@ override_dh_auto_install:
 	install -d debian/noxis-look-and-feel/usr/share/dbus-1/services
 	install -d debian/noxis-look-and-feel/etc/xdg
 	install -d debian/noxis-look-and-feel/etc/xdg/autostart
+	install -d debian/noxis-look-and-feel/etc/sddm.conf.d
+	install -d debian/noxis-look-and-feel/etc/skel/.config
 	install -d debian/noxis-look-and-feel/usr/share/applications
-	install -m 0644 $(SRC)/defaults/xdg/kdeglobals $(SRC)/defaults/xdg/plasmarc \
+	install -m 0644 $(SRC)/defaults/xdg/kdeglobals \
+		debian/noxis-look-and-feel/usr/share/noxis/kdeglobals.in
+	install -m 0644 $(SRC)/defaults/xdg/plasmarc \
+		$(SRC)/defaults/xdg/kded5rc \
+		$(SRC)/defaults/xdg/plasma-welcomerc \
+		$(SRC)/defaults/xdg/kicker-extra-favoritesrc \
+		$(SRC)/defaults/xdg/kcm-about-distrorc \
+		$(SRC)/defaults/xdg/kscreenlockerrc \
 		debian/noxis-look-and-feel/etc/xdg/
+	install -m 0644 $(SRC)/defaults/sddm/30-noxis.conf \
+		debian/noxis-look-and-feel/etc/sddm.conf.d/30-noxis.conf
+	install -m 0644 $(SRC)/defaults/branding/noxis-logo.svg \
+		debian/noxis-look-and-feel/usr/share/noxis/noxis-logo.svg
 	cp -a $(SRC)/kwin/scripts/noxis-hotcorner \
 		debian/noxis-look-and-feel/usr/share/kwin/scripts/
 	install -m 0644 $(SRC)/kwin/kwinrc debian/noxis-look-and-feel/usr/share/noxis/kwinrc
+	install -m 0644 $(SRC)/kwin/kwinrc debian/noxis-look-and-feel/etc/skel/.config/kwinrc
 	install -m 0644 $(SRC)/defaults/kwin/pin-sideshell.js \
 		debian/noxis-look-and-feel/usr/share/noxis/pin-sideshell.js
 	install -m 0755 $(SRC)/kwin/noxis-hotcorner.sh \
 		debian/noxis-look-and-feel/usr/bin/noxis-hotcorner
-	install -m 0755 $(SRC)/defaults/bin/noxis-cc-helpers.sh \
-		debian/noxis-look-and-feel/usr/bin/noxis-cc-helpers
 	install -m 0755 $(SRC)/defaults/bin/noxis-sideshell-launch \
 		debian/noxis-look-and-feel/usr/bin/noxis-sideshell-launch
 	install -m 0755 $(SRC)/defaults/bin/noxis-sideshell-dbus \
@@ -41,11 +57,13 @@ override_dh_auto_install:
 		debian/noxis-look-and-feel/etc/xdg/autostart/
 	install -m 0644 $(SRC)/defaults/applications/*.desktop \
 		debian/noxis-look-and-feel/usr/share/applications/
+
 	install -d debian/noxis-default-apps/etc/xdg
 	install -d debian/noxis-default-apps/usr/share/noxis/seed
 	install -m 0644 $(SRC)/defaults/mime/mimeapps.list \
 		debian/noxis-default-apps/etc/xdg/mimeapps.list
 	install -m 0644 $(SRC)/defaults/seed/install.list $(SRC)/defaults/seed/purge.list \
 		debian/noxis-default-apps/usr/share/noxis/seed/
+
 	install -d debian/noxis-desktop/usr/share/doc/noxis-desktop
 	install -m 0644 $(SRC)/README.md debian/noxis-desktop/usr/share/doc/noxis-desktop/

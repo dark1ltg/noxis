@@ -10,15 +10,26 @@ if [ -f /etc/xdg/kwinrc ] && grep -q 'noxis-hotcornerEnabled' /etc/xdg/kwinrc 2>
   rm -f /etc/xdg/kwinrc
 fi
 
-# If Vivaldi is missing (package-only install), fall back BrowserApplication
-# in /etc/xdg/kdeglobals to an installed browser instead of a broken desktop ID.
-if [ ! -f /usr/share/applications/vivaldi-stable.desktop ] && [ -f /etc/xdg/kdeglobals ]; then
-  for candidate in firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop org.kde.falkon.desktop; do
-    if [ -f "/usr/share/applications/$candidate" ]; then
-      sed -i "s/^BrowserApplication=vivaldi-stable\\.desktop$/BrowserApplication=${candidate}/" /etc/xdg/kdeglobals || true
-      break
-    fi
-  done
+# Generate /etc/xdg/kdeglobals from template (not a conffile, so browser
+# fallback never mutates a dpkg-tracked conffile).
+if [ -f /usr/share/noxis/kdeglobals.in ]; then
+  browser="vivaldi-stable.desktop"
+  if [ ! -f /usr/share/applications/vivaldi-stable.desktop ]; then
+    for candidate in firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop org.kde.falkon.desktop; do
+      if [ -f "/usr/share/applications/$candidate" ] || [ -f "/var/lib/snapd/desktop/applications/$candidate" ]; then
+        browser="$candidate"
+        break
+      fi
+    done
+  fi
+  if [ ! -e /etc/xdg/kdeglobals ] || head -n1 /etc/xdg/kdeglobals 2>/dev/null | grep -q '^# Managed by noxis-look-and-feel$' || grep -q '^LookAndFeelPackage=org\.noxis\.desktop$' /etc/xdg/kdeglobals 2>/dev/null; then
+    {
+      echo "# Managed by noxis-look-and-feel"
+      sed "s/^BrowserApplication=vivaldi-stable\\.desktop$/BrowserApplication=${browser}/" /usr/share/noxis/kdeglobals.in
+    } > /etc/xdg/kdeglobals.noxis.tmp
+    chmod 0644 /etc/xdg/kdeglobals.noxis.tmp
+    mv -f /etc/xdg/kdeglobals.noxis.tmp /etc/xdg/kdeglobals
+  fi
 fi
 
 #DEBHELPER#

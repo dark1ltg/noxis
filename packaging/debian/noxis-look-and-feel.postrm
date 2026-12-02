@@ -1,0 +1,22 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+  remove|abort-install|disappear)
+    for f in /etc/xdg/kcm-about-distrorc /etc/xdg/kicker-extra-favoritesrc; do
+      dpkg-divert --package noxis-look-and-feel --remove --rename \
+        --divert "${f}.kubuntu" "$f" || true
+    done
+    if [ -f /etc/xdg/kdeglobals ] && head -n1 /etc/xdg/kdeglobals 2>/dev/null | grep -q '^# Managed by noxis-look-and-feel$'; then
+      rm -f /etc/xdg/kdeglobals
+    fi
+    ;;
+  purge)
+    if [ -f /etc/xdg/kdeglobals ] && head -n1 /etc/xdg/kdeglobals 2>/dev/null | grep -q '^# Managed by noxis-look-and-feel$'; then
+      rm -f /etc/xdg/kdeglobals
+    fi
+    ;;
+esac
+
+#DEBHELPER#
+exit 0

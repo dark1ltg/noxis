@@ -1,3 +1,36 @@
+noxis-desktop (0.2.6) resolute; urgency=medium
+
+  * Side Shell QML & UX: replace 2x/sec cmdPoll with zero-polling
+    PlasmaShell.evaluateScript toggleNonce; fix panelActive lifecycle and
+    clock timer; collapse default popup before opening edgeDialog; add
+    Escape/Close button; force dark Kirigami palette; add Bluetooth page;
+    clamp shellWidth and stop hardcoding Planar desktop size; fix compactBtn
+    and rail ToolButton checkable bindings; wrap bluetoothctl in timeout 3;
+    prefix CLI calls with LC_ALL=C; make NetworkPage devices scrollable;
+    fix PowerPage optimistic profile highlight and SoundPage error reporting;
+    restore Default wallpaper image and sync theme+icon mode.
+  * Runtime helpers & KWin: match org.kde.plasmawindowed in pin-sideshell.js;
+    fix UTC dnd-status comparison; scan /sys/class/power_supply by type;
+    reap children and unown D-Bus name before idle exit in noxis-sideshell-dbus;
+    hold flock across toggle/launch and scope pgrep/pkill to current UID;
+    preserve Plasma's top-left Overview hot corner.
+  * Look-and-feel, XDG & MIME: suppress Kubuntu Welcome (kded5rc +
+    plasma-welcomerc); switch plasmarc to default and DefaultLightLookAndFeel
+    to org.kde.breeze.desktop; brand kcm-about-distrorc, kicker favorites,
+    lock screen wallpaper, and SDDM; add Look-and-Feel preview PNG and
+    Plasma 6 metadata; switch .deb to Discover and gdebi-core; override all
+    kde-mimeapps.list audio/video types to VLC; fix purge.list (haruna +
+    real LibreOffice 26.04 packages).
+  * Packaging & ISO remaster: move noxis-cc-helpers to plasma-noxis-sideshell
+    with full runtime deps; add DEBIAN/conffiles, dpkg-divert for
+    kubuntu-settings-desktop files, debian/copyright, /etc/skel/.config/kwinrc,
+    and safe Makefile clean; preserve cdrom.sources for Calamares, remove
+    pkgselect from Calamares settings.conf, verify seed installs and dpkg
+    audit post-seed, atomic Vivaldi keyring + native vivaldi.sources,
+    brand GRUB/live-session/OEM assets, and atomic ISO downloads.
+
+ -- Noxis <noxis@localhost>  Wed, 02 Dec 2026 18:30:00 +0000
+
 noxis-desktop (0.2.5) resolute; urgency=medium
 
   * Fix org.noxis.sideshell edgeDialog for Plasma 6 Wayland: switch to
