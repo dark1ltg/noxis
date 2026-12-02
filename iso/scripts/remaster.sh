@@ -205,33 +205,65 @@ while IFS= read -r line || [ -n "$line" ]; do
   fi
 done < "$REPO/defaults/seed/purge.list"
 if [ "${#purge_pkgs[@]}" -gt 0 ]; then
-  apt-get purge -y "${purge_pkgs[@]}" || true
+  apt-get purge -y "${purge_pkgs[@]}"
 fi
 apt-get autoremove -y --purge || true
 rm -rf /snap /var/snap /var/lib/snapd /var/cache/snapd 2>/dev/null || true
 
-# Seed packages one-by-one so a missing optional name does not abort
+# Seed packages one-by-one so a missing optional name does not abort.
+# Install plasma-discover with --no-install-recommends so it never pulls
+# plasma-discover-backend-snap / snapd back in.
 while IFS= read -r line || [ -n "$line" ]; do
   [[ -z "$line" || "$line" =~ ^# ]] && continue
   case "$line" in
     noxis-*|plasma-noxis-*|vivaldi-stable) continue ;;
+    plasma-discover)
+      apt-get install -y --no-install-recommends "$line" || echo "WARN: seed skipped $line" >&2
+      continue
+      ;;
   esac
   apt-get install -y "$line" || echo "WARN: seed skipped $line" >&2
 done < "$REPO/defaults/seed/install.list"
 
-# Re-assert Vivaldi still present after purge/autoremove
+# Re-assert Vivaldi & sideshell present, and Snap / Firefox truly absent
 test -f /usr/share/applications/vivaldi-stable.desktop
 test -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json
+for forbidden in snapd plasma-discover-backend-snap firefox; do
+  if dpkg-query -W -f='${Status}\n' "$forbidden" 2>/dev/null | grep -q 'install ok installed'; then
+    echo "ERROR: forbidden package still installed: $forbidden" >&2
+    exit 13
+  fi
+done
+
+# Sanitize Calamares installer modules so disk installs don't pull LibreOffice
+# back in, run snap-seed-glue-emb against deleted /var/lib/snapd/seed, or
+# remove okular / fail on already-purged packages in Minimal mode.
+if [ -f /etc/calamares/modules/packages.conf ]; then
+  sed -i -E '/libreoffice-(help|l10n)-/d' /etc/calamares/modules/packages.conf
+fi
+if [ -f /etc/calamares/settings.conf ]; then
+  sed -i '/contextualprocess@pkgselect_snap_action/d' /etc/calamares/settings.conf
+fi
+if [ -f /etc/calamares/modules/pkgselect_snap_context.conf ]; then
+  cat > /etc/calamares/modules/pkgselect_snap_context.conf <<'EOF'
+---
+dontChroot: true
+timeout: 30
+EOF
+fi
+if [ -f /etc/calamares/modules/pkgselect_context.conf ]; then
+  sed -i -E 's/[[:space:]]+(okular|libreoffice\*|elisa|snapd)([[:space:]"]|$)/\2/g; s/[[:space:]]+(okular|libreoffice\*|elisa|snapd)([[:space:]"]|$)/\2/g' /etc/calamares/modules/pkgselect_context.conf
+fi
 
 # Look-and-feel / skel — do NOT write global /etc/xdg/kwinrc (session-wide chrome).
 # Defaults come from the Look-and-Feel package + per-user skel.
+# Leave mimeapps.list in /etc/xdg (not /etc/skel) so future noxis-default-apps
+# updates are not shadowed by a static per-user copy.
 install -d /etc/skel/.config
 if [ -f /usr/share/noxis/kwinrc ]; then
   install -m 0644 /usr/share/noxis/kwinrc /etc/skel/.config/kwinrc
 fi
-if [ -f /etc/xdg/mimeapps.list ]; then
-  install -m 0644 /etc/xdg/mimeapps.list /etc/skel/.config/mimeapps.list
-fi
+rm -f /etc/skel/.config/mimeapps.list
 # Remove any previously remastered global kwinrc override
 rm -f /etc/xdg/kwinrc
 
@@ -297,11 +329,12 @@ for liveuser in kubuntu ubuntu; do
     home=$(getent passwd "$liveuser" | cut -d: -f6)
     if [ -n "$home" ] && [ -d "$home" ]; then
       install -d -o "$liveuser" -g "$liveuser" "$home/.config" "$home/.config/autostart"
-      for cfg in kwinrc kdeglobals plasmarc mimeapps.list; do
+      for cfg in kwinrc kdeglobals plasmarc; do
         if [ -f "/etc/skel/.config/$cfg" ]; then
           install -m 0644 -o "$liveuser" -g "$liveuser" "/etc/skel/.config/$cfg" "$home/.config/$cfg"
         fi
       done
+      rm -f "$home/.config/mimeapps.list"
       for welcome in plasma-welcome.desktop org.kde.plasma-welcome.desktop; do
         printf '%s\n' '[Desktop Entry]' 'Hidden=true' > "$home/.config/autostart/$welcome"
         chown "$liveuser:$liveuser" "$home/.config/autostart/$welcome"
@@ -338,15 +371,17 @@ trap - EXIT
 
 log "Rebuilding filesystem.squashfs"
 rm -f "$EXTRACT/casper/filesystem.squashfs"
+# Keep /boot inside filesystem.squashfs (matches upstream Kubuntu squashfs and
+# ensures Calamares disk installs have /boot, config-*, System.map-*, grub/*).
 mksquashfs "$EDIT" "$EXTRACT/casper/filesystem.squashfs" \
-  -comp xz -e boot -noappend -no-progress
+  -comp xz -noappend -no-progress
 
 printf '%s' "$(du -sx --block-size=1 "$EDIT" | cut -f1)" > "$EXTRACT/casper/filesystem.size"
 
 log "Updating md5sum.txt"
 (
   cd "$EXTRACT"
-  find . -type f -print0 | xargs -0 md5sum | grep -v 'boot.catalog' | grep -v './md5sum.txt' > md5sum.txt
+  find . -type f ! -name 'md5sum.txt' ! -path '*/boot.catalog' -print0 | xargs -0 md5sum > md5sum.txt
 )
 
 VOLID="Noxis 26.04.1 LTS amd64"

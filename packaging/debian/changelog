@@ -1,3 +1,25 @@
+noxis-desktop (0.2.4) resolute; urgency=medium
+
+  * Keep /boot in remastered filesystem.squashfs so Calamares disk installs
+    succeed without missing ${ROOT}/boot or kernel metadata.
+  * Sanitize Calamares configs during remaster (drop LibreOffice try_install
+    l10n/help, disable Snap-seed pkgselect hook, protect okular in Minimal).
+  * Fix main.qml standalone detection so placing org.noxis.sideshell on the
+    desktop never resizes the Plasma DesktopView window; persist lastCategory
+    via Plasmoid.configuration; disconnect ExecHelper sources on destruction.
+  * Install plasma-discover with --no-install-recommends and verify snapd,
+    plasma-discover-backend-snap, and firefox remain absent after seeding.
+  * Fix Debian packaging: drop duplicate debian/compat, add shared postinst
+    scripts for noxis-look-and-feel and noxis-default-apps (with all 6 web
+    MIME keys), and sync Depends with scripts/build-debs.sh.
+  * Complete org.noxis.desktop Look-and-Feel defaults (plasmarc, Wallpaper,
+    widgetStyle, cursorTheme, KSplash); add Calligra Stage + legacy Office
+    MIME entries and uno-libs-private to purge.list.
+  * Stop copying /etc/xdg/mimeapps.list into /etc/skel/.config/mimeapps.list
+    and exclude md5sum.txt/boot.catalog directly via find in remaster.sh.
+
+ -- Noxis <noxis@localhost>  Wed, 02 Dec 2026 17:40:00 +0000
+
 noxis-desktop (0.2.3) resolute; urgency=medium
 
   * Fix Do Not Disturb Until format in noxis-cc-helpers to KF6 comma-separated

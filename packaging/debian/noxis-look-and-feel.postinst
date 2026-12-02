@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+if [ ! -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json ]; then
+  echo "plasma-noxis-sideshell is required for org.noxis.desktop layout" >&2
+  exit 1
+fi
+
+if [ -f /etc/xdg/kwinrc ] && grep -q 'noxis-hotcornerEnabled' /etc/xdg/kwinrc 2>/dev/null; then
+  rm -f /etc/xdg/kwinrc
+fi
+
+#DEBHELPER#
+exit 0

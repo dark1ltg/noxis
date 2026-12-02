@@ -10,14 +10,21 @@ PlasmoidItem {
     id: root
 
     // Panel: compact icon opens RightEdge Dialog.
-    // Standalone (plasmawindowed): show the shell body as the window itself —
-    // do NOT also open edgeDialog (that duplicated the Control Center).
-    preferredRepresentation: root.standalone ? fullRepresentation : compactRepresentation
+    // Standalone (plasmawindowed) or desktop planar widget: show body directly —
+    // only plasmawindowed resizes/pins its own window (never resize the Plasma desktop!).
+    preferredRepresentation: (root.standalone || root.inDesktop) ? fullRepresentation : compactRepresentation
     switchWidth: Kirigami.Units.gridUnit * 22
     switchHeight: Kirigami.Units.gridUnit * 32
-    hideOnWindowDeactivate: !root.standalone
+    hideOnWindowDeactivate: !(root.standalone || root.inDesktop)
 
-    property int currentCategory: 0
+    property int currentCategory: {
+        const saved = (Plasmoid.configuration && Plasmoid.configuration.lastCategory !== undefined)
+                      ? Number(Plasmoid.configuration.lastCategory)
+                      : 0
+        if (isNaN(saved) || saved < 0 || saved >= categories.length)
+            return 0
+        return saved
+    }
     property bool shellOpen: false
     property bool collapsingDefaultPopup: false
 
@@ -27,9 +34,16 @@ PlasmoidItem {
     readonly property int shellWidth: Kirigami.Units.gridUnit * 34
 
     readonly property bool standalone: {
-        if (!Plasmoid.containment)
+        if (Qt.application && Qt.application.name === "plasmawindowed")
             return true
-        return Plasmoid.formFactor === PlasmaCore.Types.Planar
+        return !Plasmoid.containment
+    }
+    readonly property bool inDesktop: !root.standalone && Plasmoid.formFactor === PlasmaCore.Types.Planar
+    readonly property bool embeddedFull: root.standalone || root.inDesktop
+
+    onCurrentCategoryChanged: {
+        if (Plasmoid.configuration && Plasmoid.configuration.lastCategory !== root.currentCategory)
+            Plasmoid.configuration.lastCategory = root.currentCategory
     }
 
     readonly property int shellHeight: {
@@ -85,7 +99,7 @@ PlasmoidItem {
     // Hot corner / Plasmoid.activated toggles `expanded`. Bridge that to our
     // RightEdge Dialog and immediately collapse the default AppletPopup.
     onExpandedChanged: {
-        if (root.standalone)
+        if (root.embeddedFull)
             return
         if (root.collapsingDefaultPopup)
             return
@@ -100,7 +114,7 @@ PlasmoidItem {
     }
 
     onShellOpenChanged: {
-        if (root.standalone)
+        if (root.embeddedFull)
             return
         if (edgeDialog.visible !== root.shellOpen)
             edgeDialog.visible = root.shellOpen
@@ -130,7 +144,7 @@ PlasmoidItem {
     Timer {
         id: cmdPoll
         interval: 500
-        running: !root.standalone
+        running: !root.embeddedFull
         repeat: true
         onTriggered: {
             if (!cmdExec.idle)
@@ -196,7 +210,7 @@ PlasmoidItem {
         visible: false
 
         onVisibleChanged: {
-            if (root.standalone)
+            if (root.embeddedFull)
                 return
             if (!visible)
                 root.lastHideMs = Date.now()

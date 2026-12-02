@@ -29,10 +29,12 @@ if ls "$ROOT/dist"/cinelerra-gg_*.deb >/dev/null 2>&1; then
 fi
 
 pkgs=()
+norec_pkgs=()
 while IFS= read -r line || [ -n "$line" ]; do
   [[ -z "$line" || "$line" =~ ^# ]] && continue
   case "$line" in
     noxis-*|plasma-noxis-*) continue ;;
+    plasma-discover) norec_pkgs+=("$line"); continue ;;
   esac
   pkgs+=("$line")
 done < "$LIST"
@@ -40,6 +42,11 @@ done < "$LIST"
 if [ "${#pkgs[@]}" -gt 0 ]; then
   apt-get install -y "${pkgs[@]}" || {
     echo "WARN: some seed packages missing from archive; continuing." >&2
+  }
+fi
+if [ "${#norec_pkgs[@]}" -gt 0 ]; then
+  apt-get install -y --no-install-recommends "${norec_pkgs[@]}" || {
+    echo "WARN: some no-recommends seed packages missing from archive; continuing." >&2
   }
 fi
 

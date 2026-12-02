@@ -64,4 +64,13 @@ Item {
         watchdog.restart()
         executable.connectSource(root._activeCmd)
     }
+
+    Component.onDestruction: {
+        watchdog.stop()
+        root._queue = []
+        if (root._activeCmd.length)
+            executable.disconnectSource(root._activeCmd)
+        root._activeCmd = ""
+        root._busy = false
+    }
 }

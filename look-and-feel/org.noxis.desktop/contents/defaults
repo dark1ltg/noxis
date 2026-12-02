@@ -8,11 +8,24 @@ toolBarFont=Ubuntu,9,-1,5,50,0,0,0,0,0
 fixed=Ubuntu Mono,10,-1,5,50,0,0,0,0,0
 
 [kdeglobals][KDE]
+widgetStyle=Breeze
 LookAndFeelPackage=org.noxis.desktop
 DefaultDarkLookAndFeel=org.noxis.desktop
 
 [kdeglobals][Icons]
 Theme=breeze-dark
+
+[plasmarc][Theme]
+name=breeze-dark
+
+[Wallpaper]
+Image=Next
+
+[kcminputrc][Mouse]
+cursorTheme=breeze_cursors
+
+[KSplash]
+Theme=org.kde.Breeze
 
 [kdeglobals][WM]
 activeFont=Ubuntu Medium,10,-1,5,57,0,0,0,0,0

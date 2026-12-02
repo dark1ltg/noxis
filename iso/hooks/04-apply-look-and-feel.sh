@@ -63,9 +63,10 @@ Version=26.04.1 LTS
 Website=https://github.com/dark1ltg/noxis
 EOF
 
-if [ -f /etc/xdg/mimeapps.list ]; then
-  install -m 0644 /etc/xdg/mimeapps.list "$SKEL/mimeapps.list"
-fi
+# Do not duplicate /etc/xdg/mimeapps.list into /etc/skel/.config/mimeapps.list:
+# XDG_CONFIG_DIRS puts /etc/xdg ahead of kubuntu-default-settings, so keeping
+# the default in /etc/xdg lets future noxis-default-apps updates take effect.
+rm -f "$SKEL/mimeapps.list"
 
 # Hide Plasma Welcome under both historical autostart IDs.
 install -d /etc/xdg/autostart "$SKEL/autostart"

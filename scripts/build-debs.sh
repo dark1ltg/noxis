@@ -30,7 +30,7 @@ Section: kde
 Priority: optional
 Architecture: all
 Maintainer: Noxis <noxis@localhost>
-Depends: plasma-workspace, qml6-module-org-kde-plasma-plasma5support
+Depends: plasma-workspace, qml6-module-org-kde-plasma-plasma5support, qml6-module-org-kde-kirigami | qml-module-org-kde-kirigami2
 Description: Noxis Control Center side shell (Plasma plasmoid)
  Deepin-styled full-height right-edge slide-out with Raven Home and Advanced → System Settings.
 EOF
@@ -63,19 +63,9 @@ fi
 if compgen -G "$ROOT/defaults/applications/*.desktop" > /dev/null; then
   install -m 0644 "$ROOT/defaults/applications/"*.desktop "$DIST/noxis-look-and-feel/usr/share/applications/"
 fi
-cat > "$DIST/noxis-look-and-feel/DEBIAN/postinst" <<'EOF'
-#!/bin/sh
-set -e
-if [ ! -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json ]; then
-  echo "plasma-noxis-sideshell is required for org.noxis.desktop layout" >&2
-  exit 1
-fi
-if [ -f /etc/xdg/kwinrc ] && grep -q 'noxis-hotcornerEnabled' /etc/xdg/kwinrc 2>/dev/null; then
-  rm -f /etc/xdg/kwinrc
-fi
-exit 0
-EOF
-chmod 0755 "$DIST/noxis-look-and-feel/DEBIAN/postinst"
+install -m 0755 "$ROOT/packaging/debian/noxis-look-and-feel.postinst" \
+  "$DIST/noxis-look-and-feel/DEBIAN/postinst"
+sed -i '/^#DEBHELPER#$/d' "$DIST/noxis-look-and-feel/DEBIAN/postinst"
 cat > "$DIST/noxis-look-and-feel/DEBIAN/control" <<EOF
 Package: noxis-look-and-feel
 Version: ${VERSION}
@@ -83,7 +73,7 @@ Section: kde
 Priority: optional
 Architecture: all
 Maintainer: Noxis <noxis@localhost>
-Depends: plasma-noxis-sideshell (>= ${VERSION}), breeze, fonts-ubuntu, python3-gi
+Depends: plasma-noxis-sideshell (>= ${VERSION}), breeze, breeze-icon-theme, fonts-ubuntu, python3-gi
 Recommends: fonts-ubuntu-console
 Description: Noxis Plasma Look-and-Feel defaults
  Breeze Dark, Ubuntu fonts, left panel, KWin chrome, hot corner script + D-Bus service.
@@ -96,26 +86,9 @@ stage_pkg noxis-default-apps
 mkdir -p "$DIST/noxis-default-apps/etc/xdg" "$DIST/noxis-default-apps/usr/share/noxis/seed"
 install -m 0644 "$ROOT/defaults/mime/mimeapps.list" "$DIST/noxis-default-apps/etc/xdg/mimeapps.list"
 install -m 0644 "$ROOT/defaults/seed/"*.list "$DIST/noxis-default-apps/usr/share/noxis/seed/"
-cat > "$DIST/noxis-default-apps/DEBIAN/postinst" <<'EOF'
-#!/bin/sh
-set -e
-# If Vivaldi is missing, prefer a browser that exists for http(s) MIME.
-if [ ! -f /usr/share/applications/vivaldi-stable.desktop ]; then
-  for candidate in firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop org.kde.falkon.desktop; do
-    if [ -f "/usr/share/applications/$candidate" ]; then
-      mime=/etc/xdg/mimeapps.list
-      if [ -f "$mime" ]; then
-        sed -i "s/^text\\/html=.*/text\\/html=$candidate/" "$mime" || true
-        sed -i "s/^x-scheme-handler\\/http=.*/x-scheme-handler\\/http=$candidate/" "$mime" || true
-        sed -i "s/^x-scheme-handler\\/https=.*/x-scheme-handler\\/https=$candidate/" "$mime" || true
-      fi
-      break
-    fi
-  done
-fi
-exit 0
-EOF
-chmod 0755 "$DIST/noxis-default-apps/DEBIAN/postinst"
+install -m 0755 "$ROOT/packaging/debian/noxis-default-apps.postinst" \
+  "$DIST/noxis-default-apps/DEBIAN/postinst"
+sed -i '/^#DEBHELPER#$/d' "$DIST/noxis-default-apps/DEBIAN/postinst"
 cat > "$DIST/noxis-default-apps/DEBIAN/control" <<EOF
 Package: noxis-default-apps
 Version: ${VERSION}
@@ -141,7 +114,7 @@ Section: metapackages
 Priority: optional
 Architecture: all
 Maintainer: Noxis <noxis@localhost>
-Depends: plasma-noxis-sideshell (>= ${VERSION}), noxis-look-and-feel (>= ${VERSION}), noxis-default-apps (>= ${VERSION})
+Depends: plasma-noxis-sideshell (>= ${VERSION}), noxis-look-and-feel (>= ${VERSION}), noxis-default-apps (>= ${VERSION}), plasma-desktop, plasma-workspace
 Description: Noxis desktop metapackage
 EOF
 dpkg-deb --root-owner-group --build "$DIST/noxis-desktop" \

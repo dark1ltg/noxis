@@ -1,0 +1,27 @@
+#!/bin/sh
+set -e
+
+# If Vivaldi is missing (e.g. package-only install), promote an installed browser
+# to the front of all web MIME keys while keeping fallback ordering intact.
+if [ ! -f /usr/share/applications/vivaldi-stable.desktop ]; then
+  mime=/etc/xdg/mimeapps.list
+  if [ -f "$mime" ]; then
+    for candidate in firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop org.kde.falkon.desktop; do
+      if [ -f "/usr/share/applications/$candidate" ]; then
+        for key in \
+          'text\/html' \
+          'x-scheme-handler\/http' \
+          'x-scheme-handler\/https' \
+          'x-scheme-handler\/about' \
+          'x-scheme-handler\/unknown' \
+          'application\/xhtml+xml'; do
+          sed -i "s/^${key}=vivaldi-stable\.desktop;/${key}=${candidate};vivaldi-stable.desktop;/" "$mime" || true
+        done
+        break
+      fi
+    done
+  fi
+fi
+
+#DEBHELPER#
+exit 0
