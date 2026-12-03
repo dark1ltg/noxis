@@ -79,7 +79,7 @@ Boot the live USB and you're greeted by a clean **Welcome to Noxis** prompt wher
 | **Video Editor** | **Cinelerra-GG 5.1 Infinity** | Native `.deb`; classic 4-window workspace grouped into 1 panel tile |
 | **Personal Finance** | **HomeBank** | Clean, private, offline budgeting right out of the box |
 | **Core KDE Apps** | **Dolphin**, Konsole, Kate, Okular, Spectacle, Gwenview | Keeps Plasma's best everyday tools untouched |
-| **Snap / Flatpak / AppImage** | Not preinstalled — **never blocked** | Clean APT base by default; install any format later with zero roadblocks |
+| **Snap / Flatpak / AppImage** | Not preinstalled — **never blocked** | Clean APT base by default; install any format later with zero roadblocks. Flatpak in one click: turn it on in AppGrid Settings and AppGrid installs Flatpak and adds Flathub (password prompt once) |
 
 ---
 

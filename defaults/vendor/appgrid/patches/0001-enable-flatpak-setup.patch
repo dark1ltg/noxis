@@ -1,0 +1,194 @@
+diff --git a/appgrid/controller.py b/appgrid/controller.py
+index 81ee63c..2245d4a 100644
+--- a/appgrid/controller.py
++++ b/appgrid/controller.py
+@@ -1,5 +1,6 @@
+ from __future__ import annotations
+ 
++import shutil
+ import time
+ 
+ from appgrid.qt import Property, QObject, QTimer, Signal, Slot
+@@ -45,6 +46,13 @@ class AppController(QObject):
+         self._show_source_badges = show_source_badges
+         self._demo = demo
+         self._supported = demo or is_debian_family()
++        if (
++            not demo
++            and flatpak_enabled is None
++            and self._settings.flatpak_enabled
++            and shutil.which("flatpak") is None
++        ):
++            self._settings.flatpak_enabled = False
+         self._source = AppListModel()
+         self._model = AppFilterModel(self._source)
+         self._status = "Loading apps…"
+@@ -407,6 +415,9 @@ class AppController(QObject):
+         enabled = bool(enabled)
+         if enabled == bool(self.flatpakEnabled):
+             return
++        if enabled and self._flatpak_override is None and not self._demo:
++            self._begin_flatpak_setup()
++            return
+         self._settings.flatpak_enabled = enabled
+         self.settingsChanged.emit()
+         if self._action_running():
+@@ -414,6 +425,18 @@ class AppController(QObject):
+             return
+         self.reload()
+ 
++    def _begin_flatpak_setup(self) -> None:
++        """Turn Flatpak on only after Flatpak and Flathub are actually usable."""
++        if not self._supported:
++            self._set_status(UNSUPPORTED_MESSAGE)
++        elif self._busy or self._catalog_running() or self._action_running():
++            self._set_status("Wait for the current job to finish, then turn Flatpak on again.")
++        else:
++            self._run("enable-flatpak")
++            if self._active_action == "enable-flatpak":
++                return
++        self.settingsChanged.emit()
++
+     @staticmethod
+     def _thread_running(worker) -> bool:
+         if worker is None:
+@@ -643,15 +666,16 @@ class AppController(QObject):
+             self._set_status("Still loading the app list…")
+             return
+         entry = self._selected
+-        if action != "update-all" and entry is None:
++        if action not in {"update-all", "enable-flatpak"} and entry is None:
+             return
+         if action == "update-all":
+             label = "Updating installed packages and libraries…"
+         else:
+             label = {
+-                "install": f"Installing {entry.name}…",
+-                "remove": f"Removing {entry.name}…",
+-                "update": f"Updating {entry.name}…",
++                "enable-flatpak": "Setting up Flatpak and Flathub…",
++                "install": f"Installing {entry.name if entry else ''}…",
++                "remove": f"Removing {entry.name if entry else ''}…",
++                "update": f"Updating {entry.name if entry else ''}…",
+             }[action]
+         self._pending_status = None
+         self._pending_status_gen += 1
+@@ -677,6 +701,9 @@ class AppController(QObject):
+ 
+     def _on_ok(self, message: str) -> None:
+         # Mirror fail-path: deferred reload until the action thread has stopped (#1).
++        if self._active_action == "enable-flatpak":
++            self._settings.flatpak_enabled = True
++            self.settingsChanged.emit()
+         self._set_active_action("")
+         self._pending_status = message
+         self._pending_status_gen += 1
+@@ -691,6 +718,9 @@ class AppController(QObject):
+         # Refresh install flags after fail/cancel so DetailPage/grid match reality:
+         # failed install with nothing installed → Not Installed; failed update/remove
+         # that left the app installed → stay Installed (failure stays in the footer).
++        if self._active_action == "enable-flatpak":
++            self._settings.flatpak_enabled = False
++            self.settingsChanged.emit()
+         self._set_active_action("")
+         text = message or "Action failed"
+         self._pending_status = text
+diff --git a/appgrid/qml/SettingsDialog.qml b/appgrid/qml/SettingsDialog.qml
+index bc8bf86..bc14c9b 100644
+--- a/appgrid/qml/SettingsDialog.qml
++++ b/appgrid/qml/SettingsDialog.qml
+@@ -36,11 +36,19 @@ Dialog {
+             font.pixelSize: Fonts.settings
+             font.weight: Fonts.regular
+             checked: controller.flatpakEnabled
++            enabled: !controller.busy
+             onClicked: {
+                 if (checked === controller.flatpakEnabled)
+                     return
+                 controller.setFlatpakEnabled(checked)
+             }
++
++            Connections {
++                target: controller
++                function onSettingsChanged() {
++                    flatpakSwitch.checked = controller.flatpakEnabled
++                }
++            }
+         }
+ 
+         Label {
+@@ -50,7 +58,7 @@ Dialog {
+             font.family: Fonts.sans
+             font.pixelSize: Fonts.settings
+             font.weight: Fonts.regular
+-            text: "Off: install from " + controller.nativeStoreLabel + " only. On: Flathub is included too, still one card per app. The card face is the newer copy — " + controller.nativeStoreLabel + " when that version is newer or the same, Flatpak when Flathub is newer. Install installs that newer copy even if an older one is already installed."
++            text: "Off: install from " + controller.nativeStoreLabel + " only. On: AppGrid installs Flatpak and adds the Flathub repository if they are not set up yet (you may be asked for your password once), then Flathub is included too, still one card per app. The card face is the newer copy — " + controller.nativeStoreLabel + " when that version is newer or the same, Flatpak when Flathub is newer. Install installs that newer copy even if an older one is already installed."
+         }
+ 
+         Label {
+diff --git a/appgrid/services/worker.py b/appgrid/services/worker.py
+index 070b9cf..d1465d1 100644
+--- a/appgrid/services/worker.py
++++ b/appgrid/services/worker.py
+@@ -1,13 +1,21 @@
+ from __future__ import annotations
+ 
++import shutil
++
+ from appgrid.qt import QThread, Signal
+ 
+ from appgrid.backends.base import AppEntry
++from appgrid.backends.flathub import (
++    FLATHUB_REMOTE,
++    ensure_flathub_remote,
++    refresh_appstream,
++    scope_has_remote,
++)
+ from appgrid.backends.registry import BackendRegistry
+ from appgrid.catalog.snapshot import load_snapshot
+-from appgrid.services import progress
++from appgrid.services import jobs, progress
+ from appgrid.services.jobs import CancelledError
+-from appgrid.services.packagekit import refresh_package_indexes
++from appgrid.services.packagekit import install_packages, refresh_package_indexes
+ from appgrid.services.reboot import reboot_required
+ 
+ 
+@@ -157,10 +165,37 @@ class ActionWorker(QThread):
+             )
+         return f"{verb} {entry.name}"
+ 
++    @staticmethod
++    def enable_flatpak() -> str:
++        """Install Flatpak when missing, add Flathub, and fetch its app list."""
++        installed_now = False
++        if shutil.which("flatpak") is None:
++            progress.report("Installing Flatpak…")
++            install_packages(["flatpak"])
++            jobs.check()
++            if shutil.which("flatpak") is None:
++                raise RuntimeError("Flatpak could not be installed")
++            installed_now = True
++        progress.report("Adding the Flathub repository…")
++        remote = ensure_flathub_remote()
++        if not (scope_has_remote("user", remote) or scope_has_remote("system", remote)):
++            raise RuntimeError(f"Could not add the {FLATHUB_REMOTE} repository")
++        jobs.check()
++        refresh_appstream(force=True)
++        if installed_now:
++            return (
++                "Flatpak and Flathub are ready. Log out and back in once so "
++                "Flatpak apps show up in the application menu."
++            )
++        return "Flatpak and Flathub are ready."
++
+     def run(self) -> None:
+         progress.set_reporter(self.progress.emit, self.progressPercent.emit)
+         progress.report_percent(None)
+         try:
++            if self._action == "enable-flatpak":
++                self.finished_ok.emit(self.enable_flatpak())
++                return
+             if self._action == "update-all":
+                 completed = 0
+                 failed: list[tuple[str, str]] = []

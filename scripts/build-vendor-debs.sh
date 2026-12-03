@@ -27,6 +27,12 @@ if [ "$FORCE" -eq 1 ] || [ ! -s "$APPGRID_OUT" ]; then
   echo "${APPGRID_SHA}  $WORK/appgrid-upstream.deb" | sha256sum -c -
   mkdir -p "$WORK/appgrid-pkg"
   dpkg-deb -R "$WORK/appgrid-upstream.deb" "$WORK/appgrid-pkg"
+  # Turning Flatpak on in AppGrid Settings installs flatpak (polkit password
+  # prompt) and adds Flathub; upstream v1.0.0 only works if flatpak is present.
+  for patch_file in "$ROOT"/defaults/vendor/appgrid/patches/*.patch; do
+    patch -p1 --no-backup-if-mismatch -d "$WORK/appgrid-pkg/usr/lib/python3/dist-packages" < "$patch_file"
+  done
+  find "$WORK/appgrid-pkg" -name __pycache__ -type d -prune -exec rm -rf {} +
   # Fix upstream dh_install nested icon dir (appgrid.svg/appgrid.svg -> appgrid.svg)
   ICON_DIR="$WORK/appgrid-pkg/usr/share/icons/hicolor/scalable/apps/appgrid.svg"
   if [ -d "$ICON_DIR" ] && [ -f "$ICON_DIR/appgrid.svg" ]; then
