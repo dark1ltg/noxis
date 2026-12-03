@@ -12,7 +12,10 @@ adds the Flathub remote and fetches its app list; if that fails or is
 cancelled the switch stays off. Discover remains installed without
 Snap/Flatpak backends.
 
+The ISO ships without APT package lists, so AppGrid also downloads them once
+on first launch (and before installing flatpak) when they are missing.
+
 Noxis patches (applied by build-vendor-debs.sh after the SHA-256 check):
-  patches/0001-enable-flatpak-setup.patch  (tests: tests/test_flatpak_setup.py)
+  patches/0001-appgrid-flatpak-setup-and-first-run-catalog.patch  (tests: tests/test_flatpak_setup.py)
 
 Built/prepared by scripts/build-vendor-debs.sh into dist/vendor/.

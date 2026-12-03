@@ -1,15 +1,25 @@
 diff --git a/appgrid/controller.py b/appgrid/controller.py
-index 81ee63c..9cf86c8 100644
+index 81ee63c..6b433e5 100644
 --- a/appgrid/controller.py
 +++ b/appgrid/controller.py
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,7 @@
  from __future__ import annotations
  
++import glob
 +import shutil
  import time
  
  from appgrid.qt import Property, QObject, QTimer, Signal, Slot
-@@ -45,6 +46,13 @@ class AppController(QObject):
+@@ -14,6 +16,8 @@ from appgrid.services.distro import UNSUPPORTED_MESSAGE, is_debian_family, nativ
+ from appgrid.services.settings import AppSettings
+ from appgrid.services.worker import ActionWorker, CatalogWorker
+ 
++_APT_LISTS_GLOB = "/var/lib/apt/lists/*Packages*"
++
+ # Re-check package indexes when opening Updates after this many seconds (#9).
+ _INDEX_REFRESH_COOLDOWN_S = 60.0
+ # How long Install/fail footer stays before returning to catalog counts (#10).
+@@ -45,6 +49,13 @@ class AppController(QObject):
          self._show_source_badges = show_source_badges
          self._demo = demo
          self._supported = demo or is_debian_family()
@@ -23,15 +33,16 @@ index 81ee63c..9cf86c8 100644
          self._source = AppListModel()
          self._model = AppFilterModel(self._source)
          self._status = "Loading apps…"
-@@ -58,6 +66,7 @@ class AppController(QObject):
+@@ -58,6 +69,8 @@ class AppController(QObject):
          # Generation so a stale clear timer cannot wipe a newer sticky (#4).
          self._pending_status_gen: int = 0
          self._active_action: str = ""
 +        self._flatpak_setup_running = False
++        self._first_index_refresh_tried = False
          self._worker: ActionWorker | None = None
          self._catalog_worker: CatalogWorker | None = None
          self._reload_again = False
-@@ -407,6 +416,9 @@ class AppController(QObject):
+@@ -407,6 +420,9 @@ class AppController(QObject):
          enabled = bool(enabled)
          if enabled == bool(self.flatpakEnabled):
              return
@@ -41,10 +52,16 @@ index 81ee63c..9cf86c8 100644
          self._settings.flatpak_enabled = enabled
          self.settingsChanged.emit()
          if self._action_running():
-@@ -414,6 +426,19 @@ class AppController(QObject):
+@@ -414,6 +430,25 @@ class AppController(QObject):
              return
          self.reload()
  
++    def _needs_first_index_refresh(self) -> bool:
++        """Fresh installs ship without APT package lists, so the app catalog is empty."""
++        if self._demo or not self._supported or self._flatpak_override is not None:
++            return False
++        return not glob.glob(_APT_LISTS_GLOB)
++
 +    def _begin_flatpak_setup(self) -> None:
 +        """Turn Flatpak on only after Flatpak and Flathub are actually usable."""
 +        if not self._supported:
@@ -61,7 +78,36 @@ index 81ee63c..9cf86c8 100644
      @staticmethod
      def _thread_running(worker) -> bool:
          if worker is None:
-@@ -643,15 +668,16 @@ class AppController(QObject):
+@@ -455,7 +490,17 @@ class AppController(QObject):
+         if self._catalog_running():
+             self._reload_again = True
+             return
++        first_refresh = False
++        if (
++            not refresh_indexes
++            and not self._first_index_refresh_tried
++            and self._needs_first_index_refresh()
++        ):
++            self._reload_refresh = True
++            first_refresh = True
+         use_refresh = self._reload_refresh
++        if use_refresh:
++            self._first_index_refresh_tried = True
+         self._reload_refresh = False
+         keep_busy = self._post_action_reload
+         self._post_action_reload = False
+@@ -463,7 +508,9 @@ class AppController(QObject):
+         # Keep busy through post-action refresh so Cancel stays until catalog finishes (#3).
+         self._set_busy(True if keep_busy or not has_grid else False)
+         self._set_progress_percent(-1)
+-        if use_refresh:
++        if first_refresh:
++            self._set_status("Downloading the app catalog…")
++        elif use_refresh:
+             self._set_status("Checking for updates…")
+         elif self._pending_status:
+             # Keep success/fail footer during refresh (#9).
+@@ -643,15 +690,16 @@ class AppController(QObject):
              self._set_status("Still loading the app list…")
              return
          entry = self._selected
@@ -82,7 +128,7 @@ index 81ee63c..9cf86c8 100644
              }[action]
          self._pending_status = None
          self._pending_status_gen += 1
-@@ -677,6 +703,10 @@ class AppController(QObject):
+@@ -677,6 +725,10 @@ class AppController(QObject):
  
      def _on_ok(self, message: str) -> None:
          # Mirror fail-path: deferred reload until the action thread has stopped (#1).
@@ -93,7 +139,7 @@ index 81ee63c..9cf86c8 100644
          self._set_active_action("")
          self._pending_status = message
          self._pending_status_gen += 1
-@@ -691,6 +721,10 @@ class AppController(QObject):
+@@ -691,6 +743,10 @@ class AppController(QObject):
          # Refresh install flags after fail/cancel so DetailPage/grid match reality:
          # failed install with nothing installed → Not Installed; failed update/remove
          # that left the app installed → stay Installed (failure stays in the footer).
@@ -138,7 +184,7 @@ index bc8bf86..bc14c9b 100644
  
          Label {
 diff --git a/appgrid/services/worker.py b/appgrid/services/worker.py
-index 070b9cf..d1465d1 100644
+index 070b9cf..a2ab7ac 100644
 --- a/appgrid/services/worker.py
 +++ b/appgrid/services/worker.py
 @@ -1,13 +1,21 @@
@@ -158,22 +204,49 @@ index 070b9cf..d1465d1 100644
  from appgrid.backends.registry import BackendRegistry
  from appgrid.catalog.snapshot import load_snapshot
 -from appgrid.services import progress
-+from appgrid.services import jobs, progress
- from appgrid.services.jobs import CancelledError
+-from appgrid.services.jobs import CancelledError
 -from appgrid.services.packagekit import refresh_package_indexes
++from appgrid.services import jobs, progress
++from appgrid.services.jobs import CancelledError, run_capture
 +from appgrid.services.packagekit import install_packages, refresh_package_indexes
  from appgrid.services.reboot import reboot_required
  
  
-@@ -157,10 +165,37 @@ class ActionWorker(QThread):
+@@ -157,10 +165,63 @@ class ActionWorker(QThread):
              )
          return f"{verb} {entry.name}"
  
++    @staticmethod
++    def flatpak_installable() -> bool:
++        """True when APT knows a flatpak package (lists are empty on a fresh install)."""
++        binary = shutil.which("apt-cache")
++        if binary is None:
++            return True
++        try:
++            output = run_capture([binary, "policy", "flatpak"]).stdout
++        except CancelledError:
++            raise
++        except Exception:  # noqa: BLE001
++            return True
++        for line in output.splitlines():
++            line = line.strip()
++            if line.startswith("Candidate:"):
++                return "(none)" not in line
++        return False
++
 +    @staticmethod
 +    def enable_flatpak() -> str:
 +        """Install Flatpak when missing, add Flathub, and fetch its app list."""
 +        installed_now = False
 +        if shutil.which("flatpak") is None:
++            if not ActionWorker.flatpak_installable():
++                refresh_package_indexes()
++                jobs.check()
++                if not ActionWorker.flatpak_installable():
++                    raise RuntimeError(
++                        "Flatpak is not available from your software sources. "
++                        "Check your internet connection and try again."
++                    )
 +            progress.report("Installing Flatpak…")
 +            install_packages(["flatpak"])
 +            jobs.check()

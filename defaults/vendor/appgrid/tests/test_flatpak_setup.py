@@ -23,6 +23,9 @@ class EnableFlatpakWorkerTests(unittest.TestCase):
     def setUp(self) -> None:
         jobs.reset()
         progress.set_reporter(None)
+        patcher = mock.patch.object(ActionWorker, "flatpak_installable", return_value=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def _patches(self, *, which, remotes=("flathub",)):
         return (
@@ -84,6 +87,48 @@ class EnableFlatpakWorkerTests(unittest.TestCase):
             with self.assertRaises(CancelledError):
                 ActionWorker.enable_flatpak()
         remote.assert_not_called()
+
+
+class FlatpakPackageListTests(unittest.TestCase):
+    def setUp(self) -> None:
+        jobs.reset()
+        progress.set_reporter(None)
+
+    def test_installable_reads_candidate(self) -> None:
+        with mock.patch.object(worker_mod.shutil, "which", return_value="/usr/bin/apt-cache"), \
+             mock.patch.object(worker_mod, "run_capture") as run:
+            run.return_value.stdout = "flatpak:\n  Installed: (none)\n  Candidate: 1.14.6-1\n"
+            self.assertTrue(ActionWorker.flatpak_installable())
+            run.return_value.stdout = "flatpak:\n  Installed: (none)\n  Candidate: (none)\n"
+            self.assertFalse(ActionWorker.flatpak_installable())
+            run.return_value.stdout = "N: Unable to locate package flatpak\n"
+            self.assertFalse(ActionWorker.flatpak_installable())
+
+    def test_refreshes_lists_before_install_when_flatpak_unknown(self) -> None:
+        known = {"yes": False}
+        present = {"flatpak": False}
+        with mock.patch.object(ActionWorker, "flatpak_installable", side_effect=lambda: known["yes"]), \
+             mock.patch.object(worker_mod.shutil, "which",
+                               side_effect=lambda n: "/usr/bin/flatpak" if present["flatpak"] else None), \
+             mock.patch.object(worker_mod, "refresh_package_indexes",
+                               side_effect=lambda: known.update(yes=True)) as refresh, \
+             mock.patch.object(worker_mod, "install_packages",
+                               side_effect=lambda n: present.update(flatpak=True)) as install, \
+             mock.patch.object(worker_mod, "ensure_flathub_remote", return_value="flathub"), \
+             mock.patch.object(worker_mod, "scope_has_remote", return_value=True), \
+             mock.patch.object(worker_mod, "refresh_appstream"):
+            ActionWorker.enable_flatpak()
+        refresh.assert_called_once_with()
+        install.assert_called_once_with(["flatpak"])
+
+    def test_fails_clearly_when_still_unknown_after_refresh(self) -> None:
+        with mock.patch.object(ActionWorker, "flatpak_installable", return_value=False), \
+             mock.patch.object(worker_mod.shutil, "which", return_value=None), \
+             mock.patch.object(worker_mod, "refresh_package_indexes"), \
+             mock.patch.object(worker_mod, "install_packages") as install:
+            with self.assertRaisesRegex(RuntimeError, "not available"):
+                ActionWorker.enable_flatpak()
+        install.assert_not_called()
 
 
 class _FakeSettings:
@@ -149,6 +194,16 @@ class ControllerFlatpakToggleTests(unittest.TestCase):
         ctl.reload = lambda: None
         ctl.setFlatpakEnabled(False)
         self.assertFalse(ctl.flatpakEnabled)
+
+    def test_first_launch_without_apt_lists_refreshes_once(self) -> None:
+        ctl = self._controller()
+        with mock.patch.object(controller_mod.glob, "glob", return_value=[]):
+            self.assertTrue(ctl._needs_first_index_refresh())
+        with mock.patch.object(controller_mod.glob, "glob", return_value=["x_Packages.lz4"]):
+            self.assertFalse(ctl._needs_first_index_refresh())
+        ctl._demo = True
+        with mock.patch.object(controller_mod.glob, "glob", return_value=[]):
+            self.assertFalse(ctl._needs_first_index_refresh())
 
     def test_stale_enabled_setting_without_flatpak_is_reset(self) -> None:
         ctl = self._controller(enabled=True, flatpak_installed=False)
