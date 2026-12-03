@@ -111,14 +111,14 @@ class FlatpakPackageListTests(unittest.TestCase):
              mock.patch.object(worker_mod.shutil, "which",
                                side_effect=lambda n: "/usr/bin/flatpak" if present["flatpak"] else None), \
              mock.patch.object(worker_mod, "refresh_package_indexes",
-                               side_effect=lambda: known.update(yes=True)) as refresh, \
+                               side_effect=lambda prefer_helper=False: known.update(yes=True)) as refresh, \
              mock.patch.object(worker_mod, "install_packages",
                                side_effect=lambda n: present.update(flatpak=True)) as install, \
              mock.patch.object(worker_mod, "ensure_flathub_remote", return_value="flathub"), \
              mock.patch.object(worker_mod, "scope_has_remote", return_value=True), \
              mock.patch.object(worker_mod, "refresh_appstream"):
             ActionWorker.enable_flatpak()
-        refresh.assert_called_once_with()
+        refresh.assert_called_once_with(prefer_helper=True)
         install.assert_called_once_with(["flatpak"])
 
     def test_fails_clearly_when_still_unknown_after_refresh(self) -> None:
@@ -147,6 +147,27 @@ class PackageKitAuthFallbackTests(unittest.TestCase):
                                side_effect=lambda action, pkgs: calls.append(action)):
             packagekit.install_packages(["flatpak"])
         self.assertEqual(calls, ["install"])
+
+
+class RefreshHelperTests(unittest.TestCase):
+    def test_prefer_helper_runs_apt_update_through_helper(self) -> None:
+        from appgrid.services import packagekit
+
+        with mock.patch.object(packagekit, "_helper", return_value="/usr/bin/appgrid-apt-helper"), \
+             mock.patch.object(packagekit, "_run_helper") as helper, \
+             mock.patch.object(packagekit, "_packagekit_then_helper") as pk:
+            packagekit.refresh_package_indexes(prefer_helper=True)
+        helper.assert_called_once_with("refresh", [])
+        pk.assert_not_called()
+
+    def test_default_refresh_still_uses_packagekit_first(self) -> None:
+        from appgrid.services import packagekit
+
+        with mock.patch.object(packagekit, "_packagekit_then_helper", return_value=True) as pk, \
+             mock.patch.object(packagekit, "_run_helper") as helper:
+            packagekit.refresh_package_indexes()
+        pk.assert_called_once()
+        helper.assert_not_called()
 
 
 class _FakeSettings:
@@ -217,7 +238,11 @@ class ControllerFlatpakToggleTests(unittest.TestCase):
         ctl = self._controller()
         with mock.patch.object(controller_mod.glob, "glob", return_value=[]):
             self.assertTrue(ctl._needs_first_index_refresh())
-        with mock.patch.object(controller_mod.glob, "glob", return_value=["x_Packages.lz4"]):
+        cdrom = ["/var/lib/apt/lists/_cdrom_dists_resolute_main_binary-amd64_Packages"]
+        with mock.patch.object(controller_mod.glob, "glob", return_value=cdrom):
+            self.assertTrue(ctl._needs_first_index_refresh())
+        net = [*cdrom, "/var/lib/apt/lists/archive.ubuntu.com_ubuntu_dists_resolute_main_binary-amd64_Packages.lz4"]
+        with mock.patch.object(controller_mod.glob, "glob", return_value=net):
             self.assertFalse(ctl._needs_first_index_refresh())
         ctl._demo = True
         with mock.patch.object(controller_mod.glob, "glob", return_value=[]):
