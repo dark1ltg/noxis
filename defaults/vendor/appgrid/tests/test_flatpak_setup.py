@@ -149,6 +149,23 @@ class PackageKitAuthFallbackTests(unittest.TestCase):
         self.assertEqual(calls, ["install"])
 
 
+class RegistryRefreshPluginsTests(unittest.TestCase):
+    def test_flatpak_backend_registered_once_the_tool_appears(self) -> None:
+        from appgrid.backends import registry as registry_mod
+
+        with mock.patch.object(registry_mod, "is_debian_family", return_value=True), \
+             mock.patch.object(registry_mod.AptBackend, "available", return_value=True), \
+             mock.patch.object(registry_mod.FlatpakBackend, "available", return_value=False):
+            reg = registry_mod.BackendRegistry()
+        self.assertNotIn("flatpak", reg.plugins)
+        self.assertEqual(reg.backend_names(True), ["apt"])
+        with mock.patch.object(registry_mod, "is_debian_family", return_value=True), \
+             mock.patch.object(registry_mod.FlatpakBackend, "available", return_value=True):
+            reg.refresh_plugins()
+        self.assertIn("flatpak", reg.plugins)
+        self.assertEqual(reg.backend_names(True), ["apt", "flatpak"])
+
+
 class RefreshHelperTests(unittest.TestCase):
     def test_prefer_helper_runs_apt_update_through_helper(self) -> None:
         from appgrid.services import packagekit

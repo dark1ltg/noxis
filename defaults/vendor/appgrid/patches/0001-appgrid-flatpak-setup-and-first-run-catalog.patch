@@ -1,3 +1,22 @@
+diff --git a/appgrid/backends/registry.py b/appgrid/backends/registry.py
+index 84f560e..e6fcfaa 100644
+--- a/appgrid/backends/registry.py
++++ b/appgrid/backends/registry.py
+@@ -32,6 +32,14 @@ class BackendRegistry:
+         if flatpak.available():
+             self.plugins["flatpak"] = flatpak
+ 
++    def refresh_plugins(self) -> None:
++        """Pick up a backend whose tool was installed after AppGrid started."""
++        if self.demo or "flatpak" in self.plugins or not is_debian_family():
++            return
++        flatpak = FlatpakBackend()
++        if flatpak.available():
++            self.plugins["flatpak"] = flatpak
++
+     def backend_names(self, flatpak_enabled: bool) -> list[str]:
+         names = ["apt"]
+         if flatpak_enabled and "flatpak" in self.plugins:
 diff --git a/appgrid/controller.py b/appgrid/controller.py
 index 81ee63c..a316742 100644
 --- a/appgrid/controller.py
@@ -226,7 +245,7 @@ index cff0df9..81e5236 100644
          return
      from appgrid.helpers.apt_helper import apt_bin
 diff --git a/appgrid/services/worker.py b/appgrid/services/worker.py
-index 070b9cf..2e4ee8d 100644
+index 070b9cf..883d689 100644
 --- a/appgrid/services/worker.py
 +++ b/appgrid/services/worker.py
 @@ -1,13 +1,21 @@
@@ -278,7 +297,7 @@ index 070b9cf..2e4ee8d 100644
                      self.indexesRefreshed.emit(True)
                  except CancelledError:
                      raise
-@@ -157,10 +167,63 @@ class ActionWorker(QThread):
+@@ -157,10 +167,65 @@ class ActionWorker(QThread):
              )
          return f"{verb} {entry.name}"
  
@@ -337,7 +356,9 @@ index 070b9cf..2e4ee8d 100644
          progress.report_percent(None)
          try:
 +            if self._action == "enable-flatpak":
-+                self.finished_ok.emit(self.enable_flatpak())
++                message = self.enable_flatpak()
++                self._registry.refresh_plugins()
++                self.finished_ok.emit(message)
 +                return
              if self._action == "update-all":
                  completed = 0
