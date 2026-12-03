@@ -1,5 +1,5 @@
 diff --git a/appgrid/controller.py b/appgrid/controller.py
-index 81ee63c..2245d4a 100644
+index 81ee63c..9cf86c8 100644
 --- a/appgrid/controller.py
 +++ b/appgrid/controller.py
 @@ -1,5 +1,6 @@
@@ -23,7 +23,15 @@ index 81ee63c..2245d4a 100644
          self._source = AppListModel()
          self._model = AppFilterModel(self._source)
          self._status = "Loading apps…"
-@@ -407,6 +415,9 @@ class AppController(QObject):
+@@ -58,6 +66,7 @@ class AppController(QObject):
+         # Generation so a stale clear timer cannot wipe a newer sticky (#4).
+         self._pending_status_gen: int = 0
+         self._active_action: str = ""
++        self._flatpak_setup_running = False
+         self._worker: ActionWorker | None = None
+         self._catalog_worker: CatalogWorker | None = None
+         self._reload_again = False
+@@ -407,6 +416,9 @@ class AppController(QObject):
          enabled = bool(enabled)
          if enabled == bool(self.flatpakEnabled):
              return
@@ -33,7 +41,7 @@ index 81ee63c..2245d4a 100644
          self._settings.flatpak_enabled = enabled
          self.settingsChanged.emit()
          if self._action_running():
-@@ -414,6 +425,18 @@ class AppController(QObject):
+@@ -414,6 +426,19 @@ class AppController(QObject):
              return
          self.reload()
  
@@ -46,13 +54,14 @@ index 81ee63c..2245d4a 100644
 +        else:
 +            self._run("enable-flatpak")
 +            if self._active_action == "enable-flatpak":
++                self._flatpak_setup_running = True
 +                return
 +        self.settingsChanged.emit()
 +
      @staticmethod
      def _thread_running(worker) -> bool:
          if worker is None:
-@@ -643,15 +666,16 @@ class AppController(QObject):
+@@ -643,15 +668,16 @@ class AppController(QObject):
              self._set_status("Still loading the app list…")
              return
          entry = self._selected
@@ -73,21 +82,23 @@ index 81ee63c..2245d4a 100644
              }[action]
          self._pending_status = None
          self._pending_status_gen += 1
-@@ -677,6 +701,9 @@ class AppController(QObject):
+@@ -677,6 +703,10 @@ class AppController(QObject):
  
      def _on_ok(self, message: str) -> None:
          # Mirror fail-path: deferred reload until the action thread has stopped (#1).
-+        if self._active_action == "enable-flatpak":
++        if self._flatpak_setup_running:
++            self._flatpak_setup_running = False
 +            self._settings.flatpak_enabled = True
 +            self.settingsChanged.emit()
          self._set_active_action("")
          self._pending_status = message
          self._pending_status_gen += 1
-@@ -691,6 +718,9 @@ class AppController(QObject):
+@@ -691,6 +721,10 @@ class AppController(QObject):
          # Refresh install flags after fail/cancel so DetailPage/grid match reality:
          # failed install with nothing installed → Not Installed; failed update/remove
          # that left the app installed → stay Installed (failure stays in the footer).
-+        if self._active_action == "enable-flatpak":
++        if self._flatpak_setup_running:
++            self._flatpak_setup_running = False
 +            self._settings.flatpak_enabled = False
 +            self.settingsChanged.emit()
          self._set_active_action("")

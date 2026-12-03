@@ -123,6 +123,18 @@ class ControllerFlatpakToggleTests(unittest.TestCase):
         ctl._on_fail("Authentication failed")
         self.assertFalse(ctl.flatpakEnabled)
 
+    def test_cancelled_setup_resets_switch(self) -> None:
+        ctl = self._controller()
+        ctl._run = lambda action: setattr(ctl, "_active_action", action)
+        ctl._reload_after_action = lambda: None
+        changed: list[bool] = []
+        ctl.settingsChanged.connect(lambda: changed.append(True))
+        ctl.setFlatpakEnabled(True)
+        ctl._active_action = "cancelling"
+        ctl._on_fail("Cancelled.")
+        self.assertFalse(ctl.flatpakEnabled)
+        self.assertTrue(changed)
+
     def test_busy_controller_refuses_and_resyncs_switch(self) -> None:
         ctl = self._controller()
         ctl._busy = True
