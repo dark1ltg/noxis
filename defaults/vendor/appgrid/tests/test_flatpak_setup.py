@@ -131,6 +131,24 @@ class FlatpakPackageListTests(unittest.TestCase):
         install.assert_not_called()
 
 
+class PackageKitAuthFallbackTests(unittest.TestCase):
+    def test_pkgcli_auth_failure_falls_back_to_helper(self) -> None:
+        from appgrid.services import packagekit
+
+        message = "Error: Failed to obtain authentication."
+        self.assertTrue(packagekit._looks_helper_fallback(message))
+        self.assertFalse(packagekit._looks_wrong_password(message))
+
+        calls: list[str] = []
+        with mock.patch.object(packagekit, "_packagekit_cli", return_value=("/usr/bin/pkgcli", "pkgcli")), \
+             mock.patch.object(packagekit, "_helper", return_value="/usr/bin/appgrid-apt-helper"), \
+             mock.patch.object(packagekit, "run_streaming", return_value=(1, message)), \
+             mock.patch.object(packagekit, "_run_helper",
+                               side_effect=lambda action, pkgs: calls.append(action)):
+            packagekit.install_packages(["flatpak"])
+        self.assertEqual(calls, ["install"])
+
+
 class _FakeSettings:
     def __init__(self, enabled: bool = False) -> None:
         self.flatpak_enabled = enabled

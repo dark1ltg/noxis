@@ -183,6 +183,18 @@ index bc8bf86..bc14c9b 100644
          }
  
          Label {
+diff --git a/appgrid/services/packagekit.py b/appgrid/services/packagekit.py
+index cff0df9..a160f3b 100644
+--- a/appgrid/services/packagekit.py
++++ b/appgrid/services/packagekit.py
+@@ -23,6 +23,7 @@ _NOOP_TEXT = (
+ # Explicit “no dialog / no session” — blank uses a separate auth-ish exit path (#3).
+ _HELPER_FALLBACK_TEXT = (
+     "failed to obtain authorization",
++    "failed to obtain authentication",
+     "no session for cookie",
+     "no agent is available",
+     "authorization requires authentication but no agent",
 diff --git a/appgrid/services/worker.py b/appgrid/services/worker.py
 index 070b9cf..a2ab7ac 100644
 --- a/appgrid/services/worker.py
