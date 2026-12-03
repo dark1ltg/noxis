@@ -575,10 +575,10 @@ CASPER_GENERATE_UUID=1 mkinitramfs -o /tmp/noxis-casper-initrd "$KVER"
 
 # Verify the live casper initrd has BOOT=casper, uuid.conf, and Noxis Plymouth
 INITRD_LIST="$(lsinitramfs /tmp/noxis-casper-initrd)"
-echo "$INITRD_LIST" | grep -q '^conf/conf.d/default-boot-to-casper.conf$'
-echo "$INITRD_LIST" | grep -q '^conf/uuid.conf$'
-echo "$INITRD_LIST" | grep -q 'plymouth/themes/noxis-logo/noxis-logo.plymouth$'
-echo "$INITRD_LIST" | grep -q 'plymouth/themes/noxis-text/noxis-text.plymouth$'
+grep -q '^conf/conf.d/default-boot-to-casper.conf$' <<< "$INITRD_LIST"
+grep -q '^conf/uuid.conf$' <<< "$INITRD_LIST"
+grep -q 'plymouth/themes/noxis-logo/noxis-logo.plymouth$' <<< "$INITRD_LIST"
+grep -q 'plymouth/themes/noxis-text/noxis-text.plymouth$' <<< "$INITRD_LIST"
 
 rm -rf /tmp/noxis-initrd-extract && mkdir -p /tmp/noxis-initrd-extract
 unmkinitramfs /tmp/noxis-casper-initrd /tmp/noxis-initrd-extract
