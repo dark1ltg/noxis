@@ -100,13 +100,59 @@ elif [ -d "$ROOT/defaults/calamares/branding/noxis" ] && [ -d /etc/calamares ]; 
   fi
 fi
 
+# Update Calamares launchers to use Vivaldi + live user noxis + Noxis branding
+# (Firefox is purged by hook 01 — leave stock BROWSER=firefox and paths break).
 if [ -f /usr/bin/calamares-launch-normal ]; then
-  sed -i -e 's|/etc/calamares/branding/kubuntu/|/etc/calamares/branding/noxis/|g' \
+  sed -i \
+    -e "s|sudo -H -u kubuntu firefox|sudo -H -u \${SUDO_USER:-noxis} vivaldi-stable|g" \
+    -e 's|/etc/calamares/branding/kubuntu/|/etc/calamares/branding/noxis/|g' \
     /usr/bin/calamares-launch-normal || true
 fi
 if [ -f /usr/bin/calamares-launch-oem ]; then
-  sed -i -e 's|/etc/calamares/branding/kubuntu/|/etc/calamares/branding/noxis/|g' \
+  sed -i \
+    -e "s|sudo -H -u kubuntu firefox|sudo -H -u \${SUDO_USER:-noxis} vivaldi-stable|g" \
+    -e 's|/etc/calamares/branding/kubuntu/|/etc/calamares/branding/noxis/|g' \
     /usr/bin/calamares-launch-oem || true
+fi
+
+# Brand Calamares desktop launchers (match remaster.sh).
+if [ -f /usr/share/applications/kubuntu-calamares.desktop ]; then
+  cat > /usr/share/applications/kubuntu-calamares.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install Noxis 26.04 LTS
+GenericName=Noxis System Installer
+Comment=Install Noxis 26.04.1 LTS onto your computer
+Exec=/bin/sh -c '/usr/bin/xhost +si:localuser:root >/dev/null 2>&1; exec sudo env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="$XAUTHORITY" QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=kde /usr/bin/calamares-launch-normal'
+Icon=noxis-logo
+Terminal=false
+Categories=Qt;System;
+Keywords=calamares;system;installer;noxis;
+StartupNotify=true
+EOF
+fi
+if [ -f /usr/share/applications/calamares.desktop ]; then
+  cat > /usr/share/applications/calamares.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install Noxis 26.04 LTS
+GenericName=Noxis System Installer
+Comment=Install Noxis 26.04.1 LTS onto your computer
+Exec=/bin/sh -c '/usr/bin/xhost +si:localuser:root >/dev/null 2>&1; exec sudo env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="$XAUTHORITY" QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=kde /usr/bin/calamares-launch-normal'
+Icon=noxis-logo
+Terminal=false
+Categories=Qt;System;
+Keywords=calamares;system;installer;noxis;
+StartupNotify=true
+EOF
+fi
+if [ -f /usr/share/applications/calamares-launch-oem.desktop ]; then
+  sed -i \
+    -e 's/Kubuntu/Noxis/g' \
+    -e 's/^Icon=.*/Icon=noxis-logo/' \
+    /usr/share/applications/calamares-launch-oem.desktop || true
 fi
 
 cat > /etc/sudoers.d/noxis-calamares <<'EOF'

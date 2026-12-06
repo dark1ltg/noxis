@@ -173,6 +173,8 @@ ColumnLayout {
                  && !PlasmaNM.Configuration.airplaneModeEnabled
                  && enabledConnections.wirelessEnabled
                  && !connectionModel.delayModelUpdates
+                 && !root.joinInFlight
+                 && !root.passwordKey
         onTriggered: handler.requestScan()
     }
 
@@ -206,6 +208,9 @@ ColumnLayout {
         if (!enabledConnections.wirelessEnabled)
             return
         if (connectionModel.delayModelUpdates)
+            return
+        // Scanning mid-join can drop the AP row and wipe the password prompt.
+        if (root.joinInFlight || root.passwordKey.length > 0)
             return
         handler.requestScan()
     }
@@ -328,6 +333,10 @@ ColumnLayout {
     // and delayModelUpdates cannot leak.
     function ensurePasswordPromptVisible() {
         if (!root.passwordKey)
+            return
+        // Keep the prompt through an in-flight join — scans can temporarily
+        // drop the AP row keyed by SpecificPath and must not wipe fail state.
+        if (root.joinInFlight || root.promptActivating)
             return
         // Do not clear just because search hid the row — only if the network
         // disappeared from the underlying model entirely. Top-level prompt bar
@@ -541,10 +550,12 @@ ColumnLayout {
             icon.name: handler.scanning ? "view-refresh" : "network-wireless-symbolic"
             text: i18n("Scan")
             display: PlasmaComponents3.AbstractButton.TextBesideIcon
-            // Match the scan timer: never scan while a password prompt holds delayModelUpdates.
+            // Never scan while prompting or joining — row churn clears the prompt.
             enabled: root.wifiAdministrativelyEnabled
                      && enabledConnections.wirelessEnabled
                      && !connectionModel.delayModelUpdates
+                     && !root.joinInFlight
+                     && !root.passwordKey
             onClicked: handler.requestScan()
             PlasmaComponents3.ToolTip {
                 text: handler.scanning ? i18n("Scanning…") : i18n("Scan for networks")

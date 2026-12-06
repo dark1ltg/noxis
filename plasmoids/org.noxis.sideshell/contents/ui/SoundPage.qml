@@ -111,9 +111,11 @@ ColumnLayout {
             } else if (cmd.indexOf("set-sink-mute") !== -1) {
                 root.audioError = ""
                 root.mutePending = false
+                exec.run("LC_ALL=C timeout 3 pactl get-sink-mute @DEFAULT_SINK@")
             } else if (cmd.indexOf("mic-set-mute") !== -1) {
                 root.audioError = ""
                 root.micMutePending = false
+                exec.run("timeout 3 noxis-cc-helpers mic-get-mute")
             } else if (cmd.indexOf("set-") !== -1) {
                 root.audioError = ""
             }
@@ -221,12 +223,12 @@ ColumnLayout {
             PlasmaComponents3.CheckBox {
                 id: muteBox
                 text: i18n("Mute")
+                enabled: !root.mutePending
                 onToggled: {
-                    if (!root.syncing)
-                        if (!root.mutePending) {
-                            root.mutePending = true
-                            exec.run("LC_ALL=C timeout 3 pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
-                        }
+                    if (root.syncing || root.mutePending)
+                        return
+                    root.mutePending = true
+                    exec.run("LC_ALL=C timeout 3 pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
                 }
             }
         }
@@ -253,12 +255,12 @@ ColumnLayout {
                 PlasmaComponents3.Switch {
                     id: micSwitch
                     checked: false
+                    enabled: !root.micMutePending
                     onToggled: {
-                        if (!root.syncing)
-                            if (!root.micMutePending) {
-                                root.micMutePending = true
-                                exec.run("timeout 3 noxis-cc-helpers mic-set-mute " + (checked ? "0" : "1"))
-                            }
+                        if (root.syncing || root.micMutePending)
+                            return
+                        root.micMutePending = true
+                        exec.run("timeout 3 noxis-cc-helpers mic-set-mute " + (checked ? "0" : "1"))
                     }
                 }
                 PlasmaComponents3.Label { text: i18n("Microphone"); color: "white" }

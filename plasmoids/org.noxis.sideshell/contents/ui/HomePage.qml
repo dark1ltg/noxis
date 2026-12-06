@@ -65,12 +65,10 @@ ColumnLayout {
                 }
             } else if (cmd.indexOf("pactl set-sink-mute") !== -1) {
                 root.mutePending = false
-                if (exitCode === 124) {
-                    volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-mute @DEFAULT_SINK@")
-                } else if (exitCode !== 0) {
+                // Always re-read so the checkbox cannot stick after a swallowed toggle.
+                volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-mute @DEFAULT_SINK@")
+                if (exitCode !== 0 && exitCode !== 124)
                     root.volumeError = i18n("Could not set mute (pactl %1).", exitCode)
-                    volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-mute @DEFAULT_SINK@")
-                }
             }
         }
     }
@@ -297,11 +295,12 @@ ColumnLayout {
         PlasmaComponents3.CheckBox {
             id: muteBox
             text: i18n("Mute")
+            enabled: !root.mutePending
             onToggled: {
-                if (!root.volumeSyncing && !root.mutePending) {
-                    root.mutePending = true
-                    volumeExec.run("LC_ALL=C timeout 3 pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
-                }
+                if (root.volumeSyncing || root.mutePending)
+                    return
+                root.mutePending = true
+                volumeExec.run("LC_ALL=C timeout 3 pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
             }
         }
         PlasmaComponents3.Label {
