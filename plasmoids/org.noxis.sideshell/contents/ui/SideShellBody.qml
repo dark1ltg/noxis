@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
+import org.kde.plasma.extras as PlasmaExtras
 
 // Deepin-style control center body: content pane | right icon rail.
 // Flush to the screen's right edge; only the left side is rounded.
@@ -131,24 +132,44 @@ Item {
                                 Layout.leftMargin: Kirigami.Units.gridUnit
                                 Layout.rightMargin: Kirigami.Units.gridUnit
                                 Layout.topMargin: Kirigami.Units.smallSpacing
-                                sourceComponent: {
-                                    if (!body.categories.length)
-                                        return null
-                                    const page = body.categories[body.currentCategory].page
-                                    if (page === "home")
-                                        return homePage
-                                    if (page === "sound")
-                                        return soundPage
-                                    if (page === "network")
-                                        return networkPage
-                                    if (page === "bluetooth")
-                                        return bluetoothPage
-                                    if (page === "power")
-                                        return powerPage
-                                    if (page === "appearance")
-                                        return appearancePage
-                                    return genericPage
+                                // Load feature pages by URL so a broken page (e.g. missing
+                                // PlasmaNM QML type) cannot make SideShellBody itself unavailable.
+                                readonly property string pageId: body.categories.length
+                                    ? body.categories[body.currentCategory].page
+                                    : ""
+                                readonly property bool isFeaturePage: pageId === "home"
+                                    || pageId === "sound"
+                                    || pageId === "network"
+                                    || pageId === "bluetooth"
+                                    || pageId === "power"
+                                    || pageId === "appearance"
+                                source: {
+                                    if (!isFeaturePage)
+                                        return ""
+                                    switch (pageId) {
+                                    case "home": return Qt.resolvedUrl("HomePage.qml")
+                                    case "sound": return Qt.resolvedUrl("SoundPage.qml")
+                                    case "network": return Qt.resolvedUrl("NetworkPage.qml")
+                                    case "bluetooth": return Qt.resolvedUrl("BluetoothPage.qml")
+                                    case "power": return Qt.resolvedUrl("PowerPage.qml")
+                                    case "appearance": return Qt.resolvedUrl("AppearancePage.qml")
+                                    default: return ""
+                                    }
                                 }
+                                sourceComponent: isFeaturePage
+                                    ? undefined
+                                    : (body.categories.length ? genericPage : null)
+                            }
+
+                            PlasmaExtras.PlaceholderMessage {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: Kirigami.Units.gridUnit
+                                Layout.rightMargin: Kirigami.Units.gridUnit
+                                Layout.topMargin: Kirigami.Units.largeSpacing
+                                visible: pageLoader.status === Loader.Error
+                                iconName: "dialog-error"
+                                text: i18n("This page failed to load")
+                                explanation: i18n("Other Side Shell pages still work. Missing Plasma packages (for example plasma-nm) are a common cause.")
                             }
 
                             Binding {
@@ -265,12 +286,8 @@ Item {
         }
     }
 
-    Component { id: homePage; HomePage {} }
-    Component { id: soundPage; SoundPage {} }
-    Component { id: networkPage; NetworkPage {} }
-    Component { id: bluetoothPage; BluetoothPage {} }
-    Component { id: powerPage; PowerPage {} }
-    Component { id: appearancePage; AppearancePage {} }
+    // Feature pages are loaded via Qt.resolvedUrl above — do not declare them as
+    // typed Components here, or a single broken page makes SideShellBody unavailable.
     Component {
         id: genericPage
         GenericSettingsPage {

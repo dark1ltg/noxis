@@ -72,7 +72,9 @@ ColumnLayout {
         property string connectionPath: ""
 
         title: i18nc("@title:window", "Forget Connection")
-        subtitle: i18nc("@info", "Forget the connection “%1”?", connectionName)
+        // Escape for PromptDialog rich text — SSIDs can contain &, <, >.
+        subtitle: i18nc("@info", "Forget the connection “%1”?",
+            connectionName.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"))
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
 
         onAccepted: {
