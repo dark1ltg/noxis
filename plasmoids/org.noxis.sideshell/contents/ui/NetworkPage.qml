@@ -64,8 +64,17 @@ ColumnLayout {
         sourceModel: connectionModel
     }
 
-    PlasmaNM.ForgetConnectionDialog {
+    // Local dialog: PlasmaNM.ForgetConnectionDialog is not in every plasma-nm
+    // package (newer upstream only), and its absence makes the whole Side Shell fail to load.
+    Kirigami.PromptDialog {
         id: forgetDialog
+        property string connectionName: ""
+        property string connectionPath: ""
+
+        title: i18nc("@title:window", "Forget Connection")
+        subtitle: i18nc("@info", "Forget the connection “%1”?", connectionName)
+        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+
         onAccepted: {
             if (root.passwordKey && root.passwordKey === connectionPath)
                 root.clearPasswordPrompt()
