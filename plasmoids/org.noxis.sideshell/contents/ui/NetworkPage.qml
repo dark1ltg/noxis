@@ -34,6 +34,13 @@ ColumnLayout {
 
     PlasmaNM.Handler {
         id: handler
+
+        onConnectionActivationFailed: function (connectionPath, message) {
+            activationError.text = message && message.length
+                ? message
+                : i18n("Failed to connect to the network.")
+            activationError.visible = true
+        }
     }
 
     PlasmaNM.EnabledConnections {
@@ -78,8 +85,9 @@ ColumnLayout {
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
 
         onAccepted: {
-            if (root.passwordKey && root.passwordKey === connectionPath)
-                root.clearPasswordPrompt()
+            // passwordKey is usually SpecificPath; connectionPath is the settings
+            // path. Clear any open prompt/delay flags before removing either way.
+            root.clearPasswordPrompt()
             handler.removeConnection(connectionPath)
         }
     }
@@ -243,6 +251,7 @@ ColumnLayout {
     }
 
     function connectOrPrompt(model, proxyRow) {
+        activationError.visible = false
         if (model.ConnectionState !== PlasmaNM.Enums.Deactivated) {
             handler.deactivateConnection(model.ConnectionPath, model.DevicePath)
             root.clearPasswordPrompt()
@@ -277,6 +286,7 @@ ColumnLayout {
         const value = (password !== undefined && password !== null) ? String(password) : (root.passwordDraft || "")
         if (!value.length)
             return
+        activationError.visible = false
         handler.addAndActivateConnection(model.DevicePath, model.SpecificPath, value)
         root.clearPasswordPrompt()
     }
@@ -292,6 +302,15 @@ ColumnLayout {
                 onTriggered: Qt.openUrlExternally(networkStatus.networkCheckUrl)
             }
         ]
+    }
+
+    Kirigami.InlineMessage {
+        id: activationError
+        Layout.fillWidth: true
+        type: Kirigami.MessageType.Error
+        visible: false
+        showCloseButton: true
+        text: ""
     }
 
     RowLayout {
@@ -333,7 +352,10 @@ ColumnLayout {
             icon.name: handler.scanning ? "view-refresh" : "network-wireless-symbolic"
             text: i18n("Scan")
             display: PlasmaComponents3.AbstractButton.TextBesideIcon
-            enabled: root.wifiAdministrativelyEnabled && enabledConnections.wirelessEnabled
+            // Match the scan timer: never scan while a password prompt holds delayModelUpdates.
+            enabled: root.wifiAdministrativelyEnabled
+                     && enabledConnections.wirelessEnabled
+                     && !connectionModel.delayModelUpdates
             onClicked: handler.requestScan()
             PlasmaComponents3.ToolTip {
                 text: handler.scanning ? i18n("Scanning…") : i18n("Scan for networks")
@@ -482,10 +504,10 @@ ColumnLayout {
                         }
 
                         PlasmaComponents3.Button {
-                            // Match the stock applet: allow Disconnect while Activating
-                            // so a stuck/pending connection can be cancelled.
+                            // Allow Connect when idle, Disconnect when active or Activating
+                            // (cancel a stuck/pending association). Only Deactivating is blocked.
                             text: row.deactivated ? i18n("Connect") : i18n("Disconnect")
-                            enabled: row.deactivated || row.activating
+                            enabled: !row.deactivating
                             onClicked: root.connectOrPrompt(model, row.index)
                         }
 

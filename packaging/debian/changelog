@@ -1,3 +1,13 @@
+noxis-desktop (0.2.11) resolute; urgency=medium
+
+  * Network page: Disconnect was disabled while connected (only name-click
+    worked); enable for Activated/Activating.
+  * Disable manual Scan while delayModelUpdates is held by a password prompt.
+  * Show connectionActivationFailed errors in-page.
+  * Side Shell Loader: clear sourceComponent with null, not undefined.
+
+ -- Noxis <noxis@localhost>  Sun, 06 Dec 2026 15:55:00 +0000
+
 noxis-desktop (0.2.10) resolute; urgency=medium
 
   * Side Shell: load feature pages by URL so a NetworkPage (or other page)

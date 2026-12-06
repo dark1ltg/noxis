@@ -156,8 +156,10 @@ Item {
                                     default: return ""
                                     }
                                 }
+                                // Use null (not undefined): undefined bindings may leave the
+                                // previous sourceComponent in place on some Qt versions.
                                 sourceComponent: isFeaturePage
-                                    ? undefined
+                                    ? null
                                     : (body.categories.length ? genericPage : null)
                             }
 
