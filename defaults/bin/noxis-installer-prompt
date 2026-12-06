@@ -241,10 +241,12 @@ class WifiDialog(QDialog):
                 conf_path = None
                 conn_id = f"noxis-live-{ssid}"
                 sec_u = str(security).upper()
-                if "SAE" in sec_u or "WPA3" in sec_u:
-                    key_mgmt = "sae"
-                elif "WEP" in sec_u:
+                # NM wpa-psk = WPA2 + WPA3 personal; sae = WPA3-only. Dual-mode
+                # labels like "WPA2 WPA3" must use wpa-psk or joins fail.
+                if "WEP" in sec_u and "WPA" not in sec_u and "SAE" not in sec_u:
                     key_mgmt = "none"
+                elif ("SAE" in sec_u or "WPA3" in sec_u) and "WPA2" not in sec_u:
+                    key_mgmt = "sae"
                 else:
                     key_mgmt = "wpa-psk"
                 try:

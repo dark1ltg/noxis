@@ -36,6 +36,9 @@ ColumnLayout {
     // Reactive join guard — JS enabled{} blocks do not rebind on model dataChanged.
     property bool joinInFlight: false
     property bool promptActivating: false
+    // True once we observe Activating after submit (avoids clearing joinInFlight
+    // on the still-Deactivated frame right after addAndActivateConnection).
+    property bool joinSawActivating: false
     readonly property color accent: "#2ecfff"
     readonly property var passwordValidatorRegex: (passwordSecurityType === PlasmaNM.Enums.StaticWep)
         ? /^(?:.{5}|[0-9a-fA-F]{10}|.{13}|[0-9a-fA-F]{26})$/
@@ -73,6 +76,7 @@ ColumnLayout {
                 return
             root.joinInFlight = false
             root.promptActivating = false
+            root.joinSawActivating = false
             activationError.text = message && message.length
                 ? message
                 : i18n("Failed to connect to the network.")
@@ -314,6 +318,7 @@ ColumnLayout {
         root.lastActivationAlt = ""
         root.joinInFlight = false
         root.promptActivating = false
+        root.joinSawActivating = false
         activationError.visible = false
         activationError.text = ""
     }
@@ -422,16 +427,18 @@ ColumnLayout {
         root.lastActivationAlt = model.SpecificPath || model.ConnectionPath || key
         root.joinInFlight = true
         root.promptActivating = true
+        root.joinSawActivating = false
+        // Stock plasma-nm releases DelayModelUpdates on submit. Keeping delay
+        // through Activating queues all role updates so Activated never emits
+        // dataChanged — prompt/joinInFlight stick forever after a successful join.
+        if (key)
+            root.setDelayUpdatesForKey(key, false)
+        root.clearAllDelayFlags()
         // Inline PSK stays in-Dock; do not arm foreign focus (kills click-away).
         handler.addAndActivateConnection(model.DevicePath, model.SpecificPath, value)
-        // Keep the prompt/delay until success (model leaves Deactivated) or
-        // connectionActivationFailed — so a wrong password can be retried.
-        if (key && root.passwordKey !== key) {
-            if (root.passwordKey)
-                root.setDelayUpdatesForKey(root.passwordKey, false)
+        // Keep the prompt visible until Activated or connectionActivationFailed.
+        if (key && root.passwordKey !== key)
             root.passwordKey = key
-            root.setDelayUpdatesForKey(key, true)
-        }
         root.passwordDraft = value
     }
 
@@ -576,14 +583,20 @@ ColumnLayout {
             const idx = connectionModel.index(row, 0)
             const state = connectionModel.data(idx, PlasmaNM.NetworkModel.ConnectionStateRole)
             // Keep reactive join guard in sync (enabled{} does not rebind on dataChanged).
-            root.promptActivating = (state === PlasmaNM.Enums.Activating)
+            if (state === PlasmaNM.Enums.Activating) {
+                root.joinSawActivating = true
+                root.promptActivating = true
+            } else {
+                root.promptActivating = false
+            }
             if (state === PlasmaNM.Enums.Activated) {
                 root.clearPasswordPrompt()
             } else if (state === PlasmaNM.Enums.Deactivated && root.joinInFlight
-                       && !root.promptActivating) {
-                // Activation ended without Activated; failure signal may already
-                // have cleared joinInFlight — ensure we can retry.
+                       && root.joinSawActivating) {
+                // Activation ended without Activated after we saw Activating;
+                // failure signal may already have cleared joinInFlight.
                 root.joinInFlight = false
+                root.promptActivating = false
             }
             // When ConnectionPath appears for an unsaved AP, record it for fail match.
             const connPath = String(connectionModel.data(idx, PlasmaNM.NetworkModel.ConnectionPathRole) || "")
