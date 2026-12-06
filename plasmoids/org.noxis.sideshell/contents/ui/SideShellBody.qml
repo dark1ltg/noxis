@@ -130,8 +130,16 @@ Item {
                         ColumnLayout {
                             id: pageBody
                             width: pageFlick.width
-                            height: pageFlick.pageFillsViewport ? pageFlick.height : undefined
                             spacing: Kirigami.Units.largeSpacing
+
+                            // Prefer Binding over height: undefined — leaving Network must
+                            // actually clear the explicit height or Home stays clipped.
+                            Binding {
+                                target: pageBody
+                                property: "height"
+                                value: pageFlick.height
+                                when: pageFlick.pageFillsViewport
+                            }
 
                             Loader {
                                 id: pageLoader
@@ -190,6 +198,21 @@ Item {
                                 property: "panelActive"
                                 value: body.panelActive
                                 when: pageLoader.item !== null && ("panelActive" in pageLoader.item)
+                            }
+
+                            // Loader does not auto-resize its item; without this, NetworkPage
+                            // stays at implicit height and Layout.fillHeight is wasted.
+                            Binding {
+                                target: pageLoader.item
+                                property: "width"
+                                value: pageLoader.width
+                                when: pageLoader.item !== null
+                            }
+                            Binding {
+                                target: pageLoader.item
+                                property: "height"
+                                value: pageLoader.height
+                                when: pageLoader.item !== null && pageFlick.pageFillsViewport
                             }
 
                             PlasmaComponents3.Button {

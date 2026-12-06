@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
+import org.kde.plasma.networkmanagement as PlasmaNM
 
 ColumnLayout {
     id: root
@@ -13,6 +14,25 @@ ColumnLayout {
     property var pendingRefreshCmds: []
     property date now: new Date()
     readonly property color accent: "#2ecfff"
+    readonly property bool wifiAdministrativelyEnabled:
+        !PlasmaNM.Configuration.airplaneModeEnabled
+        && wifiDevices.wirelessDeviceAvailable
+        && wifiEnabled.wirelessHwEnabled
+
+    // Same PlasmaNM stack as NetworkPage so Home Wi‑Fi cannot fight airplane mode
+    // or drift from the Network page via nmcli.
+    PlasmaNM.Handler {
+        id: wifiHandler
+    }
+    PlasmaNM.EnabledConnections {
+        id: wifiEnabled
+        onWirelessEnabledChanged: wifiCard.checked = Qt.binding(() =>
+            root.wifiAdministrativelyEnabled && wifiEnabled.wirelessEnabled
+        )
+    }
+    PlasmaNM.AvailableDevices {
+        id: wifiDevices
+    }
 
     function scheduleStatusCheck(cmd) {
         if (root.pendingRefreshCmds.indexOf(cmd) === -1)
@@ -52,11 +72,6 @@ ColumnLayout {
             } else if (cmd === "noxis-cc-helpers night-light-status") {
                 if (exitCode === 0)
                     nightLightCard.checked = (stdout || "").trim() === "on"
-            } else if (cmd === "LC_ALL=C nmcli radio wifi") {
-                if (exitCode === 0)
-                    wifiCard.checked = (stdout || "").toLowerCase().indexOf("enabled") !== -1
-                else
-                    wifiCard.checked = false
             } else if (cmd === "LC_ALL=C timeout 3 bluetoothctl show") {
                 if (exitCode === 0 && (stdout || "").indexOf("No default controller") === -1)
                     btCard.checked = (stdout || "").indexOf("Powered: yes") !== -1
@@ -68,7 +83,7 @@ ColumnLayout {
 
     function refreshToggles() {
         root.now = new Date()
-        exec.run("LC_ALL=C nmcli radio wifi")
+        wifiCard.checked = root.wifiAdministrativelyEnabled && wifiEnabled.wirelessEnabled
         exec.run("LC_ALL=C timeout 3 bluetoothctl show")
         exec.run("noxis-cc-helpers dnd-status")
         exec.run("noxis-cc-helpers night-light-status")
@@ -190,10 +205,10 @@ ColumnLayout {
                 text: i18n("Wi‑Fi")
                 iconName: "network-wireless"
                 accent: root.accent
-                checked: false
+                checked: root.wifiAdministrativelyEnabled && wifiEnabled.wirelessEnabled
+                enabled: root.wifiAdministrativelyEnabled
                 onToggled: function(checked) {
-                    exec.run("LC_ALL=C nmcli radio wifi " + (checked ? "on" : "off"))
-                    root.scheduleStatusCheck("LC_ALL=C nmcli radio wifi")
+                    wifiHandler.enableWireless(checked)
                 }
             }
             ToggleCard {

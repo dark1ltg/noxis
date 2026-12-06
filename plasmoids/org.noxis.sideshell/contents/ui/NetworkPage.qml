@@ -250,6 +250,10 @@ ColumnLayout {
         root.clearAllDelayFlags()
         root.passwordKey = ""
         root.passwordDraft = ""
+        // Drop stale error text when leaving a prompt so a prior failure does not
+        // look like it belongs to the next join attempt.
+        if (!activationError.visible)
+            activationError.text = ""
     }
 
     // If the prompted network disappears from the visible list (search filter,

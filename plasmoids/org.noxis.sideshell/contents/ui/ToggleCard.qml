@@ -12,9 +12,11 @@ Rectangle {
     property color accent: "#2ecfff"
     signal toggled(bool checked)
 
+    // Uses Item.enabled from the base type (do not redeclare).
     Layout.fillWidth: true
     Layout.preferredHeight: Kirigami.Units.gridUnit * 3.6
     radius: 10
+    opacity: enabled ? 1 : 0.45
     color: checked ? Qt.rgba(0.18, 0.81, 1.0, 0.22) : Qt.rgba(1, 1, 1, 0.06)
     border.color: checked ? accent : Qt.rgba(1, 1, 1, 0.08)
     border.width: checked ? 1.5 : 1
@@ -41,7 +43,8 @@ Rectangle {
 
     MouseArea {
         anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
+        enabled: card.enabled
+        cursorShape: card.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: {
             card.checked = !card.checked
             card.toggled(card.checked)
