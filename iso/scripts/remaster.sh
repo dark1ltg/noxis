@@ -209,6 +209,8 @@ test -x /usr/bin/noxis-hotcorner
 test -x /usr/bin/noxis-cc-helpers
 test -x /usr/bin/noxis-sideshell-dbus
 test -f /usr/share/dbus-1/services/org.noxis.SideShell.service
+test -f /usr/share/kwin/scripts/noxis-hotcorner/metadata.json
+test -f /usr/share/kwin/scripts/noxis-hotcorner/contents/code/main.js
 
 REPO=/tmp/noxis-stage/repo
 
@@ -569,7 +571,19 @@ update-alternatives --set default.plymouth /usr/share/plymouth/themes/noxis-logo
 update-alternatives --set text.plymouth /usr/share/plymouth/themes/noxis-text/noxis-text.plymouth
 update-initramfs -u -k all
 
-KVER="$(ls -1 /lib/modules | sort -V | tail -n 1)"
+# Prefer the kernel that matches the live casper vmlinuz; fall back to newest.
+KVER=""
+if [ -e /boot/vmlinuz ]; then
+  KVER="$(basename "$(readlink -f /boot/vmlinuz)" | sed 's/^vmlinuz-//')"
+fi
+if [ -z "$KVER" ] || [ ! -d "/lib/modules/$KVER" ]; then
+  KVER="$(ls -1 /lib/modules | sort -V | tail -n 1)"
+fi
+test -n "$KVER"
+test -d "/lib/modules/$KVER"
+test -f "/boot/vmlinuz-$KVER"
+# Stage matching vmlinuz for the host remaster to copy onto the ISO.
+cp -a "/boot/vmlinuz-$KVER" /tmp/noxis-casper-vmlinuz
 rm -f /tmp/noxis-casper-initrd /tmp/noxis-casper-uuid
 CASPER_GENERATE_UUID=1 mkinitramfs -o /tmp/noxis-casper-initrd "$KVER"
 
@@ -621,12 +635,17 @@ done
 cleanup_chroot
 trap - EXIT
 
-log "Updating ISO live casper/initrd and .disk/casper-uuid with CASPER_GENERATE_UUID=1 build"
+log "Updating ISO live casper/initrd+vmlinuz and .disk/casper-uuid with CASPER_GENERATE_UUID=1 build"
 if [ ! -s "$EDIT/tmp/noxis-casper-initrd" ] || [ ! -s "$EDIT/tmp/noxis-casper-uuid" ]; then
   echo "ERROR: rebuilt live casper initrd or uuid missing in $EDIT/tmp" >&2
   exit 15
 fi
+if [ ! -s "$EDIT/tmp/noxis-casper-vmlinuz" ]; then
+  echo "ERROR: matching casper vmlinuz missing in $EDIT/tmp" >&2
+  exit 15
+fi
 mv -f "$EDIT/tmp/noxis-casper-initrd" "$EXTRACT/casper/initrd"
+mv -f "$EDIT/tmp/noxis-casper-vmlinuz" "$EXTRACT/casper/vmlinuz"
 CASPER_UUID="$(cat "$EDIT/tmp/noxis-casper-uuid")"
 rm -f "$EDIT/tmp/noxis-casper-uuid"
 shopt -s nullglob

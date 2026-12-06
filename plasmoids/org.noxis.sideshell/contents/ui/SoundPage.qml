@@ -22,13 +22,15 @@ ColumnLayout {
                         || cmd.indexOf("pactl get-source-") !== -1
                         || cmd.indexOf("pactl set-") !== -1) {
                     root.audioError = i18n("Audio command failed (pactl exited %1).", exitCode)
+                    if (cmd.indexOf("pactl set-") !== -1)
+                        Qt.callLater(root.refresh)
                 }
                 return
             }
             if (cmd.indexOf("pactl get-sink-volume") !== -1) {
                 root.audioError = ""
                 var m = stdout.match(/(\d+)%/)
-                if (m) {
+                if (m && !volumeSlider.pressed) {
                     const vol = Number(m[1])
                     root.syncing = true
                     volumeSlider.to = vol > 100 ? Math.min(150, Math.ceil(vol / 10) * 10) : 100
@@ -43,7 +45,7 @@ ColumnLayout {
             } else if (cmd.indexOf("pactl get-source-volume") !== -1) {
                 root.audioError = ""
                 var m2 = stdout.match(/(\d+)%/)
-                if (m2) {
+                if (m2 && !micSlider.pressed) {
                     const mvol = Number(m2[1])
                     root.syncing = true
                     micSlider.to = mvol > 100 ? Math.min(150, Math.ceil(mvol / 10) * 10) : 100
@@ -73,14 +75,18 @@ ColumnLayout {
         }
     }
 
+    // Prefer a real capture source over a sink monitor when DEFAULT_SOURCE is *.monitor.
+    readonly property string micSourceResolve: "s=$(pactl get-default-source 2>/dev/null); case \"$s\" in *.monitor|'') s=$(pactl list short sources 2>/dev/null | awk '$2 !~ /\\.monitor$/ {print $2; exit}');; esac"
+
     Timer {
         id: sourceVolTimer
         interval: 60
         repeat: false
         onTriggered: {
             if (root.pendingSourceVolume >= 0) {
-                exec.run("LC_ALL=C pactl set-source-volume @DEFAULT_SOURCE@ " + root.pendingSourceVolume + "%")
+                const vol = root.pendingSourceVolume
                 root.pendingSourceVolume = -1
+                exec.run("LC_ALL=C bash -c '" + root.micSourceResolve + "; [ -n \"$s\" ] && pactl set-source-volume \"$s\" " + vol + "%'")
             }
         }
     }
@@ -90,14 +96,17 @@ ColumnLayout {
         interval: 2000
         repeat: true
         running: root.panelActive && root.visible
-        onTriggered: root.refresh()
+        onTriggered: {
+            if (exec.idle && !volumeSlider.pressed && !micSlider.pressed)
+                root.refresh()
+        }
     }
 
     function refresh() {
         exec.run("LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@")
         exec.run("LC_ALL=C pactl get-sink-mute @DEFAULT_SINK@")
-        exec.run("LC_ALL=C pactl get-source-volume @DEFAULT_SOURCE@")
-        exec.run("LC_ALL=C pactl get-source-mute @DEFAULT_SOURCE@")
+        exec.run("LC_ALL=C bash -c '" + root.micSourceResolve + "; [ -n \"$s\" ] && pactl get-source-volume \"$s\"'")
+        exec.run("LC_ALL=C bash -c '" + root.micSourceResolve + "; [ -n \"$s\" ] && pactl get-source-mute \"$s\"'")
     }
 
     Component.onCompleted: if (root.panelActive) refresh()
@@ -168,6 +177,14 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
 
+            PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: i18n("Uses the default capture source (skips sink monitors). Pick a specific mic in Advanced.")
+                color: Qt.rgba(1, 1, 1, 0.45)
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 PlasmaComponents3.Switch {
@@ -175,7 +192,7 @@ ColumnLayout {
                     checked: false
                     onToggled: {
                         if (!root.syncing)
-                            exec.run("LC_ALL=C pactl set-source-mute @DEFAULT_SOURCE@ " + (checked ? "0" : "1"))
+                            exec.run("LC_ALL=C bash -c '" + root.micSourceResolve + "; [ -n \"$s\" ] && pactl set-source-mute \"$s\" " + (checked ? "0" : "1") + "'")
                     }
                 }
                 PlasmaComponents3.Label { text: i18n("Microphone"); color: "white" }

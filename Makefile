@@ -34,14 +34,18 @@ install-laf:
 	cp -a look-and-feel/org.noxis.desktop $(DESTDIR)$(PREFIX)/share/plasma/look-and-feel/
 	install -d $(DESTDIR)/etc/xdg $(DESTDIR)/etc/sddm.conf.d $(DESTDIR)/etc/skel/.config
 	install -d $(DESTDIR)$(PREFIX)/share/noxis
+	# Match .deb packaging: diverted/templated files stay as .in under /usr/share/noxis.
 	install -m 0644 defaults/xdg/kdeglobals $(DESTDIR)$(PREFIX)/share/noxis/kdeglobals.in
-	install -m 0644 defaults/xdg/kdeglobals defaults/xdg/plasmarc defaults/xdg/kded5rc \
-		defaults/xdg/plasma-welcomerc defaults/xdg/kicker-extra-favoritesrc \
-		defaults/xdg/kcm-about-distrorc defaults/xdg/kscreenlockerrc \
+	install -m 0644 defaults/xdg/kcm-about-distrorc $(DESTDIR)$(PREFIX)/share/noxis/kcm-about-distrorc.in
+	install -m 0644 defaults/xdg/kicker-extra-favoritesrc $(DESTDIR)$(PREFIX)/share/noxis/kicker-extra-favoritesrc.in
+	install -m 0644 defaults/xdg/plasmarc defaults/xdg/kded5rc \
+		defaults/xdg/plasma-welcomerc defaults/xdg/kscreenlockerrc \
+		defaults/xdg/ksplashrc defaults/xdg/konsolerc \
 		$(DESTDIR)/etc/xdg/
 	install -m 0644 defaults/sddm/30-noxis.conf $(DESTDIR)/etc/sddm.conf.d/30-noxis.conf
 	install -m 0644 defaults/branding/noxis-logo.svg $(DESTDIR)$(PREFIX)/share/noxis/noxis-logo.svg
 	install -m 0644 kwin/kwinrc $(DESTDIR)/etc/skel/.config/kwinrc
+	install -m 0644 kwin/kwinrc $(DESTDIR)$(PREFIX)/share/noxis/kwinrc
 	install -d $(DESTDIR)/etc/xdg/autostart
 	install -m 0644 defaults/autostart/org.kde.plasma-welcome.desktop \
 		defaults/autostart/plasma-welcome.desktop $(DESTDIR)/etc/xdg/autostart/
@@ -68,4 +72,8 @@ clean:
 		packaging/debian/noxis-look-and-feel \
 		packaging/debian/noxis-default-apps \
 		packaging/debian/noxis-desktop \
-		packaging/*.deb dist
+		packaging/*.deb
+	# Preserve dist/vendor; remove only staged package trees and built debs at dist root.
+	@if [ -d dist ]; then \
+		find dist -mindepth 1 -maxdepth 1 ! -name vendor -exec rm -rf {} + ; \
+	fi

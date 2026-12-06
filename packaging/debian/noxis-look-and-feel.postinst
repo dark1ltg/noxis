@@ -6,8 +6,16 @@ if [ ! -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json ]; then
   exit 1
 fi
 
+# Remove a mistaken system-wide override that only existed to flip the hotcorner
+# plugin — keep any richer /etc/xdg/kwinrc intact by deleting solely when the
+# file is the tiny Noxis stub (Plugins section only / marker-only).
 if [ -f /etc/xdg/kwinrc ] && grep -q 'noxis-hotcornerEnabled' /etc/xdg/kwinrc 2>/dev/null; then
-  rm -f /etc/xdg/kwinrc
+  lines="$(grep -cve '^[[:space:]]*$' /etc/xdg/kwinrc || true)"
+  if [ "${lines:-0}" -le 4 ]; then
+    rm -f /etc/xdg/kwinrc
+  else
+    sed -i '/^noxis-hotcornerEnabled=/d' /etc/xdg/kwinrc || true
+  fi
 fi
 
 # Install diverted /etc/xdg overrides from templates so dpkg never sees a

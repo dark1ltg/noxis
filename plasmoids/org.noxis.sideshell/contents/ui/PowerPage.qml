@@ -12,7 +12,8 @@ ColumnLayout {
     property string activeProfile: ""
     property bool profilesAvailable: true
     property string profileError: ""
-    property var availableProfiles: ["balanced", "performance", "power-saver"]
+    property var availableProfiles: []
+    property bool profilesLoaded: false
     readonly property color accent: "#2ecfff"
     readonly property var profileMeta: ({
         "balanced": i18n("Balanced"),
@@ -36,8 +37,13 @@ ColumnLayout {
                     root.profileError = i18n("Power profiles unavailable on this system.")
                 }
             } else if (cmd === "LC_ALL=C powerprofilesctl list") {
-                if (exitCode !== 0)
+                root.profilesLoaded = true
+                if (exitCode !== 0) {
+                    root.profilesAvailable = false
+                    root.availableProfiles = []
+                    root.profileError = i18n("Power profiles unavailable on this system.")
                     return
+                }
                 const found = []
                 const lines = (stdout || "").split("\n")
                 for (let i = 0; i < lines.length; ++i) {
@@ -45,8 +51,11 @@ ColumnLayout {
                     if (m && found.indexOf(m[1]) === -1)
                         found.push(m[1])
                 }
-                if (found.length)
-                    root.availableProfiles = found
+                root.availableProfiles = found
+                if (!found.length) {
+                    root.profilesAvailable = false
+                    root.profileError = i18n("Power profiles unavailable on this system.")
+                }
             } else if (cmd.indexOf("LC_ALL=C powerprofilesctl set ") === 0) {
                 if (exitCode !== 0) {
                     const requested = cmd.replace("LC_ALL=C powerprofilesctl set ", "").trim()
@@ -97,9 +106,18 @@ ColumnLayout {
         font.bold: true
     }
 
+    PlasmaComponents3.Label {
+        visible: !root.profilesLoaded
+        Layout.fillWidth: true
+        text: i18n("Reading power profiles…")
+        color: Qt.rgba(1, 1, 1, 0.55)
+        font.pointSize: Kirigami.Theme.smallFont.pointSize
+    }
+
     RowLayout {
         Layout.fillWidth: true
         spacing: Kirigami.Units.smallSpacing
+        visible: root.profilesLoaded && root.availableProfiles.length > 0
         opacity: root.profilesAvailable ? 1.0 : 0.45
         Repeater {
             model: root.availableProfiles

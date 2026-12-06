@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
-import org.kde.plasma.private.brightnesscontrolplugin as Brightness
 
 ColumnLayout {
     id: root
@@ -16,16 +15,10 @@ ColumnLayout {
         else if (kcmId && kcmId.length)
             Qt.openUrlExternally("systemsettings://" + kcmId)
     }
-    property string dndCookie: ""
     property bool dndPending: false
     property var pendingRefreshCmds: []
     property date now: new Date()
     readonly property color accent: "#2ecfff"
-
-    Brightness.ScreenBrightnessControl {
-        id: screenBrightness
-        isSilent: true
-    }
 
     ExecHelper {
         id: volumeExec
@@ -37,14 +30,27 @@ ColumnLayout {
                 }
                 root.volumeError = ""
                 const m = stdout.match(/(\d+)%/)
-                if (m) {
+                if (m && !volumeSlider.pressed) {
                     root.volumeSyncing = true
                     volumeSlider.value = Math.min(150, Number(m[1]))
                     root.volumeSyncing = false
                 }
+            } else if (cmd.indexOf("pactl get-sink-mute") !== -1) {
+                if (exitCode === 0) {
+                    root.volumeSyncing = true
+                    muteBox.checked = stdout.toLowerCase().indexOf("yes") !== -1
+                    root.volumeSyncing = false
+                }
             } else if (cmd.indexOf("pactl set-sink-volume") !== -1) {
-                if (exitCode !== 0)
+                if (exitCode !== 0) {
                     root.volumeError = i18n("Could not set volume (pactl %1).", exitCode)
+                    volumeExec.run("LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@")
+                }
+            } else if (cmd.indexOf("pactl set-sink-mute") !== -1) {
+                if (exitCode !== 0) {
+                    root.volumeError = i18n("Could not set mute (pactl %1).", exitCode)
+                    volumeExec.run("LC_ALL=C pactl get-sink-mute @DEFAULT_SINK@")
+                }
             }
         }
     }
@@ -70,7 +76,12 @@ ColumnLayout {
         interval: 2000
         repeat: true
         running: root.panelActive && root.visible
-        onTriggered: volumeExec.run("LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@")
+        onTriggered: {
+            if (volumeExec.idle && !volumeSlider.pressed) {
+                volumeExec.run("LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@")
+                volumeExec.run("LC_ALL=C pactl get-sink-mute @DEFAULT_SINK@")
+            }
+        }
     }
 
     function scheduleStatusCheck(cmd) {
@@ -95,23 +106,18 @@ ColumnLayout {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
             if (cmd === "noxis-cc-helpers dnd-on") {
-                root.dndCookie = exitCode === 0 ? (stdout || "").trim() : ""
                 root.dndPending = false
                 if (exitCode !== 0)
                     dndCard.checked = false
                 exec.run("noxis-cc-helpers dnd-status")
             } else if (cmd.indexOf("noxis-cc-helpers dnd-off") === 0) {
-                root.dndCookie = ""
                 root.dndPending = false
                 if (exitCode !== 0)
                     dndCard.checked = true
                 exec.run("noxis-cc-helpers dnd-status")
             } else if (cmd === "noxis-cc-helpers dnd-status") {
-                if (exitCode === 0) {
-                    const on = (stdout || "").trim() === "on"
-                    dndCard.checked = on
-                    root.dndCookie = on ? "1" : ""
-                }
+                if (exitCode === 0)
+                    dndCard.checked = (stdout || "").trim() === "on"
             } else if (cmd === "noxis-cc-helpers night-light-status") {
                 if (exitCode === 0)
                     nightLightCard.checked = (stdout || "").trim() === "on"
@@ -122,6 +128,9 @@ ColumnLayout {
                 if (exitCode === 0 && (stdout || "").indexOf("No default controller") === -1) {
                     btCard.enabled = true
                     btCard.checked = (stdout || "").indexOf("Powered: yes") !== -1
+                } else if (exitCode === 124) {
+                    // Timeout — keep prior enabled state; retry soon.
+                    btRetry.restart()
                 } else {
                     btCard.enabled = false
                     btCard.checked = false
@@ -130,9 +139,31 @@ ColumnLayout {
         }
     }
 
+    Timer {
+        id: btRetry
+        interval: 2500
+        repeat: false
+        onTriggered: {
+            if (root.panelActive && root.visible)
+                exec.run("LC_ALL=C timeout 3 bluetoothctl show")
+        }
+    }
+
+    Timer {
+        id: btPoll
+        interval: 5000
+        repeat: true
+        running: root.panelActive && root.visible
+        onTriggered: {
+            if (exec.idle)
+                exec.run("LC_ALL=C timeout 3 bluetoothctl show")
+        }
+    }
+
     function refreshToggles() {
         root.now = new Date()
         volumeExec.run("LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@")
+        volumeExec.run("LC_ALL=C pactl get-sink-mute @DEFAULT_SINK@")
         exec.run("LC_ALL=C timeout 3 bluetoothctl show")
         exec.run("noxis-cc-helpers dnd-status")
         exec.run("noxis-cc-helpers night-light-status")
@@ -142,7 +173,6 @@ ColumnLayout {
     onPanelActiveChanged: if (root.panelActive) refreshToggles()
     onVisibleChanged: if (visible && root.panelActive) refreshToggles()
 
-    // Minute-resolution clock — avoids a 1 Hz wake while the shell is open.
     Timer {
         interval: 30000
         running: root.panelActive && root.visible
@@ -220,6 +250,14 @@ ColumnLayout {
                 horizontalAlignment: Text.AlignRight
             }
         }
+        PlasmaComponents3.CheckBox {
+            id: muteBox
+            text: i18n("Mute")
+            onToggled: {
+                if (!root.volumeSyncing)
+                    volumeExec.run("LC_ALL=C pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
+            }
+        }
         PlasmaComponents3.Label {
             visible: root.volumeError.length > 0
             Layout.fillWidth: true
@@ -228,38 +266,14 @@ ColumnLayout {
             font.pointSize: Kirigami.Theme.smallFont.pointSize
         }
 
-        ColumnLayout {
+        Loader {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
-            visible: screenBrightness.isBrightnessAvailable && homeBrightRepeater.count > 0
-
-            Repeater {
-                id: homeBrightRepeater
-                model: screenBrightness.displays
-                delegate: RowLayout {
-                    required property string displayName
-                    required property string label
-                    required property int brightness
-                    required property int maxBrightness
-                    Layout.fillWidth: true
-                    PlasmaComponents3.Label {
-                        text: i18n("Brightness")
-                        color: "white"
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 5
-                    }
-                    PlasmaComponents3.Slider {
-                        Layout.fillWidth: true
-                        from: 1
-                        to: Math.max(1, maxBrightness)
-                        value: Math.min(Math.max(1, brightness), to)
-                        onMoved: screenBrightness.setBrightness(displayName, Math.round(value))
-                    }
-                    PlasmaComponents3.Label {
-                        text: maxBrightness > 0 ? Math.round(100 * brightness / maxBrightness) + "%" : "—"
-                        color: root.accent
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5
-                        horizontalAlignment: Text.AlignRight
-                    }
+            source: Qt.resolvedUrl("BrightnessControls.qml")
+            onLoaded: {
+                if (item) {
+                    item.accent = root.accent
+                    item.showSectionTitle = false
+                    item.useDisplayLabels = true
                 }
             }
         }
@@ -305,10 +319,9 @@ ColumnLayout {
                 iconName: "notifications-disabled"
                 accent: root.accent
                 onToggled: function(checked) {
-                    if (root.dndPending) {
-                        dndCard.checked = !checked
+                    if (root.dndPending)
                         return
-                    }
+                    dndCard.checked = checked
                     root.dndPending = true
                     if (checked)
                         exec.run("noxis-cc-helpers dnd-on")
@@ -322,29 +335,37 @@ ColumnLayout {
                 iconName: "redshift-status-on"
                 accent: root.accent
                 onToggled: function(checked) {
+                    nightLightCard.checked = checked
                     exec.run("noxis-cc-helpers night-light " + (checked ? "true" : "false"))
                     root.scheduleStatusCheck("noxis-cc-helpers night-light-status")
                 }
             }
+            // Source-only Loader; on error swap to a separate fallback Loader (never dual-bind).
             Loader {
                 id: wifiLoader
                 Layout.fillWidth: true
                 Layout.preferredHeight: Kirigami.Units.gridUnit * 4.2
+                active: true
                 source: Qt.resolvedUrl("HomeWifiToggle.qml")
+                visible: status !== Loader.Error
                 onLoaded: {
                     if (item && "accentColor" in item)
                         item.accentColor = root.accent
                 }
                 onStatusChanged: {
                     if (status === Loader.Error) {
-                        source = ""
-                        sourceComponent = wifiFallbackComponent
+                        active = false
+                        wifiFallback.active = true
                     }
                 }
             }
-            Component {
-                id: wifiFallbackComponent
-                ToggleCard {
+            Loader {
+                id: wifiFallback
+                active: false
+                Layout.fillWidth: true
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 4.2
+                sourceComponent: ToggleCard {
+                    anchors.fill: parent
                     text: i18n("Wi-Fi")
                     iconName: "network-wireless"
                     accent: root.accent
@@ -360,10 +381,9 @@ ColumnLayout {
                 checked: false
                 enabled: false
                 onToggled: function(checked) {
-                    if (!btCard.enabled) {
-                        btCard.checked = false
+                    if (!btCard.enabled)
                         return
-                    }
+                    btCard.checked = checked
                     exec.run("LC_ALL=C timeout 3 bluetoothctl power " + (checked ? "on" : "off"))
                     root.scheduleStatusCheck("LC_ALL=C timeout 3 bluetoothctl show")
                 }

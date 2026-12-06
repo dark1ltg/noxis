@@ -15,18 +15,35 @@ fi
 # Do not override all sessions via /etc/xdg/kwinrc
 rm -f /etc/xdg/kwinrc
 
-# Ensure /etc/xdg defaults are present when invoked outside .deb install
+# Ensure /etc/xdg defaults are present when invoked outside .deb install.
+# Diverted files (kicker-extra-favoritesrc, kcm-about-distrorc, kdeglobals) must
+# come from /usr/share/noxis/*.in templates — never write raw defaults into /etc/xdg.
 install -d /etc/xdg /etc/xdg/autostart /etc/sddm.conf.d
-for cfg in plasmarc kded5rc plasma-welcomerc kicker-extra-favoritesrc kcm-about-distrorc kscreenlockerrc ksplashrc konsolerc; do
+for cfg in plasmarc kded5rc plasma-welcomerc kscreenlockerrc ksplashrc konsolerc; do
   if [ ! -f "/etc/xdg/$cfg" ] && [ -f "$ROOT/defaults/xdg/$cfg" ]; then
     install -m 0644 "$ROOT/defaults/xdg/$cfg" "/etc/xdg/$cfg"
+  fi
+done
+for name in kcm-about-distrorc kicker-extra-favoritesrc; do
+  tmpl="/usr/share/noxis/${name}.in"
+  [ -f "$tmpl" ] || tmpl="$ROOT/defaults/xdg/$name"
+  dst="/etc/xdg/$name"
+  if [ -f "$tmpl" ] && { [ ! -e "$dst" ] || head -n1 "$dst" 2>/dev/null | grep -q '^# Managed by noxis-look-and-feel$'; }; then
+    {
+      echo "# Managed by noxis-look-and-feel"
+      cat "$tmpl"
+    } > "${dst}.noxis.tmp"
+    chmod 0644 "${dst}.noxis.tmp"
+    mv -f "${dst}.noxis.tmp" "$dst"
   fi
 done
 if [ ! -f /etc/sddm.conf.d/30-noxis.conf ] && [ -f "$ROOT/defaults/sddm/30-noxis.conf" ]; then
   install -m 0644 "$ROOT/defaults/sddm/30-noxis.conf" /etc/sddm.conf.d/30-noxis.conf
 fi
 
-if [ ! -f /etc/xdg/kdeglobals ] && [ -f "$ROOT/defaults/xdg/kdeglobals" ]; then
+tmpl_kde="/usr/share/noxis/kdeglobals.in"
+[ -f "$tmpl_kde" ] || tmpl_kde="$ROOT/defaults/xdg/kdeglobals"
+if [ -f "$tmpl_kde" ] && { [ ! -e /etc/xdg/kdeglobals ] || head -n1 /etc/xdg/kdeglobals 2>/dev/null | grep -q '^# Managed by noxis-look-and-feel$'; }; then
   BROWSER_APP="vivaldi-stable.desktop"
   if [ ! -f "/usr/share/applications/$BROWSER_APP" ]; then
     for candidate in firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop org.kde.falkon.desktop; do
@@ -36,9 +53,12 @@ if [ ! -f /etc/xdg/kdeglobals ] && [ -f "$ROOT/defaults/xdg/kdeglobals" ]; then
       fi
     done
   fi
-  sed "s/^BrowserApplication=vivaldi-stable\\.desktop$/BrowserApplication=${BROWSER_APP}/" \
-    "$ROOT/defaults/xdg/kdeglobals" > /etc/xdg/kdeglobals
-  chmod 0644 /etc/xdg/kdeglobals
+  {
+    echo "# Managed by noxis-look-and-feel"
+    sed "s/^BrowserApplication=vivaldi-stable\\.desktop$/BrowserApplication=${BROWSER_APP}/" "$tmpl_kde"
+  } > /etc/xdg/kdeglobals.noxis.tmp
+  chmod 0644 /etc/xdg/kdeglobals.noxis.tmp
+  mv -f /etc/xdg/kdeglobals.noxis.tmp /etc/xdg/kdeglobals
 fi
 
 # Mirror /etc/xdg defaults into /etc/skel/.config

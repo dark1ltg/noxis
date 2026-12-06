@@ -1,3 +1,13 @@
+noxis-desktop (0.2.15) resolute; urgency=medium
+
+  * Fix graded Side Shell/packaging bugs: password keep on Activating, brightness
+    isolation + slider rebind, ExecHelper orphan disconnect, poll coalesce,
+    Night Light Mode restore, hotcorner lockdir/exec, casper vmlinuz sync,
+    autostart rm_conffile, preserve dist/vendor, systemsettings Depends, and
+    related UX/packaging fixes.
+
+ -- Noxis <noxis@localhost>  Sun, 06 Dec 2026 18:00:00 +0000
+
 noxis-desktop (0.2.14) resolute; urgency=medium
 
   * Side Shell bugfix pass: Loader source-only pages, Display/Home brightness,

@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "upgrade" ] || [ "$1" = "install" ]; then
+  if command -v dpkg-maintscript-helper >/dev/null 2>&1; then
+    dpkg-maintscript-helper rm_conffile \
+      /etc/xdg/autostart/noxis-sideshell-dbus.desktop 0.2.14 noxis-look-and-feel -- "$@"
+  fi
+fi
+
+#DEBHELPER#
+exit 0

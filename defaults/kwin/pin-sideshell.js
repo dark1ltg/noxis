@@ -10,11 +10,10 @@ for (let i = 0; i < clients.length; ++i) {
     const isWindowed = resName === "plasmawindowed"
         || resClass === "plasmawindowed"
         || resName === "org.kde.plasmawindowed"
-        || resClass === "org.kde.plasmawindowed"
-        || resName.indexOf("sideshell") !== -1
-        || resClass.indexOf("sideshell") !== -1;
-    const isSideshell = caption.indexOf("Noxis") !== -1
-        || caption.toLowerCase().indexOf("sideshell") !== -1
+        || resClass === "org.kde.plasmawindowed";
+    // Require sideshell in caption/class — avoid pinning unrelated Noxis windows.
+    const isSideshell = caption.indexOf("Noxis Side Shell") !== -1
+        || caption.toLowerCase().indexOf("org.noxis.sideshell") !== -1
         || resName.indexOf("sideshell") !== -1
         || resClass.indexOf("sideshell") !== -1;
     if (!isWindowed || !isSideshell)

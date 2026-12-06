@@ -2,14 +2,25 @@
 # Launch Deepin-style Control Center and pin it full-height to the right edge.
 set -euo pipefail
 UID_NUM="$(id -u)"
-pkill -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' 2>/dev/null || true
-sleep 0.3
-plasmawindowed org.noxis.sideshell &
-PW_PID=$!
+# If already running, focus/pin instead of kill+respawn.
+if pgrep -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then
+  :
+else
+  plasmawindowed org.noxis.sideshell &
+  PW_PID=$!
+fi
 SCRIPT="${NOXIS_PIN_SCRIPT:-/usr/share/noxis/pin-sideshell.js}"
 SCRIPT_NAME="noxis-pin-sideshell-$$"
 
-if command -v qdbus6 >/dev/null 2>&1; then QD=qdbus6; else QD=qdbus; fi
+if command -v qdbus6 >/dev/null 2>&1; then
+  QD=qdbus6
+elif command -v qdbus >/dev/null 2>&1; then
+  QD=qdbus
+else
+  # No D-Bus CLI — window still launched; pin skipped.
+  wait "${PW_PID:-}" 2>/dev/null || true
+  exit 0
+fi
 
 cleanup_pin() {
   "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$SCRIPT_NAME" >/dev/null 2>&1 || true
@@ -28,8 +39,12 @@ pin_once() {
 }
 
 # Geometry is often not ready immediately — retry pin several times while alive.
-for delay in 0.6 0.8 1.0 1.2 1.5; do
+for delay in 0.4 0.6 0.8 1.0 1.2; do
   sleep "$delay"
-  kill -0 "$PW_PID" 2>/dev/null || break
+  if [ -n "${PW_PID:-}" ]; then
+    kill -0 "$PW_PID" 2>/dev/null || break
+  elif ! pgrep -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then
+    break
+  fi
   pin_once || true
 done

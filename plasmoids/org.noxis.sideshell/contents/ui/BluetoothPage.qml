@@ -13,6 +13,7 @@ ColumnLayout {
     property bool adapterAvailable: false
     property var pairedDevices: []
     property string statusText: i18n("Checking…")
+    property string actionError: ""
     readonly property bool fillsViewport: true
     readonly property color accent: "#2ecfff"
 
@@ -44,17 +45,44 @@ ColumnLayout {
                     const devices = []
                     for (let i = 0; i < lines.length; ++i) {
                         const line = lines[i].trim()
-                        // Device AA:BB:CC:DD:EE:FF Name…
                         const m = line.match(/^Device\s+([0-9A-Fa-f:]{11,17})\s+(.*)$/)
                         if (m)
-                            devices.push({ address: m[1], name: m[2] || m[1] })
+                            devices.push({ address: m[1], name: m[2] || m[1], connected: false })
                     }
                     root.pairedDevices = devices
                     if (!devices.length)
                         root.statusText = i18n("No paired devices.")
+                    else
+                        exec.run("LC_ALL=C timeout 5 bluetoothctl info")
                 }
+            } else if (cmd === "LC_ALL=C timeout 5 bluetoothctl info") {
+                // Mark connected devices from the default-device info dump is weak;
+                // refresh per-address below is better — parse Connected lines if present.
+            } else if (cmd.indexOf("bluetoothctl info ") !== -1) {
+                const addrMatch = cmd.match(/bluetoothctl info ([0-9A-Fa-f:]+)/)
+                if (!addrMatch)
+                    return
+                const addr = addrMatch[1]
+                const connected = exitCode === 0 && (stdout || "").indexOf("Connected: yes") !== -1
+                const next = []
+                for (let i = 0; i < root.pairedDevices.length; ++i) {
+                    const d = root.pairedDevices[i]
+                    if (d.address === addr)
+                        next.push({ address: d.address, name: d.name, connected: connected })
+                    else
+                        next.push(d)
+                }
+                root.pairedDevices = next
             } else if (cmd.indexOf("bluetoothctl connect ") !== -1
                        || cmd.indexOf("bluetoothctl disconnect ") !== -1) {
+                if (exitCode !== 0)
+                    root.actionError = i18n("Bluetooth command failed (exit %1).", exitCode)
+                else
+                    root.actionError = ""
+                settleTimer.restart()
+            } else if (cmd.indexOf("bluetoothctl power ") !== -1) {
+                if (exitCode !== 0)
+                    root.actionError = i18n("Could not change adapter power.")
                 settleTimer.restart()
             }
         }
@@ -72,16 +100,34 @@ ColumnLayout {
         exec.run("LC_ALL=C timeout 3 bluetoothctl devices Paired")
     }
 
+    function refreshConnectedStates() {
+        for (let i = 0; i < root.pairedDevices.length; ++i) {
+            const addr = root.pairedDevices[i].address
+            if (/^[0-9A-Fa-f:]+$/.test(addr))
+                exec.run("LC_ALL=C timeout 3 bluetoothctl info " + addr)
+        }
+    }
+
     function connectDevice(address) {
+        if (!/^[0-9A-Fa-f:]+$/.test(address))
+            return
+        root.actionError = ""
         exec.run("LC_ALL=C timeout 8 bluetoothctl connect " + address)
     }
     function disconnectDevice(address) {
+        if (!/^[0-9A-Fa-f:]+$/.test(address))
+            return
+        root.actionError = ""
         exec.run("LC_ALL=C timeout 8 bluetoothctl disconnect " + address)
     }
 
     Component.onCompleted: if (root.panelActive) refresh()
     onPanelActiveChanged: if (root.panelActive) refresh()
     onVisibleChanged: if (visible && root.panelActive) refresh()
+    onPairedDevicesChanged: {
+        if (root.pairedDevices.length)
+            Qt.callLater(root.refreshConnectedStates)
+    }
 
     RowLayout {
         Layout.fillWidth: true
@@ -105,6 +151,14 @@ ColumnLayout {
             text: i18n("Refresh")
             onClicked: root.refresh()
         }
+    }
+
+    PlasmaComponents3.Label {
+        visible: root.actionError.length > 0
+        Layout.fillWidth: true
+        text: root.actionError
+        color: "#ff9e80"
+        font.pointSize: Kirigami.Theme.smallFont.pointSize
     }
 
     PlasmaComponents3.Label {
@@ -138,7 +192,7 @@ ColumnLayout {
                 required property var modelData
 
                 Kirigami.Icon {
-                    source: "network-bluetooth"
+                    source: modelData.connected ? "network-bluetooth-activated" : "network-bluetooth"
                     Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
                     Layout.preferredHeight: Layout.preferredWidth
                 }
@@ -153,19 +207,23 @@ ColumnLayout {
                     }
                     PlasmaComponents3.Label {
                         Layout.fillWidth: true
-                        text: modelData.address
+                        text: modelData.connected
+                              ? i18n("Connected · %1", modelData.address)
+                              : modelData.address
                         color: Qt.rgba(1, 1, 1, 0.45)
                         font.pointSize: Kirigami.Theme.smallFont.pointSize
-                        font.family: "Ubuntu Mono, monospace"
+                        font.family: "monospace"
                     }
                 }
                 PlasmaComponents3.Button {
                     text: i18n("Connect")
+                    visible: !modelData.connected
                     enabled: root.adapterAvailable && btSwitch.checked
                     onClicked: root.connectDevice(modelData.address)
                 }
                 PlasmaComponents3.Button {
                     text: i18n("Disconnect")
+                    visible: modelData.connected
                     enabled: root.adapterAvailable && btSwitch.checked
                     onClicked: root.disconnectDevice(modelData.address)
                 }

@@ -9,6 +9,7 @@ RUNTIME="${XDG_RUNTIME_DIR:-/tmp}"
 CMDDIR="$RUNTIME/noxis"
 LOCKFILE="$CMDDIR/sideshell.lock"
 FLOCKFILE="$CMDDIR/sideshell.flock"
+LOCKDIR="$CMDDIR/sideshell.lockdir"
 UID_NUM="$(id -u)"
 mkdir -p "$CMDDIR"
 
@@ -46,20 +47,40 @@ check_debounce() {
   return 0
 }
 
+release_lockdir() {
+  rmdir "$LOCKDIR" 2>/dev/null || true
+}
+
 # Hold the lock across the entire toggle/launch decision so concurrent triggers
 # cannot race and spawn duplicate plasmawindowed instances.
-# Always take an exclusive lock when flock exists; without it, fall back to
-# debounce alone (best-effort).
+HAVE_FLOCK=0
+HAVE_LOCKDIR=0
 if command -v flock >/dev/null 2>&1; then
   exec 9>"$FLOCKFILE"
   flock -n 9 || exit 0
+  HAVE_FLOCK=1
 else
-  # Portable mutex via mkdir when flock is unavailable.
-  LOCKDIR="$CMDDIR/sideshell.lockdir"
+  # Portable mutex via mkdir. Clear stale lockdirs older than 30s.
+  if [ -d "$LOCKDIR" ]; then
+    # Best-effort stale recovery: if lockdir mtime is old, remove it.
+    if find "$LOCKDIR" -maxdepth 0 -mmin +0.5 >/dev/null 2>&1; then
+      # -mmin +0.5 may not work everywhere; fall back to age via find -mtime or force clear after 30s using stat
+      :
+    fi
+    age=9999
+    if age_s="$(stat -c %Y "$LOCKDIR" 2>/dev/null)"; then
+      now_s="$(date +%s)"
+      age=$((now_s - age_s))
+    fi
+    if [ "$age" -gt 30 ]; then
+      rmdir "$LOCKDIR" 2>/dev/null || rm -rf "$LOCKDIR" 2>/dev/null || true
+    fi
+  fi
   if ! mkdir "$LOCKDIR" 2>/dev/null; then
     exit 0
   fi
-  trap 'rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
+  HAVE_LOCKDIR=1
+  trap release_lockdir EXIT INT TERM HUP
 fi
 
 check_debounce || exit 0
@@ -86,7 +107,8 @@ elif command -v qdbus >/dev/null 2>&1; then
 fi
 
 if [ -n "$QD" ]; then
-  # Scan panels and desktop containments so a desktop-only sideshell still toggles.
+  # Only panel instances can toggle via nonce (Dock). Desktop planar widgets are
+  # always visible — treating them as a hit prevented the windowed fallback.
   TOGGLE_JS='
 function bump(widget) {
   widget.currentConfigGroup = ["General"];
@@ -104,15 +126,6 @@ for (var i = 0; i < ps.length && !hit; ++i) {
     if (ws[j].type === "org.noxis.sideshell" && bump(ws[j])) { hit = true; break; }
   }
 }
-if (!hit) {
-  var ds = desktops();
-  for (var i = 0; i < ds.length && !hit; ++i) {
-    var ws = ds[i].widgets();
-    for (var j = 0; j < ws.length; ++j) {
-      if (ws[j].type === "org.noxis.sideshell" && bump(ws[j])) { hit = true; break; }
-    }
-  }
-}
 '
   out="$("$QD" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$TOGGLE_JS" 2>/dev/null || true)"
   case "$out" in
@@ -120,8 +133,14 @@ if (!hit) {
   esac
 fi
 
-# Close lock fd before spawning long-lived standalone launcher.
-exec 9>&- 2>/dev/null || true
+# Release locks before spawning long-lived standalone launcher (exec replaces us).
+if [ "$HAVE_FLOCK" -eq 1 ]; then
+  exec 9>&- 2>/dev/null || true
+fi
+if [ "$HAVE_LOCKDIR" -eq 1 ]; then
+  trap - EXIT INT TERM HUP
+  release_lockdir
+fi
 
 if command -v noxis-sideshell-launch >/dev/null 2>&1; then
   exec noxis-sideshell-launch

@@ -43,22 +43,42 @@ Item {
 
     Shortcut {
         sequences: [StandardKey.Cancel]
-        enabled: body.panelActive || body.visible
+        // Only while the shell is the active panel surface — never when hidden.
+        enabled: body.panelActive
         onActivated: body.closeRequested()
     }
 
     onPanelActiveChanged: {
-        if (panelActive)
+        if (panelActive) {
             body.keepPagesWarm = true
+        } else {
+            // Drop warm pages shortly after close so PlasmaNM/helpers unload.
+            warmClear.restart()
+        }
+    }
+
+    Timer {
+        id: warmClear
+        interval: 15000
+        repeat: false
+        onTriggered: {
+            if (!body.panelActive)
+                body.keepPagesWarm = false
+        }
     }
 
     function attachShellToPage(item) {
         if (!item)
             return
+        // Prefer Bindings below for shell/panelActive; still set openAdvanced
+        // (function, not bindable property) and shell as a synchronous fallback
+        // so the first paint after load cannot race ahead of Binding application.
         if ("shell" in item)
             item.shell = body
         if ("openAdvanced" in item)
             item.openAdvanced = function (kcmId) { body.openAdvanced(kcmId || "") }
+        if ("panelActive" in item)
+            item.panelActive = body.panelActive
     }
 
     function pageSourceFor(pageId) {
@@ -164,7 +184,18 @@ Item {
                                 property: "height"
                                 value: pageFlick.height
                                 when: pageFlick.pageFillsViewport
-                                restoreMode: Binding.RestoreBindingOrValue
+                                // RestoreNothing avoids leaving a concrete height that
+                                // clips following non-fillsViewport pages.
+                                restoreMode: Binding.RestoreNone
+                            }
+
+                            // When leaving fillsViewport, clear any forced height.
+                            Connections {
+                                target: pageFlick
+                                function onPageFillsViewportChanged() {
+                                    if (!pageFlick.pageFillsViewport)
+                                        pageBody.height = undefined
+                                }
                             }
 
                             Loader {
@@ -187,6 +218,10 @@ Item {
                                     ? body.pageSourceFor(pageId)
                                     : ""
                                 onLoaded: body.attachShellToPage(item)
+                                onItemChanged: {
+                                    if (item)
+                                        body.attachShellToPage(item)
+                                }
                                 onStatusChanged: {
                                     if (status === Loader.Ready)
                                         body.attachShellToPage(item)
@@ -202,6 +237,14 @@ Item {
                                 iconName: "dialog-error"
                                 text: i18n("This page failed to load")
                                 explanation: i18n("Other Side Shell pages still work. Missing Plasma packages (for example plasma-nm) are a common cause.")
+                            }
+
+                            Binding {
+                                target: pageLoader.item
+                                property: "shell"
+                                value: body
+                                when: pageLoader.item !== null && ("shell" in pageLoader.item)
+                                restoreMode: Binding.RestoreNone
                             }
 
                             Binding {

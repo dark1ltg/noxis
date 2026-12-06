@@ -5,6 +5,7 @@ import org.kde.plasma.networkmanagement as PlasmaNM
 // Isolated so a missing/broken plasma-nm QML stack cannot prevent Home from loading.
 ToggleCard {
     id: wifiCard
+    anchors.fill: parent
     text: i18n("Wi-Fi")
     iconName: "network-wireless"
     property color accentColor: "#2ecfff"

@@ -1,0 +1,38 @@
+#!/bin/sh
+set -e
+
+# Migrate autostart conffile ownership from noxis-look-and-feel (< 0.2.14).
+if [ "$1" = "configure" ]; then
+  if command -v dpkg-maintscript-helper >/dev/null 2>&1; then
+    dpkg-maintscript-helper rm_conffile \
+      /etc/xdg/autostart/noxis-sideshell-dbus.desktop 0.2.14 noxis-look-and-feel -- "$@"
+  fi
+
+  # Enable the hot-corner KWin script for new and existing users when missing.
+  merge_plugin() {
+    conf="$1"
+    [ -n "$conf" ] || return 0
+    dir="$(dirname "$conf")"
+    mkdir -p "$dir"
+    if [ ! -f "$conf" ]; then
+      printf '%s\n' '[Plugins]' 'noxis-hotcornerEnabled=true' > "$conf"
+      return 0
+    fi
+    if grep -q '^noxis-hotcornerEnabled=' "$conf" 2>/dev/null; then
+      sed -i 's/^noxis-hotcornerEnabled=.*/noxis-hotcornerEnabled=true/' "$conf"
+      return 0
+    fi
+    if grep -q '^\[Plugins\]' "$conf" 2>/dev/null; then
+      sed -i '/^\[Plugins\]/a noxis-hotcornerEnabled=true' "$conf"
+    else
+      printf '\n[Plugins]\nnoxis-hotcornerEnabled=true\n' >> "$conf"
+    fi
+  }
+
+  merge_plugin /usr/share/noxis/kwinrc
+  # Do not overwrite a full /etc/xdg/kwinrc; only skel for new users.
+  merge_plugin /etc/skel/.config/kwinrc
+fi
+
+#DEBHELPER#
+exit 0

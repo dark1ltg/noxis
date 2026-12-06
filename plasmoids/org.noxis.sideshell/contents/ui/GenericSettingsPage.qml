@@ -7,7 +7,6 @@ ColumnLayout {
     id: root
     property string categoryName: ""
     property string kcmId: ""
-    property string tier: "limited"
     property string blurb: ""
     signal openKcm(string kcmId)
 

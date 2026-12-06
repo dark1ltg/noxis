@@ -59,6 +59,7 @@ ColumnLayout {
                 const w = (stdout || "").trim().toLowerCase()
                 if (w === "default") {
                     root.selectedWallpaper = 0
+                    root.appearanceError = ""
                 } else {
                     let matched = -1
                     for (let i = 1; i < root.wallpapers.length; ++i) {
@@ -68,6 +69,10 @@ ColumnLayout {
                         }
                     }
                     root.selectedWallpaper = matched
+                    if (matched < 0 && w.length)
+                        root.appearanceError = i18n("Custom wallpaper in use. Pick a swatch below or open Wallpaper settings.")
+                    else if (matched >= 0)
+                        root.appearanceError = ""
                 }
             }
         }

@@ -24,8 +24,17 @@ if [ ! -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json ]; then
   exit 1
 fi
 
-if ls "$ROOT/dist"/cinelerra-gg_*.deb >/dev/null 2>&1; then
-  apt-get install -y "$ROOT/dist"/cinelerra-gg_*.deb || true
+# Vendor debs (AppGrid / Meridian / Cinelerra) live under dist/vendor/.
+shopt -s nullglob
+vendor_debs=(
+  "$ROOT/dist/vendor"/cinelerra-gg_*.deb
+  "$ROOT/dist/vendor"/appgrid_*.deb
+  "$ROOT/dist/vendor"/meridian_*.deb
+  "$ROOT/dist"/cinelerra-gg_*.deb
+)
+shopt -u nullglob
+if [ ${#vendor_debs[@]} -gt 0 ]; then
+  apt-get install -y "${vendor_debs[@]}" || true
 fi
 
 # Install seed packages individually: fail on core apps, warn only on optional codecs.

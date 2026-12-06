@@ -69,15 +69,28 @@ PlasmoidItem {
     }
 
     readonly property var categories: [
-        { name: i18n("Home"), icon: "go-home", page: "home", tier: "good", kcm: "" },
-        { name: i18n("Display"), icon: "preferences-desktop-display", page: "display", tier: "good", kcm: "kcm_kscreen" },
-        { name: i18n("Network"), icon: "network-wired", page: "network", tier: "good", kcm: "kcm_networkmanagement" },
-        { name: i18n("Sound"), icon: "audio-volume-high", page: "sound", tier: "good", kcm: "kcm_pulseaudio" },
-        { name: i18n("Bluetooth"), icon: "network-bluetooth", page: "bluetooth", tier: "good", kcm: "kcm_bluetooth" },
-        { name: i18n("Power"), icon: "battery-good", page: "power", tier: "good", kcm: "kcm_powerdevilprofilesconfig" },
-        { name: i18n("Appearance"), icon: "preferences-desktop-theme", page: "appearance", tier: "good", kcm: "kcm_lookandfeel" },
-        { name: i18n("Input"), icon: "input-keyboard", page: "input", tier: "limited", kcm: "kcm_keyboard" }
+        { name: i18n("Home"), icon: "go-home", page: "home", kcm: "" },
+        { name: i18n("Display"), icon: "preferences-desktop-display", page: "display", kcm: "kcm_kscreen" },
+        { name: i18n("Network"), icon: "network-wired", page: "network", kcm: "kcm_networkmanagement" },
+        { name: i18n("Sound"), icon: "audio-volume-high", page: "sound", kcm: "kcm_pulseaudio" },
+        { name: i18n("Bluetooth"), icon: "network-bluetooth", page: "bluetooth", kcm: "kcm_bluetooth" },
+        { name: i18n("Power"), icon: "battery-good", page: "power", kcm: "kcm_powerdevilprofilesconfig" },
+        { name: i18n("Appearance"), icon: "preferences-desktop-theme", page: "appearance", kcm: "kcm_lookandfeel" },
+        { name: i18n("Input"), icon: "input-keyboard", page: "input", kcm: "kcm_keyboard" }
     ]
+
+    // Keep Dock SideShellBody mounted briefly after close so reopen is instant
+    // without constructing two permanent bodies (panel fullRep stays Loader-gated).
+    property bool dockBodyWarm: false
+    Timer {
+        id: dockWarmClear
+        interval: 15000
+        repeat: false
+        onTriggered: {
+            if (!root.shellOpen)
+                root.dockBodyWarm = false
+        }
+    }
 
     function openAdvanced(kcmId) {
         // Keep the Dock open while System Settings takes focus.
@@ -102,7 +115,8 @@ PlasmoidItem {
 
     Timer {
         id: foreignFocusTimer
-        interval: 8000
+        // Long enough for System Settings / captive portal to stay focused.
+        interval: 120000
         repeat: false
         onTriggered: root.clearForeignFocus()
     }
@@ -111,8 +125,9 @@ PlasmoidItem {
 
     // guardCompactClick: only the panel icon needs deactivate+same-click swallow.
     // Meta+A / hotcorner / toggleNonce must always be able to reopen.
+    // Keep the swallow short (180ms) so it does not stack with hotcorner's 300ms debounce.
     function toggleShell(guardCompactClick) {
-        if (guardCompactClick && !root.shellOpen && Date.now() - root.lastHideMs < 300)
+        if (guardCompactClick && !root.shellOpen && Date.now() - root.lastHideMs < 180)
             return
         root.shellOpen = !root.shellOpen
     }
@@ -147,9 +162,19 @@ PlasmoidItem {
     Connections {
         target: Plasmoid.configuration
         function onToggleNonceChanged() {
-            if (!root._ready || root.embeddedFull)
+            if (!root._ready)
                 return
-            root.toggleShell(false)
+            // Hotcorner path: clear compact-click swallow so reopen is never blocked.
+            root.lastHideMs = 0
+            // Panel Dock: toggle edge dialog.
+            if (!root.embeddedFull) {
+                root.toggleShell(false)
+                return
+            }
+            // Desktop planar: close isn't meaningful (always shown). Standalone
+            // windowed: toggleNonce means "close this window".
+            if (root.standalone)
+                root.closeShell()
         }
     }
 
@@ -171,14 +196,20 @@ PlasmoidItem {
     onShellOpenChanged: {
         if (root.embeddedFull)
             return
+        if (root.shellOpen) {
+            root.dockBodyWarm = true
+            dockWarmClear.stop()
+        } else {
+            dockWarmClear.restart()
+        }
         if (edgeDialog.visible !== root.shellOpen)
             edgeDialog.visible = root.shellOpen
         if (root.shellOpen) {
             root.clearForeignFocus()
             Qt.callLater(function () {
-                if (edgeDialog.visible) {
+                if (edgeDialog.visible && dockBodyLoader.item) {
                     edgeDialog.requestActivate()
-                    shellBody.forceActiveFocus()
+                    dockBodyLoader.item.forceActiveFocus()
                 }
             })
         }
@@ -299,21 +330,28 @@ PlasmoidItem {
                 root.shellOpen = visible
         }
 
-        mainItem: SideShellBody {
-            id: shellBody
+        mainItem: Loader {
+            id: dockBodyLoader
             width: root.shellWidth
             height: root.shellHeight
-            currentCategory: root.currentCategory
-            categories: root.categories
-            accent: root.accent
-            paneBg: root.paneBg
-            railBg: root.railBg
-            panelActive: edgeDialog.visible
-            showCloseButton: true
-            onCategorySelected: function (index) { root.currentCategory = index }
-            onOpenAdvanced: function (kcmId) { root.openAdvanced(kcmId) }
-            onCloseRequested: root.closeShell()
-            onRequestForeignFocus: root.armForeignFocus()
+            // Unload when idle past dockBodyWarm window — avoids a permanent second body
+            // alongside the embeddedFull Loader while still keeping reopen snappy.
+            active: root.shellOpen || root.dockBodyWarm
+            sourceComponent: SideShellBody {
+                width: root.shellWidth
+                height: root.shellHeight
+                currentCategory: root.currentCategory
+                categories: root.categories
+                accent: root.accent
+                paneBg: root.paneBg
+                railBg: root.railBg
+                panelActive: edgeDialog.visible
+                showCloseButton: true
+                onCategorySelected: function (index) { root.currentCategory = index }
+                onOpenAdvanced: function (kcmId) { root.openAdvanced(kcmId) }
+                onCloseRequested: root.closeShell()
+                onRequestForeignFocus: root.armForeignFocus()
+            }
         }
     }
 

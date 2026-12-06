@@ -46,17 +46,19 @@ ColumnLayout {
         id: handler
 
         onConnectionActivationFailed: function (connectionPath, message) {
-            // Prefer errors for the network the user is prompting/joining.
-            if (root.passwordKey.length || root.lastActivationPath.length) {
-                const matchesPrompt = root.passwordKey.length
-                    && (String(connectionPath || "").length === 0
-                        || root.passwordKey === String(connectionPath)
-                        || root.lastActivationPath === String(connectionPath))
-                const matchesLast = root.lastActivationPath.length
-                    && String(connectionPath || "") === root.lastActivationPath
-                if (!matchesPrompt && !matchesLast && String(connectionPath || "").length)
-                    return
-            }
+            // Only surface failures for the join the user started (path match).
+            const path = String(connectionPath || "")
+            const prompt = root.passwordKey
+            const last = root.lastActivationPath
+            if (!prompt.length && !last.length)
+                return
+            const matchesPrompt = prompt.length > 0
+                && (path.length === 0 || path === prompt || path === last)
+            const matchesLast = last.length > 0 && path === last
+            if (path.length > 0 && !matchesPrompt && !matchesLast)
+                return
+            if (path.length === 0 && !prompt.length)
+                return
             activationError.text = message && message.length
                 ? message
                 : i18n("Failed to connect to the network.")
@@ -125,9 +127,8 @@ ColumnLayout {
     }
     function confirmForget() {
         const path = root.forgetPath
-        const clearingPrompt = root.passwordKey.length > 0
-            && (root.passwordKey === path
-                || root.findRowByKeyInModel(connectionModel, root.passwordKey) < 0)
+        // Only clear an open password prompt if it belongs to this connection.
+        const clearingPrompt = root.passwordKey.length > 0 && root.passwordKey === path
         root.cancelForget()
         if (clearingPrompt)
             root.clearPasswordPrompt()
@@ -312,7 +313,10 @@ ColumnLayout {
 
     function connectOrPrompt(model, proxyRow) {
         activationError.visible = false
-        if (model.ConnectionState !== PlasmaNM.Enums.Deactivated) {
+        // UnknownState is idle-ish — treat like Connect, not Disconnect.
+        const canActivate = model.ConnectionState === PlasmaNM.Enums.Deactivated
+            || model.ConnectionState === PlasmaNM.Enums.UnknownState
+        if (!canActivate) {
             handler.deactivateConnection(model.ConnectionPath, model.DevicePath)
             root.clearPasswordPrompt()
             return
@@ -451,8 +455,8 @@ ColumnLayout {
             checked: PlasmaNM.Configuration.airplaneModeEnabled
             text: i18n("Airplane")
             onToggled: {
+                // Handler is authoritative; Configuration tracks via PlasmaNM signals.
                 handler.enableAirplaneMode(checked)
-                PlasmaNM.Configuration.airplaneModeEnabled = checked
                 Qt.callLater(function () {
                     airplaneSwitch.checked = Qt.binding(() => PlasmaNM.Configuration.airplaneModeEnabled)
                     enabledConnections.rebindWifi()
@@ -499,8 +503,8 @@ ColumnLayout {
         function onRowsRemoved() { root.ensurePasswordPromptVisible() }
         function onModelReset() { root.ensurePasswordPromptVisible() }
         function onDataChanged() {
-            // Clear password UI once the prompted network is no longer Deactivated
-            // (connected / activating after a successful join).
+            // Only clear after a successful join (Activated). Activating must keep
+            // the prompt so a wrong password can be retried after failure.
             if (!root.passwordKey)
                 return
             const row = root.findRowByKeyInModel(connectionModel, root.passwordKey)
@@ -508,7 +512,7 @@ ColumnLayout {
                 return
             const idx = connectionModel.index(row, 0)
             const state = connectionModel.data(idx, PlasmaNM.NetworkModel.ConnectionStateRole)
-            if (state !== PlasmaNM.Enums.Deactivated)
+            if (state === PlasmaNM.Enums.Activated)
                 root.clearPasswordPrompt()
         }
     }
@@ -656,8 +660,9 @@ ColumnLayout {
                             visible: !!model.Uuid && model.Type === PlasmaNM.Enums.Wireless
                             icon.name: "edit-delete-remove"
                             text: i18n("Forget")
-                            display: PlasmaComponents3.AbstractButton.IconOnly
-                            PlasmaComponents3.ToolTip { text: i18n("Forget this network") }
+                            display: PlasmaComponents3.AbstractButton.TextBesideIcon
+                            Accessible.name: i18n("Forget this network")
+                            PlasmaComponents3.ToolTip { text: i18n("Forget this saved network") }
                             onClicked: {
                                 root.openForget(model.ItemUniqueName, model.ConnectionPath)
                             }

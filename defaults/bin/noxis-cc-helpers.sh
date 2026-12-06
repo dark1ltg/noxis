@@ -48,9 +48,8 @@ case "$cmd" in
     "$(qdbus_bin)" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js"
     ;;
   wallpaper-status)
-    # Prefer the current activity's first desktop; fall back across all desktops
-    # so multi-activity setups still report something useful.
-    js="var ds=desktops(); var out=''; for(var i=0;i<ds.length;++i){var d=ds[i]; if(d.wallpaperPlugin==='org.kde.color'){d.currentConfigGroup=['Wallpaper','org.kde.color','General']; out=d.readConfig('Color',''); break;} d.currentConfigGroup=['Wallpaper','org.kde.image','General']; var img=String(d.readConfig('Image','')); if(img.indexOf('/Next')!==-1 || img===''){out='default'; break;} if(img){out=img; break;}} print(out);"
+    # Prefer the current activity's desktops when the API exposes activityId.
+    js="var out=''; var act=''; try{act=String(currentActivity());}catch(e){} var ds=desktops(); for(var i=0;i<ds.length;++i){var d=ds[i]; if(act && d.activity && String(d.activity)!==act) continue; if(d.wallpaperPlugin==='org.kde.color'){d.currentConfigGroup=['Wallpaper','org.kde.color','General']; out=d.readConfig('Color',''); break;} d.currentConfigGroup=['Wallpaper','org.kde.image','General']; var img=String(d.readConfig('Image','')); if(img.indexOf('/Next')!==-1 || img===''){out='default'; break;} if(img){out=img; break;}} if(!out){for(var j=0;j<ds.length;++j){var d2=ds[j]; if(d2.wallpaperPlugin==='org.kde.color'){d2.currentConfigGroup=['Wallpaper','org.kde.color','General']; out=d2.readConfig('Color',''); break;} d2.currentConfigGroup=['Wallpaper','org.kde.image','General']; var img2=String(d2.readConfig('Image','')); if(img2.indexOf('/Next')!==-1 || img2===''){out='default'; break;} if(img2){out=img2; break;}}} print(out);"
     "$(qdbus_bin)" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js" 2>/dev/null | head -n1 || true
     ;;
   theme-mode)
@@ -65,7 +64,10 @@ case "$cmd" in
         exit 1
       }
     else
-      kwrite --file kdeglobals --group General --key ColorScheme "$scheme"
+      kwrite --file kdeglobals --group General --key ColorScheme "$scheme" || {
+        echo "kwrite ColorScheme failed for $scheme" >&2
+        exit 1
+      }
     fi
     case "$scheme" in
       *Dark*|*dark*) icon_theme="breeze-dark" ;;
@@ -85,10 +87,21 @@ case "$cmd" in
     # Default Mode is DarkLight (scheduled); a daytime toggle would look "on"
     # with no warm filter. Force Constant so Active immediately applies night
     # temperature while the user has Night Light enabled from Side Shell.
-    kwrite --file kwinrc --group NightColor --key Active --type bool "$enabled"
+    # Remember prior Mode so disable can restore scheduled DarkLight.
     if [ "$enabled" = "true" ]; then
+      prev="$(kread --file kwinrc --group NightColor --key Mode --default 1 2>/dev/null || echo 1)"
+      kwrite --file kwinrc --group NightColor --key NoxisPrevMode --type int "$prev" || true
+      kwrite --file kwinrc --group NightColor --key Active --type bool true
       # 0 == NightLightMode::Constant in nightlightsettings.kcfg
-      kwrite --file kwinrc --group NightColor --key Mode --type int 0 || true
+      if ! kwrite --file kwinrc --group NightColor --key Mode --type int 0; then
+        echo "Failed to set Night Light Mode=Constant" >&2
+        exit 1
+      fi
+    else
+      kwrite --file kwinrc --group NightColor --key Active --type bool false
+      prev="$(kread --file kwinrc --group NightColor --key NoxisPrevMode --default 1 2>/dev/null || echo 1)"
+      kwrite --file kwinrc --group NightColor --key Mode --type int "$prev" || true
+      kwrite --file kwinrc --group NightColor --key NoxisPrevMode --delete || true
     fi
     "$(qdbus_bin)" org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
     ;;
@@ -101,14 +114,15 @@ case "$cmd" in
         --method org.freedesktop.DBus.Properties.Get \
         org.kde.KWin.NightLight enabled 2>/dev/null || true)"
     fi
-    if [[ "$live" == *true* ]]; then
-      echo on
-    elif [[ "$live" == *false* ]]; then
-      echo off
-    else
-      v="$(kread --file kwinrc --group NightColor --key Active --default false 2>/dev/null || echo false)"
-      if [ "$v" = "true" ]; then echo on; else echo off; fi
-    fi
+    # Match explicit boolean variants from gdbus, not any substring "true".
+    case "$live" in
+      *"(true)"*|*"<true>"*|*"true,)"*|*"boolean true"*) echo on ;;
+      *"(false)"*|*"<false>"*|*"false,)"*|*"boolean false"*) echo off ;;
+      *)
+        v="$(kread --file kwinrc --group NightColor --key Active --default false 2>/dev/null || echo false)"
+        if [ "$v" = "true" ]; then echo on; else echo off; fi
+        ;;
+    esac
     ;;
   dnd-on)
     # Plasma 6 NotificationManager::DoNotDisturbSettings reads [DoNotDisturb] Until

@@ -14,6 +14,8 @@ Item {
     // attributed to a newer run of the same command string.
     property int _activeToken: 0
     property int _tokenSeq: 0
+    // Orphaned timed-out sources: map source -> true. We must NOT disconnect
+    // an orphan if a newer job re-used the same command string.
     property var _orphans: ({})
     readonly property bool idle: !_busy && _queue.length === 0
 
@@ -22,10 +24,12 @@ Item {
         engine: "executable"
         connectedSources: []
         onNewData: function(source, data) {
-            // Timed-out jobs stay in _orphans until their process finally exits.
+            // Timed-out job finally exited.
             if (root._orphans[source] !== undefined) {
                 delete root._orphans[source]
-                disconnectSource(source)
+                // Only disconnect if no active job is using this same source string.
+                if (source !== root._activeCmd)
+                    disconnectSource(source)
                 return
             }
             if (source !== root._activeCmd) {
@@ -42,6 +46,8 @@ Item {
             disconnectSource(source)
             // Only accept if this is still the active token (not superseded).
             if (token !== root._activeToken) {
+                root._activeCmd = ""
+                root._busy = false
                 root._pump()
                 return
             }
@@ -60,12 +66,12 @@ Item {
             if (!root._busy)
                 return
             var timedOut = root._activeCmd
-            var token = root._activeToken
             if (!timedOut.length)
                 return
-            // Mark orphaned so a late onNewData is ignored; bump token so a
-            // re-queued identical command string is a new logical job.
-            root._orphans[timedOut] = token
+            // Mark orphaned so a late onNewData is ignored; leave the DataSource
+            // connection up until the process exits. Bump token so a re-queued
+            // identical command string is a new logical job.
+            root._orphans[timedOut] = true
             root._activeCmd = ""
             root._busy = false
             root._activeToken = 0
@@ -76,6 +82,13 @@ Item {
 
     function run(cmd) {
         if (!cmd || !cmd.length)
+            return
+        // Coalesce: drop duplicate pending identical commands (poll storms).
+        for (let i = 0; i < root._queue.length; ++i) {
+            if (root._queue[i] === cmd)
+                return
+        }
+        if (root._busy && root._activeCmd === cmd)
             return
         root._queue.push(cmd)
         root._pump()
@@ -90,7 +103,8 @@ Item {
         root._activeToken = root._tokenSeq
         watchdog.restart()
         // If an orphan of this same string still holds the DataSource connection,
-        // disconnecting again is fine; connectSource re-attaches when needed.
+        // connectSource is a no-op / re-attach; when the orphan exits we must not
+        // disconnect while this job is active (see onNewData).
         executable.connectSource(root._activeCmd)
     }
 

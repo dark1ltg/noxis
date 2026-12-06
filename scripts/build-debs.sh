@@ -5,8 +5,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
 VERSION="$(sed -n '1s/^[^(]*(\([^)]*\)).*/\1/p' "$ROOT/packaging/debian/changelog" 2>/dev/null || true)"
 VERSION="${VERSION:-0.2.6}"
-rm -rf "$DIST"
+# Preserve dist/vendor (AppGrid/Meridian/Cinelerra); only clear staged package trees.
 mkdir -p "$DIST"
+find "$DIST" -mindepth 1 -maxdepth 1 ! -name vendor -exec rm -rf {} +
 
 stage_pkg() {
   local name="$1"
@@ -70,14 +71,17 @@ Section: kde
 Priority: optional
 Architecture: all
 Maintainer: Noxis <noxis@localhost>
-Depends: plasma-workspace, plasma-nm, qml6-module-org-kde-plasma-plasma5support, qml6-module-org-kde-kirigami (>= 6.0.0), qdbus-qt6, libkf6config-bin, libglib2.0-bin, python3, python3-gi, pulseaudio-utils, network-manager, bluez, powerdevil
-Recommends: power-profiles-daemon
+Depends: plasma-workspace, plasma-nm, qml6-module-org-kde-plasma-plasma5support, qml6-module-org-kde-kirigami (>= 6.0.0), qml6-module-org-kde-networkmanager, qdbus-qt6, libkf6config-bin, libglib2.0-bin, python3, python3-gi, pulseaudio-utils, network-manager, bluez, powerdevil, systemsettings
+Recommends: power-profiles-daemon, fonts-ubuntu-console
 Breaks: noxis-look-and-feel (<< 0.2.14)
 Replaces: noxis-look-and-feel (<< 0.2.14)
 Description: Noxis Control Center side shell (Plasma plasmoid)
  Deepin-styled full-height right-edge slide-out Control Center with Quick Toggles and Advanced → System Settings.
  Includes hot-corner toggle helpers (noxis-hotcorner, D-Bus service).
 EOF
+install_maint_script "$ROOT/packaging/debian/plasma-noxis-sideshell.preinst" "$DIST/plasma-noxis-sideshell/DEBIAN/preinst"
+install_maint_script "$ROOT/packaging/debian/plasma-noxis-sideshell.postinst" "$DIST/plasma-noxis-sideshell/DEBIAN/postinst"
+install_maint_script "$ROOT/packaging/debian/plasma-noxis-sideshell.postrm" "$DIST/plasma-noxis-sideshell/DEBIAN/postrm"
 write_conffiles "$DIST/plasma-noxis-sideshell"
 dpkg-deb --root-owner-group --build "$DIST/plasma-noxis-sideshell" \
   "$DIST/plasma-noxis-sideshell_${VERSION}_all.deb"

@@ -46,8 +46,9 @@ Rectangle {
         enabled: card.enabled
         cursorShape: card.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: {
-            card.checked = !card.checked
-            card.toggled(card.checked)
+            // Do not assign checked here — that breaks Qt.binding() from parents.
+            // Callers apply optimistic state in onToggled when unbound.
+            card.toggled(!card.checked)
         }
     }
 }

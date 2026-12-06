@@ -19,10 +19,7 @@ ColumnLayout {
         Layout.fillWidth: true
         categoryName: i18n("Input")
         kcmId: "kcm_keyboard"
-        tier: "limited"
         blurb: i18n("Keyboard layouts, shortcuts, and mouse/touchpad options are managed in System Settings. Use Advanced settings below to open them.")
         onOpenKcm: function (id) { root.openAdvanced(id) }
     }
-
-    Item { Layout.fillHeight: true }
 }
