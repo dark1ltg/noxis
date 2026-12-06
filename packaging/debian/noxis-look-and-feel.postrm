@@ -47,6 +47,9 @@ case "$1" in
       update-alternatives --remove text.plymouth \
         /usr/share/plymouth/themes/noxis-text/noxis-text.plymouth || true
     fi
+    if command -v update-initramfs >/dev/null 2>&1; then
+      update-initramfs -u || true
+    fi
     ;;
   purge)
     remove_managed

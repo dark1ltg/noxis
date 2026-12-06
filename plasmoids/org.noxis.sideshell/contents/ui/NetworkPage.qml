@@ -33,6 +33,9 @@ ColumnLayout {
     property string lastActivationPath: ""
     // Alternate NM path (SpecificPath vs ConnectionPath) for failure matching.
     property string lastActivationAlt: ""
+    // Reactive join guard — JS enabled{} blocks do not rebind on model dataChanged.
+    property bool joinInFlight: false
+    property bool promptActivating: false
     readonly property color accent: "#2ecfff"
     readonly property var passwordValidatorRegex: (passwordSecurityType === PlasmaNM.Enums.StaticWep)
         ? /^(?:.{5}|[0-9a-fA-F]{10}|.{13}|[0-9a-fA-F]{26})$/
@@ -53,18 +56,23 @@ ColumnLayout {
 
         onConnectionActivationFailed: function (connectionPath, message) {
             // Match against lastActivationPath and lastActivationAlt (ConnectionPath
-            // vs SpecificPath). While prompting, also accept empty path or exact
-            // passwordKey — never substring matches.
+            // vs SpecificPath). While prompting / joinInFlight, also accept empty
+            // path, exact passwordKey, or any path (NM often reports the new
+            // Settings connection path after an unsaved PSK submit).
             const path = String(connectionPath || "")
             const prompt = root.passwordKey
             const last = root.lastActivationPath
             const alt = root.lastActivationAlt
-            if (!prompt.length && !last.length && !alt.length)
+            const inFlight = root.joinInFlight
+            if (!prompt.length && !last.length && !alt.length && !inFlight)
                 return
             const matchesLast = path.length > 0 && (path === last || path === alt || path === prompt)
-            const matchesEmptyWhilePrompt = path.length === 0 && prompt.length > 0
-            if (!matchesLast && !matchesEmptyWhilePrompt)
+            const matchesEmptyWhilePrompt = path.length === 0 && (prompt.length > 0 || inFlight)
+            const matchesWhileJoin = inFlight && (prompt.length > 0 || last.length > 0)
+            if (!matchesLast && !matchesEmptyWhilePrompt && !matchesWhileJoin)
                 return
+            root.joinInFlight = false
+            root.promptActivating = false
             activationError.text = message && message.length
                 ? message
                 : i18n("Failed to connect to the network.")
@@ -304,6 +312,8 @@ ColumnLayout {
         root.passwordSecurityType = 0
         root.lastActivationPath = ""
         root.lastActivationAlt = ""
+        root.joinInFlight = false
+        root.promptActivating = false
         activationError.visible = false
         activationError.text = ""
     }
@@ -396,6 +406,8 @@ ColumnLayout {
     function submitPassword(model, password) {
         // Do not trim: WPA passphrases may include leading/trailing spaces.
         // Always prefer passwordDraft so top-bar and in-row Join stay consistent.
+        if (root.joinInFlight || root.promptActivating)
+            return
         const value = (password !== undefined && password !== null && String(password).length)
             ? String(password)
             : (root.passwordDraft || "")
@@ -408,6 +420,8 @@ ColumnLayout {
         const key = root.networkKey(model)
         root.lastActivationPath = model.ConnectionPath || model.SpecificPath || key
         root.lastActivationAlt = model.SpecificPath || model.ConnectionPath || key
+        root.joinInFlight = true
+        root.promptActivating = true
         // Inline PSK stays in-Dock; do not arm foreign focus (kills click-away).
         handler.addAndActivateConnection(model.DevicePath, model.SpecificPath, value)
         // Keep the prompt/delay until success (model leaves Deactivated) or
@@ -561,8 +575,21 @@ ColumnLayout {
                 return
             const idx = connectionModel.index(row, 0)
             const state = connectionModel.data(idx, PlasmaNM.NetworkModel.ConnectionStateRole)
+            // Keep reactive join guard in sync (enabled{} does not rebind on dataChanged).
+            root.promptActivating = (state === PlasmaNM.Enums.Activating)
             if (state === PlasmaNM.Enums.Activated) {
                 root.clearPasswordPrompt()
+            } else if (state === PlasmaNM.Enums.Deactivated && root.joinInFlight
+                       && !root.promptActivating) {
+                // Activation ended without Activated; failure signal may already
+                // have cleared joinInFlight — ensure we can retry.
+                root.joinInFlight = false
+            }
+            // When ConnectionPath appears for an unsaved AP, record it for fail match.
+            const connPath = String(connectionModel.data(idx, PlasmaNM.NetworkModel.ConnectionPathRole) || "")
+            if (connPath.length && root.joinInFlight) {
+                if (root.lastActivationPath !== connPath && root.lastActivationAlt !== connPath)
+                    root.lastActivationAlt = connPath
             }
         }
     }
@@ -583,21 +610,16 @@ ColumnLayout {
                 regularExpression: root.passwordValidatorRegex
             }
             onTextChanged: root.passwordDraft = text
-            onAccepted: root.submitTopPassword()
+            onAccepted: {
+                if (!root.joinInFlight && !root.promptActivating)
+                    root.submitTopPassword()
+            }
         }
         PlasmaComponents3.Button {
             text: i18n("Join")
-            enabled: {
-                if (!topPasswordField.acceptableInput)
-                    return false
-                // Block double-join while the prompted network is Activating.
-                const row = root.findRowByKeyInModel(connectionModel, root.passwordKey)
-                if (row < 0)
-                    return true
-                const idx = connectionModel.index(row, 0)
-                const state = connectionModel.data(idx, PlasmaNM.NetworkModel.ConnectionStateRole)
-                return state !== PlasmaNM.Enums.Activating
-            }
+            enabled: topPasswordField.acceptableInput
+                     && !root.joinInFlight
+                     && !root.promptActivating
             onClicked: root.submitTopPassword()
         }
         PlasmaComponents3.Button {
@@ -777,7 +799,8 @@ ColumnLayout {
                             }
                             onTextChanged: root.passwordDraft = text
                             onAccepted: {
-                                if (root.passwordValidatorRegex.test(root.passwordDraft))
+                                if (!root.joinInFlight && !root.promptActivating
+                                        && root.passwordValidatorRegex.test(root.passwordDraft))
                                     root.submitPassword(model, root.passwordDraft)
                             }
                             // Restore draft on recycle/show; connectOrPrompt clears it for a new network.
@@ -794,6 +817,8 @@ ColumnLayout {
                         PlasmaComponents3.Button {
                             text: i18n("Join")
                             enabled: !row.activating
+                                     && !root.joinInFlight
+                                     && !root.promptActivating
                                      && root.passwordValidatorRegex.test(root.passwordDraft || "")
                             // Always submit passwordDraft so top-bar typing wins.
                             onClicked: root.submitPassword(model, root.passwordDraft)

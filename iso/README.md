@@ -21,6 +21,8 @@ Build a Noxis live/install ISO from **Kubuntu 26.04 LTS** using Cubic or these h
    bash /path/to/iso/hooks/01-purge-snap.sh
    bash /path/to/iso/hooks/03-seed-defaults.sh
    bash /path/to/iso/hooks/04-apply-look-and-feel.sh
+   # Live prompt, casper/os-release identity, Calamares branding
+   bash /path/to/iso/hooks/05-live-identity.sh
    ```
 3. Ensure apt components include `main restricted universe multiverse`.
 4. Generate the ISO; rename to `noxis-26.04-amd64.iso`.

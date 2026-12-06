@@ -46,8 +46,8 @@ if [ "$1" = "configure" ]; then
     fi
   }
 
-  # Skel for new users (not a conffile). Leave /usr/share/noxis/kwinrc to LAF.
-  merge_plugin /etc/skel/.config/kwinrc ""
+  # Skel hotcorner default ships in noxis-look-and-feel's packaged kwinrc —
+  # do not mutate LAF-owned /etc/skel/.config/kwinrc from this package.
 
   # Existing interactive users: enable when the key is missing.
   if [ -d /home ]; then

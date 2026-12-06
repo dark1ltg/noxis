@@ -24,6 +24,13 @@ for cfg in plasmarc kded5rc plasma-welcomerc kscreenlockerrc ksplashrc konsolerc
     install -m 0644 "$ROOT/defaults/xdg/$cfg" "/etc/xdg/$cfg"
   fi
 done
+# Ensure the same dpkg-divert as noxis-look-and-feel.preinst so hook-only
+# Cubic runs do not overwrite Kubuntu originals without a .kubuntu backup.
+for f in /etc/xdg/kcm-about-distrorc /etc/xdg/kicker-extra-favoritesrc; do
+  dpkg-divert --package noxis-look-and-feel --add --rename \
+    --divert "${f}.kubuntu" "$f" 2>/dev/null || true
+done
+
 for name in kcm-about-distrorc kicker-extra-favoritesrc; do
   tmpl="/usr/share/noxis/${name}.in"
   [ -f "$tmpl" ] || tmpl="$ROOT/defaults/xdg/$name"

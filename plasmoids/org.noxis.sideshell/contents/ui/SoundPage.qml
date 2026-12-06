@@ -11,6 +11,10 @@ ColumnLayout {
     property bool syncing: false
     property int pendingSinkVolume: -1
     property int pendingSourceVolume: -1
+    property bool sinkVolumeSetPending: false
+    property bool sourceVolumeSetPending: false
+    property bool mutePending: false
+    property bool micMutePending: false
     property string audioError: ""
     readonly property color accent: "#2ecfff"
     // Always allow PipeWire/Pulse boost headroom (matches Home).
@@ -24,12 +28,35 @@ ColumnLayout {
                 const isSet = cmd.indexOf("pactl set-") !== -1 || cmd.indexOf("mic-set-") !== -1
                 // Get and set timeouts (124) are transient — do not sticky-error the UI.
                 if (exitCode === 124 && (isGet || isSet)) {
-                    if (isSet && cmd.indexOf("set-sink-volume") !== -1 && root.pendingSinkVolume >= 0)
-                        sinkVolTimer.restart()
-                    else if (isSet && cmd.indexOf("mic-set-volume") !== -1 && root.pendingSourceVolume >= 0)
-                        sourceVolTimer.restart()
+                    if (isSet && cmd.indexOf("set-sink-volume") !== -1) {
+                        root.sinkVolumeSetPending = false
+                        if (root.pendingSinkVolume >= 0)
+                            sinkVolTimer.restart()
+                        else
+                            exec.run("LC_ALL=C timeout 3 pactl get-sink-volume @DEFAULT_SINK@")
+                    } else if (isSet && cmd.indexOf("mic-set-volume") !== -1) {
+                        root.sourceVolumeSetPending = false
+                        if (root.pendingSourceVolume >= 0)
+                            sourceVolTimer.restart()
+                        else
+                            exec.run("timeout 3 noxis-cc-helpers mic-get-volume")
+                    } else if (isSet && cmd.indexOf("set-sink-mute") !== -1) {
+                        root.mutePending = false
+                        exec.run("LC_ALL=C timeout 3 pactl get-sink-mute @DEFAULT_SINK@")
+                    } else if (isSet && cmd.indexOf("mic-set-mute") !== -1) {
+                        root.micMutePending = false
+                        exec.run("timeout 3 noxis-cc-helpers mic-get-mute")
+                    }
                     return
                 }
+                if (isSet && cmd.indexOf("set-sink-volume") !== -1)
+                    root.sinkVolumeSetPending = false
+                if (isSet && cmd.indexOf("mic-set-volume") !== -1)
+                    root.sourceVolumeSetPending = false
+                if (isSet && cmd.indexOf("set-sink-mute") !== -1)
+                    root.mutePending = false
+                if (isSet && cmd.indexOf("mic-set-mute") !== -1)
+                    root.micMutePending = false
                 if (isGet || isSet) {
                     root.audioError = i18n("Audio command failed (exited %1).", exitCode)
                     if (isSet)
@@ -40,13 +67,16 @@ ColumnLayout {
             if (cmd.indexOf("pactl get-sink-volume") !== -1) {
                 root.audioError = ""
                 var m = stdout.match(/(\d+)%/)
-                if (m && !volumeSlider.pressed && root.pendingSinkVolume < 0 && !sinkVolTimer.running) {
+                if (m && !volumeSlider.pressed && root.pendingSinkVolume < 0
+                        && !root.sinkVolumeSetPending && !sinkVolTimer.running) {
                     const vol = Number(m[1])
                     root.syncing = true
                     volumeSlider.value = Math.min(vol, root.volumeMax)
                     root.syncing = false
                 }
             } else if (cmd.indexOf("pactl get-sink-mute") !== -1) {
+                if (root.mutePending)
+                    return
                 root.audioError = ""
                 root.syncing = true
                 muteBox.checked = stdout.toLowerCase().indexOf("yes") !== -1
@@ -54,25 +84,36 @@ ColumnLayout {
             } else if (cmd.indexOf("mic-get-volume") !== -1 || cmd.indexOf("pactl get-source-volume") !== -1) {
                 root.audioError = ""
                 var m2 = stdout.match(/(\d+)%/)
-                if (m2 && !micSlider.pressed && root.pendingSourceVolume < 0 && !sourceVolTimer.running) {
+                if (m2 && !micSlider.pressed && root.pendingSourceVolume < 0
+                        && !root.sourceVolumeSetPending && !sourceVolTimer.running) {
                     const mvol = Number(m2[1])
                     root.syncing = true
                     micSlider.value = Math.min(mvol, root.volumeMax)
                     root.syncing = false
                 }
             } else if (cmd.indexOf("mic-get-mute") !== -1 || cmd.indexOf("pactl get-source-mute") !== -1) {
+                if (root.micMutePending)
+                    return
                 root.audioError = ""
                 root.syncing = true
                 micSwitch.checked = stdout.toLowerCase().indexOf("yes") === -1
                 root.syncing = false
             } else if (cmd.indexOf("set-sink-volume") !== -1) {
                 root.audioError = ""
+                root.sinkVolumeSetPending = false
                 if (root.pendingSinkVolume >= 0)
                     sinkVolTimer.restart()
             } else if (cmd.indexOf("mic-set-volume") !== -1) {
                 root.audioError = ""
+                root.sourceVolumeSetPending = false
                 if (root.pendingSourceVolume >= 0)
                     sourceVolTimer.restart()
+            } else if (cmd.indexOf("set-sink-mute") !== -1) {
+                root.audioError = ""
+                root.mutePending = false
+            } else if (cmd.indexOf("mic-set-mute") !== -1) {
+                root.audioError = ""
+                root.micMutePending = false
             } else if (cmd.indexOf("set-") !== -1) {
                 root.audioError = ""
             }
@@ -87,6 +128,7 @@ ColumnLayout {
             if (root.pendingSinkVolume >= 0) {
                 const v = root.pendingSinkVolume
                 root.pendingSinkVolume = -1
+                root.sinkVolumeSetPending = true
                 exec.run("LC_ALL=C timeout 3 pactl set-sink-volume @DEFAULT_SINK@ " + v + "%")
             }
         }
@@ -100,6 +142,7 @@ ColumnLayout {
             if (root.pendingSourceVolume >= 0) {
                 const vol = root.pendingSourceVolume
                 root.pendingSourceVolume = -1
+                root.sourceVolumeSetPending = true
                 exec.run("timeout 3 noxis-cc-helpers mic-set-volume " + vol)
             }
         }
@@ -111,7 +154,10 @@ ColumnLayout {
         repeat: true
         running: root.panelActive && root.visible
         onTriggered: {
-            if (exec.idle && !volumeSlider.pressed && !micSlider.pressed)
+            if (exec.idle && !volumeSlider.pressed && !micSlider.pressed
+                    && root.pendingSinkVolume < 0 && root.pendingSourceVolume < 0
+                    && !root.sinkVolumeSetPending && !root.sourceVolumeSetPending
+                    && !root.mutePending && !root.micMutePending)
                 root.refresh()
         }
     }
@@ -177,7 +223,10 @@ ColumnLayout {
                 text: i18n("Mute")
                 onToggled: {
                     if (!root.syncing)
-                        exec.run("LC_ALL=C timeout 3 pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
+                        if (!root.mutePending) {
+                            root.mutePending = true
+                            exec.run("LC_ALL=C timeout 3 pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
+                        }
                 }
             }
         }
@@ -206,7 +255,10 @@ ColumnLayout {
                     checked: false
                     onToggled: {
                         if (!root.syncing)
-                            exec.run("timeout 3 noxis-cc-helpers mic-set-mute " + (checked ? "0" : "1"))
+                            if (!root.micMutePending) {
+                                root.micMutePending = true
+                                exec.run("timeout 3 noxis-cc-helpers mic-set-mute " + (checked ? "0" : "1"))
+                            }
                     }
                 }
                 PlasmaComponents3.Label { text: i18n("Microphone"); color: "white" }

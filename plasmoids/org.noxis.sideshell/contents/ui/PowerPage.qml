@@ -21,10 +21,26 @@ ColumnLayout {
         "power-saver": i18n("Power saver")
     })
 
+    property int profileListRetries: 0
+
+    Timer {
+        id: profileListRetry
+        interval: 2000
+        repeat: false
+        onTriggered: {
+            if (root.panelActive && root.visible)
+                exec.run("LC_ALL=C timeout 3 powerprofilesctl list")
+        }
+    }
+
     ExecHelper {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
-            if (cmd === "noxis-cc-helpers power-status") {
+            if (cmd.indexOf("noxis-cc-helpers power-status") !== -1) {
+                if (exitCode === 124) {
+                    // Transient — leave "Reading…" / prior text; refresh will retry.
+                    return
+                }
                 if (exitCode !== 0) {
                     root.batteryText = i18n("Could not read battery status.")
                     return
@@ -43,9 +59,19 @@ ColumnLayout {
                     root.profileError = i18n("Power profiles unavailable on this system.")
                 }
             } else if (cmd === "LC_ALL=C timeout 3 powerprofilesctl list") {
-                root.profilesLoaded = true
-                if (exitCode === 124)
+                if (exitCode === 124) {
+                    // Keep profilesLoaded false so "Reading…" stays; retry a few times.
+                    if (root.profileListRetries < 3) {
+                        root.profileListRetries += 1
+                        profileListRetry.restart()
+                    } else {
+                        root.profilesLoaded = true
+                        root.profileError = i18n("Timed out reading power profiles.")
+                    }
                     return
+                }
+                root.profilesLoaded = true
+                root.profileListRetries = 0
                 if (exitCode !== 0) {
                     root.profilesAvailable = false
                     root.availableProfiles = []
@@ -83,6 +109,7 @@ ColumnLayout {
     function refresh() {
         root.profileError = ""
         root.profilesLoaded = false
+        root.profileListRetries = 0
         exec.run("timeout 3 noxis-cc-helpers power-status")
         exec.run("LC_ALL=C timeout 3 powerprofilesctl list")
         exec.run("LC_ALL=C timeout 3 powerprofilesctl get")

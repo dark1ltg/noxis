@@ -38,10 +38,12 @@ release_lockdir() {
 release_all_locks() {
   # When hotcorner handed off with NOXIS_SIDESHELL_LOCK_HELD=1, fd 9 is
   # inherited and HAVE_FLOCK stays 0. Closing the fd does not unlock the
-  # parent's open file description — flock -u does.
+  # parent's open file description — flock -u does. Also drop lockdir so
+  # non-flock hosts are not blocked for the full pin loop.
   if [ "${NOXIS_SIDESHELL_LOCK_HELD:-0}" = "1" ]; then
     flock -u 9 2>/dev/null || true
     exec 9>&- 2>/dev/null || true
+    rmdir "$LOCKDIR" 2>/dev/null || true
   fi
   if [ "$HAVE_FLOCK" -eq 1 ]; then
     flock -u 9 2>/dev/null || true

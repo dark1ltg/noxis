@@ -145,6 +145,8 @@ install -m 0644 "$ROOT/defaults/autostart/plasma-welcome.desktop" \
 install_maint_script "$ROOT/packaging/debian/noxis-look-and-feel.preinst" "$DIST/noxis-look-and-feel/DEBIAN/preinst"
 install_maint_script "$ROOT/packaging/debian/noxis-look-and-feel.postinst" "$DIST/noxis-look-and-feel/DEBIAN/postinst"
 install_maint_script "$ROOT/packaging/debian/noxis-look-and-feel.postrm" "$DIST/noxis-look-and-feel/DEBIAN/postrm"
+install -m 0644 "$ROOT/packaging/debian/noxis-look-and-feel.triggers" \
+  "$DIST/noxis-look-and-feel/DEBIAN/triggers"
 cat > "$DIST/noxis-look-and-feel/DEBIAN/control" <<EOF
 Package: noxis-look-and-feel
 Version: ${VERSION}
@@ -152,7 +154,7 @@ Section: kde
 Priority: optional
 Architecture: all
 Maintainer: Noxis <noxis@localhost>
-Depends: plasma-noxis-sideshell (>= ${VERSION}), plasma-workspace, breeze, breeze-icon-theme, fonts-ubuntu, qdbus-qt6, libkf6config-bin, libglib2.0-bin, python3-pyqt6
+Depends: plasma-noxis-sideshell (>= ${VERSION}), plasma-workspace, breeze, breeze-icon-theme, fonts-ubuntu, qdbus-qt6, libkf6config-bin, libglib2.0-bin, python3-pyqt6, sddm-theme-breeze
 Recommends: fonts-ubuntu-console
 Description: Noxis Plasma Look-and-Feel defaults
  Breeze Dark, Ubuntu fonts, left panel layout, and KWin chrome. Side Shell toggle helpers ship in plasma-noxis-sideshell.

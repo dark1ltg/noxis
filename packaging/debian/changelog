@@ -1,3 +1,14 @@
+noxis-desktop (0.2.20) resolute; urgency=medium
+
+  * Fix post-0.2.19 hunt grades 10–1: PowerPage power-status cmd match + list 124
+    retry, Network joinInFlight reactive guard + fail-path match, volume/mute
+    set-pending, Cubic 05-live-identity hook, installer SAE/WEP + in-place PSK
+    update, flock lockdir handoff, Plymouth update-initramfs, SDDM trigger +
+    template-only refresh, LAF divert in hook 04, ExecHelper abandon token bump,
+    desktop launch Exec, and related packaging/helpers fixes.
+
+ -- Noxis <noxis@localhost>  Sun, 06 Dec 2026 19:30:00 +0000
+
 noxis-desktop (0.2.19) resolute; urgency=medium
 
   * Fix post-0.2.18 hunt grades 10–1: quoted wallpaper-color for sh -c, installer

@@ -34,6 +34,10 @@ Item {
         try {
             executable.disconnectSource(cmd)
         } catch (e) { /* already gone */ }
+        // Bump token so a late onNewData from the abandoned orphan cannot
+        // finish this logical job with a stale exit code.
+        root._tokenSeq += 1
+        root._activeToken = root._tokenSeq
         watchdog.restart()
         executable.connectSource(cmd)
     }

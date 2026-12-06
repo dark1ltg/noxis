@@ -215,6 +215,7 @@ class WifiDialog(QDialog):
                 lock = f" ({sec})" if sec else " (Open)"
                 item = QListWidgetItem(f"{prefix}{ssid}  —  {signal}%{lock}")
                 item.setData(Qt.ItemDataRole.UserRole, ssid)
+                item.setData(Qt.ItemDataRole.UserRole + 1, sec)
                 self.list_widget.addItem(item)
             if self.list_widget.count() == 0:
                 self.status_lbl.setText("No Wi-Fi networks detected.")
@@ -229,6 +230,7 @@ class WifiDialog(QDialog):
             self.status_lbl.setText("Select a Wi-Fi network first.")
             return
         ssid = item.data(Qt.ItemDataRole.UserRole)
+        security = item.data(Qt.ItemDataRole.UserRole + 1) or ""
         pw = self.pw_edit.text()
         # Avoid putting the PSK on argv (visible via ps). Import a 0600 keyfile.
         self.status_lbl.setText(f"Connecting to {ssid}...")
@@ -238,20 +240,97 @@ class WifiDialog(QDialog):
                 import tempfile
                 conf_path = None
                 conn_id = f"noxis-live-{ssid}"
+                sec_u = str(security).upper()
+                if "SAE" in sec_u or "WPA3" in sec_u:
+                    key_mgmt = "sae"
+                elif "WEP" in sec_u:
+                    key_mgmt = "none"
+                else:
+                    key_mgmt = "wpa-psk"
                 try:
-                    # Drop a previous failed attempt so retry can re-import.
-                    subprocess.run(
-                        ["nmcli", "connection", "delete", "id", conn_id],
+                    # Prefer in-place secret update so a bad-password retry does not
+                    # delete a working profile. Only import when the profile is new.
+                    exists = subprocess.run(
+                        ["nmcli", "-t", "-f", "NAME", "connection", "show"],
                         capture_output=True,
                         text=True,
                         timeout=8,
                         check=False,
                     )
+                    names = {
+                        nmcli_split_terse(line)[0]
+                        for line in (exists.stdout or "").splitlines()
+                        if line.strip()
+                    }
+                    if conn_id in names:
+                        if key_mgmt == "none":
+                            mod = subprocess.run(
+                                [
+                                    "nmcli", "connection", "modify", "id", conn_id,
+                                    "802-11-wireless-security.key-mgmt", "none",
+                                    "802-11-wireless-security.wep-key0", pw,
+                                    "802-11-wireless-security.wep-key-type", "1",
+                                ],
+                                capture_output=True,
+                                text=True,
+                                timeout=10,
+                                check=False,
+                            )
+                        else:
+                            mod = subprocess.run(
+                                [
+                                    "nmcli", "connection", "modify", "id", conn_id,
+                                    "802-11-wireless-security.key-mgmt", key_mgmt,
+                                    "802-11-wireless-security.psk", pw,
+                                ],
+                                capture_output=True,
+                                text=True,
+                                timeout=10,
+                                check=False,
+                            )
+                        if mod.returncode != 0:
+                            # Last resort: delete+reimport only when modify failed.
+                            subprocess.run(
+                                ["nmcli", "connection", "delete", "id", conn_id],
+                                capture_output=True,
+                                text=True,
+                                timeout=8,
+                                check=False,
+                            )
+                            names.discard(conn_id)
+                        else:
+                            proc = subprocess.run(
+                                ["nmcli", "connection", "up", "id", conn_id],
+                                capture_output=True,
+                                text=True,
+                                timeout=20,
+                                check=False,
+                            )
+                            if proc.returncode == 0:
+                                self.accept()
+                                return
+                            err = (proc.stderr or proc.stdout).strip() or "Connection failed."
+                            self.status_lbl.setText(err.splitlines()[-1])
+                            return
+
                     with tempfile.NamedTemporaryFile("w", suffix=".nmconnection", delete=False) as tf:
                         conf_path = tf.name
                         esc_id = gkeyfile_escape(conn_id)
                         esc_ssid = gkeyfile_escape(ssid)
                         esc_psk = gkeyfile_escape(pw)
+                        if key_mgmt == "none":
+                            security_block = (
+                                "[wifi-security]\n"
+                                "key-mgmt=none\n"
+                                f"wep-key0={esc_psk}\n"
+                                "wep-key-type=1\n"
+                            )
+                        else:
+                            security_block = (
+                                "[wifi-security]\n"
+                                f"key-mgmt={key_mgmt}\n"
+                                f"psk={esc_psk}\n"
+                            )
                         tf.write(
                             "[connection]\n"
                             f"id={esc_id}\n"
@@ -259,10 +338,8 @@ class WifiDialog(QDialog):
                             "[wifi]\n"
                             f"ssid={esc_ssid}\n"
                             "mode=infrastructure\n"
-                            "[wifi-security]\n"
-                            "key-mgmt=wpa-psk\n"
-                            f"psk={esc_psk}\n"
-                            "[ipv4]\nmethod=auto\n[ipv6]\nmethod=auto\n"
+                            + security_block
+                            + "[ipv4]\nmethod=auto\n[ipv6]\nmethod=auto\n"
                         )
                     os.chmod(conf_path, 0o600)
                     proc = subprocess.run(
@@ -272,6 +349,22 @@ class WifiDialog(QDialog):
                         timeout=10,
                         check=False,
                     )
+                    if proc.returncode != 0 and conn_id in names:
+                        # Import conflict — delete once and retry import.
+                        subprocess.run(
+                            ["nmcli", "connection", "delete", "id", conn_id],
+                            capture_output=True,
+                            text=True,
+                            timeout=8,
+                            check=False,
+                        )
+                        proc = subprocess.run(
+                            ["nmcli", "connection", "import", "type", "keyfile", "file", conf_path],
+                            capture_output=True,
+                            text=True,
+                            timeout=10,
+                            check=False,
+                        )
                     if proc.returncode == 0:
                         proc = subprocess.run(
                             ["nmcli", "connection", "up", "id", conn_id],

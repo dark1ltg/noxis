@@ -80,19 +80,32 @@ if command -v update-alternatives >/dev/null 2>&1; then
   fi
 fi
 
-# Apply Noxis SDDM theme.conf.user into Breeze (avoid shipping into breeze/
-# directly — that conflicts with plasma-workspace / sddm-theme-breeze).
-# Refresh when missing, already identical to the template, or still our branding
-# (login-bg path). Leave alone if the admin customized it.
-if [ -f /usr/share/noxis/sddm-theme.conf.user ]; then
-  breeze_conf=/usr/share/sddm/themes/breeze/theme.conf.user
-  tmpl=/usr/share/noxis/sddm-theme.conf.user
-  if [ -d /usr/share/sddm/themes/breeze ]; then
-    if [ ! -e "$breeze_conf" ] \
-        || cmp -s "$breeze_conf" "$tmpl" 2>/dev/null \
-        || grep -q 'background=/usr/share/noxis/noxis-login-bg.png' "$breeze_conf" 2>/dev/null; then
-      install -m 0644 "$tmpl" "$breeze_conf"
+apply_sddm_theme_user() {
+  # Apply Noxis SDDM theme.conf.user into Breeze (avoid shipping into breeze/
+  # directly — that conflicts with plasma-workspace / sddm-theme-breeze).
+  # Refresh only when missing or still identical to the template so admin
+  # customizations are preserved.
+  if [ -f /usr/share/noxis/sddm-theme.conf.user ]; then
+    breeze_conf=/usr/share/sddm/themes/breeze/theme.conf.user
+    tmpl=/usr/share/noxis/sddm-theme.conf.user
+    if [ -d /usr/share/sddm/themes/breeze ]; then
+      if [ ! -e "$breeze_conf" ] || cmp -s "$breeze_conf" "$tmpl" 2>/dev/null; then
+        install -m 0644 "$tmpl" "$breeze_conf"
+      fi
     fi
+  fi
+}
+
+case "$1" in
+  configure|triggered)
+    apply_sddm_theme_user
+    ;;
+esac
+
+# Ensure Plymouth Noxis themes are baked into the disk initramfs after alternatives.
+if [ "$1" = "configure" ] && command -v update-initramfs >/dev/null 2>&1; then
+  if [ -f /usr/share/plymouth/themes/noxis-logo/noxis-logo.plymouth ]; then
+    update-initramfs -u || true
   fi
 fi
 

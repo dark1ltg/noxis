@@ -16,13 +16,16 @@ ColumnLayout {
     property string actionError: ""
     property int connectedRefreshGen: 0
     property int btRetryCount: 0
+    property bool btPowerPending: false
     readonly property bool fillsViewport: true
     readonly property color accent: "#2ecfff"
 
     ExecHelper {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
-            if (cmd === "LC_ALL=C timeout 3 bluetoothctl show") {
+            if (cmd.indexOf("bluetoothctl power ") !== -1) {
+                root.btPowerPending = false
+            } else if (cmd === "LC_ALL=C timeout 3 bluetoothctl show") {
                 if (exitCode === 124) {
                     // Timeout — keep prior adapter state; retry like Home.
                     if (root.btRetryCount < 3) {
@@ -37,13 +40,15 @@ ColumnLayout {
                 root.syncing = true
                 if (exitCode === 0 && (stdout || "").indexOf("No default controller") === -1 && (stdout || "").trim().length > 0) {
                     root.adapterAvailable = true
-                    btSwitch.checked = (stdout || "").indexOf("Powered: yes") !== -1
+                    if (!root.btPowerPending)
+                        btSwitch.checked = (stdout || "").indexOf("Powered: yes") !== -1
                     root.statusText = ""
                     // Show recovery must also reload Paired (earlier Paired no-ops while unavailable).
                     exec.run("LC_ALL=C timeout 3 bluetoothctl devices Paired")
                 } else {
                     root.adapterAvailable = false
-                    btSwitch.checked = false
+                    if (!root.btPowerPending)
+                        btSwitch.checked = false
                     root.pairedDevices = []
                     root.statusText = i18n("No Bluetooth adapter or service unavailable.")
                 }
@@ -210,10 +215,11 @@ ColumnLayout {
             checked: false
             enabled: root.adapterAvailable
             onToggled: {
-                if (!root.syncing) {
-                    exec.run("LC_ALL=C timeout 3 bluetoothctl power " + (checked ? "on" : "off"))
-                    settleTimer.restart()
-                }
+                if (root.syncing || root.btPowerPending)
+                    return
+                root.btPowerPending = true
+                exec.run("LC_ALL=C timeout 3 bluetoothctl power " + (checked ? "on" : "off"))
+                settleTimer.restart()
             }
         }
         PlasmaComponents3.Label {

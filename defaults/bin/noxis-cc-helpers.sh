@@ -102,7 +102,13 @@ case "$cmd" in
         echo "Failed to set Night Light Mode=Constant" >&2
         exit 1
       fi
-      kwrite --file kwinrc --group NightColor --key Active --type bool true
+      if ! kwrite --file kwinrc --group NightColor --key Active --type bool true; then
+        # Revert Mode so we do not leave Constant without Active.
+        kwrite --file kwinrc --group NightColor --key Mode --type int "$prev" || true
+        kwrite --file kwinrc --group NightColor --key NoxisPrevMode --delete || true
+        echo "Failed to set Night Light Active=true" >&2
+        exit 1
+      fi
     else
       kwrite --file kwinrc --group NightColor --key Active --type bool false
       prev="$(kread --file kwinrc --group NightColor --key NoxisPrevMode --default 1 2>/dev/null || echo 1)"

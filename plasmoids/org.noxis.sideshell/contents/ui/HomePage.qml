@@ -36,12 +36,15 @@ ColumnLayout {
                 root.volumeError = ""
                 const m = stdout.match(/(\d+)%/)
                 // Ignore polls while a user-driven set is still in flight.
-                if (m && !volumeSlider.pressed && root.pendingVolume < 0 && !volumeTimer.running) {
+                if (m && !volumeSlider.pressed && root.pendingVolume < 0
+                        && !root.volumeSetPending && !volumeTimer.running) {
                     root.volumeSyncing = true
                     volumeSlider.value = Math.min(150, Number(m[1]))
                     root.volumeSyncing = false
                 }
             } else if (cmd.indexOf("pactl get-sink-mute") !== -1) {
+                if (root.mutePending)
+                    return
                 if (exitCode === 0) {
                     root.volumeSyncing = true
                     muteBox.checked = stdout.toLowerCase().indexOf("yes") !== -1
@@ -50,6 +53,7 @@ ColumnLayout {
                     root.volumeError = i18n("Could not read mute state.")
                 }
             } else if (cmd.indexOf("pactl set-sink-volume") !== -1) {
+                root.volumeSetPending = false
                 if (root.pendingVolume >= 0) {
                     volumeTimer.restart()
                 } else if (exitCode === 124) {
@@ -60,6 +64,7 @@ ColumnLayout {
                     volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-volume @DEFAULT_SINK@")
                 }
             } else if (cmd.indexOf("pactl set-sink-mute") !== -1) {
+                root.mutePending = false
                 if (exitCode === 124) {
                     volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-mute @DEFAULT_SINK@")
                 } else if (exitCode !== 0) {
@@ -72,6 +77,8 @@ ColumnLayout {
 
     property bool volumeSyncing: false
     property int pendingVolume: -1
+    property bool volumeSetPending: false
+    property bool mutePending: false
     property string volumeError: ""
 
     Timer {
@@ -82,6 +89,7 @@ ColumnLayout {
             if (root.pendingVolume >= 0) {
                 const v = root.pendingVolume
                 root.pendingVolume = -1
+                root.volumeSetPending = true
                 volumeExec.run("LC_ALL=C timeout 3 pactl set-sink-volume @DEFAULT_SINK@ " + v + "%")
             }
         }
@@ -93,7 +101,8 @@ ColumnLayout {
         repeat: true
         running: root.panelActive && root.visible
         onTriggered: {
-            if (volumeExec.idle && !volumeSlider.pressed && root.pendingVolume < 0) {
+            if (volumeExec.idle && !volumeSlider.pressed
+                    && root.pendingVolume < 0 && !root.volumeSetPending && !root.mutePending) {
                 volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-volume @DEFAULT_SINK@")
                 volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-mute @DEFAULT_SINK@")
             }
@@ -289,8 +298,10 @@ ColumnLayout {
             id: muteBox
             text: i18n("Mute")
             onToggled: {
-                if (!root.volumeSyncing)
+                if (!root.volumeSyncing && !root.mutePending) {
+                    root.mutePending = true
                     volumeExec.run("LC_ALL=C timeout 3 pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
+                }
             }
         }
         PlasmaComponents3.Label {
@@ -443,6 +454,8 @@ ColumnLayout {
                 enabled: false
                 onToggled: function(checked) {
                     if (!btCard.enabled)
+                        return
+                    if (root.btPowerPending)
                         return
                     btCard.checked = checked
                     root.btPowerPending = true

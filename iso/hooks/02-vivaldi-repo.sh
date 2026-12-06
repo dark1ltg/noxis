@@ -20,7 +20,15 @@ if [ ! -f "$KEYRING" ]; then
   mv -f "$tmp_key" "$KEYRING"
 fi
 
-echo "deb [signed-by=$KEYRING arch=amd64] https://repo.vivaldi.com/archive/deb/ stable main" \
+ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
+case "$ARCH" in
+  amd64) ;;
+  *)
+    echo "02-vivaldi-repo: Vivaldi archive only publishes amd64 (host arch=$ARCH); skipping" >&2
+    exit 0
+    ;;
+esac
+echo "deb [signed-by=$KEYRING arch=${ARCH}] https://repo.vivaldi.com/archive/deb/ stable main" \
   > /etc/apt/sources.list.d/vivaldi-archive.list
 apt-get update
 apt-get install -y vivaldi-stable

@@ -1,0 +1,2 @@
+# Re-apply SDDM theme.conf.user when the Breeze SDDM theme is (re)installed.
+interest-noawait /usr/share/sddm/themes/breeze
