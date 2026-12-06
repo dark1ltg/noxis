@@ -5,7 +5,7 @@
         "Description": "Noxis desktop defaults: Breeze Dark, Ubuntu fonts, left panel",
         "Id": "org.noxis.desktop",
         "Name": "Noxis",
-        "Version": "0.2.22",
+        "Version": "0.2.23",
         "Website": "https://github.com/dark1ltg/noxis"
     },
     "X-Plasma-API-Minimum-Version": "6.0"

@@ -80,7 +80,13 @@ if [ -d /etc/calamares ] && [ -d /usr/share/noxis/calamares-branding ]; then
     sed -i -E 's/^branding:[[:space:]]*.*/branding: noxis/' /etc/calamares/settings.conf
   fi
   if [ -f /etc/calamares/modules/welcome.conf ]; then
-    sed -i -e 's/Kubuntu/Noxis/g' /etc/calamares/modules/welcome.conf
+    # Match remaster: drop Kubuntu donate URL and disable release-notes link,
+    # then rebrand remaining Kubuntu strings.
+    sed -i \
+      -e '/^showDonateUrl:/d' \
+      -e 's/^showReleaseNotesUrl:[[:space:]]*true/showReleaseNotesUrl:    false/' \
+      -e 's/Kubuntu/Noxis/g' \
+      /etc/calamares/modules/welcome.conf
   fi
   if [ -f /etc/calamares/modules/partition.conf ]; then
     sed -i -e 's/kubuntu_boot/noxis_boot/g' -e 's/kubuntu_2604/noxis_2604/g' /etc/calamares/modules/partition.conf
@@ -159,5 +165,23 @@ cat > /etc/sudoers.d/noxis-calamares <<'EOF'
 Defaults env_keep += "DISPLAY XAUTHORITY QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME"
 EOF
 chmod 0440 /etc/sudoers.d/noxis-calamares
+
+# Hide Kubuntu/Kfocus web shortcuts (match remaster.sh).
+rm -f /etc/skel/Desktop/org.kubuntu.web.home.desktop \
+  /etc/skel/Desktop/org.kfocus.web.howtos.desktop
+for hide_desktop in \
+  /usr/share/applications/org.kubuntu.web.home.desktop \
+  /usr/share/applications/org.kfocus.web.howtos.desktop \
+  /usr/share/applications/org.kubuntu.restore-desktop-links.desktop; do
+  if [ -f "$hide_desktop" ]; then
+    grep -q '^NoDisplay=' "$hide_desktop" || echo 'NoDisplay=true' >> "$hide_desktop"
+    sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$hide_desktop"
+  fi
+done
+if [ -f /usr/share/applications/org.kubuntu.driver-manager.desktop ]; then
+  sed -i 's/Kubuntu Driver Manager;kubuntu-driver-manager/Noxis Driver Manager;driver-manager/g' \
+    /usr/share/applications/org.kubuntu.driver-manager.desktop || true
+fi
+rm -f /usr/share/plasma/plasma-welcome/extra-pages/01-Kubuntu.qml
 
 echo "05-live-identity: done"

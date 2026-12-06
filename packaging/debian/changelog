@@ -1,3 +1,11 @@
+noxis-desktop (0.2.23) resolute; urgency=medium
+
+  * Fix grade 4 leftovers: Cubic welcome.conf drop Donate/Release Notes, hide
+    Kubuntu Website desktop launchers in hook 05, and surface BluetoothPage
+    power failures via actionError + settle refresh.
+
+ -- Noxis <noxis@localhost>  Sun, 06 Dec 2026 20:15:00 +0000
+
 noxis-desktop (0.2.22) resolute; urgency=medium
 
   * Fix grades 6–5: gate Wi-Fi scan while joining so the password prompt is not

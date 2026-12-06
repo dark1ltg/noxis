@@ -25,6 +25,11 @@ ColumnLayout {
         onFinished: function(cmd, exitCode, stdout) {
             if (cmd.indexOf("bluetoothctl power ") !== -1) {
                 root.btPowerPending = false
+                if (exitCode !== 0)
+                    root.actionError = i18n("Could not change adapter power.")
+                else
+                    root.actionError = ""
+                settleTimer.restart()
             } else if (cmd === "LC_ALL=C timeout 3 bluetoothctl show") {
                 if (exitCode === 124) {
                     // Timeout — keep prior adapter state; retry like Home.
@@ -120,10 +125,6 @@ ColumnLayout {
                     root.actionError = i18n("Bluetooth command failed (exit %1).", exitCode)
                 else
                     root.actionError = ""
-                settleTimer.restart()
-            } else if (cmd.indexOf("bluetoothctl power ") !== -1) {
-                if (exitCode !== 0)
-                    root.actionError = i18n("Could not change adapter power.")
                 settleTimer.restart()
             }
         }
