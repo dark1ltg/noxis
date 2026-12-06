@@ -170,10 +170,27 @@ class WifiDialog(QDialog):
             )
             seen = set()
             for line in proc.stdout.splitlines():
-                parts = line.split(":")
+                # nmcli -t escapes ':' as '\:' — split on unescaped colons only.
+                parts = []
+                buf = []
+                i = 0
+                while i < len(line):
+                    ch = line[i]
+                    if ch == "\\" and i + 1 < len(line):
+                        buf.append(line[i + 1])
+                        i += 2
+                        continue
+                    if ch == ":":
+                        parts.append("".join(buf))
+                        buf = []
+                        i += 1
+                        continue
+                    buf.append(ch)
+                    i += 1
+                parts.append("".join(buf))
                 if len(parts) < 4:
                     continue
-                in_use, ssid, signal, sec = parts[0], parts[1].strip(), parts[2], parts[3]
+                in_use, ssid, signal, sec = parts[0], parts[1].strip(), parts[2], ":".join(parts[3:])
                 if not ssid or ssid in seen:
                     continue
                 seen.add(ssid)
@@ -196,13 +213,58 @@ class WifiDialog(QDialog):
             return
         ssid = item.data(Qt.ItemDataRole.UserRole)
         pw = self.pw_edit.text()
-        cmd = ["nmcli", "dev", "wifi", "connect", ssid]
-        if pw:
-            cmd += ["password", pw]
+        # Avoid putting the PSK on argv (visible via ps). Import a 0600 keyfile.
         self.status_lbl.setText(f"Connecting to {ssid}...")
         QApplication.processEvents()
         try:
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=20, check=False)
+            if pw:
+                import tempfile
+                conf_path = None
+                try:
+                    with tempfile.NamedTemporaryFile("w", suffix=".nmconnection", delete=False) as tf:
+                        conf_path = tf.name
+                        tf.write(
+                            "[connection]\n"
+                            f"id=noxis-live-{ssid}\n"
+                            "type=wifi\n"
+                            "[wifi]\n"
+                            f"ssid={ssid}\n"
+                            "mode=infrastructure\n"
+                            "[wifi-security]\n"
+                            "key-mgmt=wpa-psk\n"
+                            f"psk={pw}\n"
+                            "[ipv4]\nmethod=auto\n[ipv6]\nmethod=auto\n"
+                        )
+                    os.chmod(conf_path, 0o600)
+                    proc = subprocess.run(
+                        ["nmcli", "connection", "import", "type", "keyfile", "file", conf_path],
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                        check=False,
+                    )
+                    if proc.returncode == 0:
+                        proc = subprocess.run(
+                            ["nmcli", "connection", "up", f"noxis-live-{ssid}"],
+                            capture_output=True,
+                            text=True,
+                            timeout=20,
+                            check=False,
+                        )
+                finally:
+                    if conf_path:
+                        try:
+                            os.unlink(conf_path)
+                        except OSError:
+                            pass
+            else:
+                proc = subprocess.run(
+                    ["nmcli", "dev", "wifi", "connect", ssid],
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                    check=False,
+                )
             if proc.returncode == 0:
                 self.accept()
             else:

@@ -29,8 +29,14 @@ ColumnLayout {
     // Prefer a stable network key over ListView row indexes — scans reorder the model.
     property string passwordKey: ""
     property string passwordDraft: ""
+    property int passwordSecurityType: 0
     property string lastActivationPath: ""
+    // Alternate NM path (SpecificPath vs ConnectionPath) for failure matching.
+    property string lastActivationAlt: ""
     readonly property color accent: "#2ecfff"
+    readonly property var passwordValidatorRegex: (passwordSecurityType === PlasmaNM.Enums.StaticWep)
+        ? /^(?:.{5}|[0-9a-fA-F]{10}|.{13}|[0-9a-fA-F]{26})$/
+        : /^(?:.{8,64})$/
     readonly property bool wifiAdministrativelyEnabled:
         !PlasmaNM.Configuration.airplaneModeEnabled
         && availableDevices.wirelessDeviceAvailable
@@ -46,17 +52,19 @@ ColumnLayout {
         id: handler
 
         onConnectionActivationFailed: function (connectionPath, message) {
-            // While prompting, always surface (NM path may differ from SpecificPath).
-            // Otherwise require exact equality with lastActivationPath — no substring.
+            // Match against lastActivationPath and lastActivationAlt (ConnectionPath
+            // vs SpecificPath). While prompting, also accept empty path or exact
+            // passwordKey — never substring matches.
             const path = String(connectionPath || "")
             const prompt = root.passwordKey
             const last = root.lastActivationPath
-            if (!prompt.length && !last.length)
+            const alt = root.lastActivationAlt
+            if (!prompt.length && !last.length && !alt.length)
                 return
-            if (!prompt.length) {
-                if (path.length === 0 || path !== last)
-                    return
-            }
+            const matchesLast = path.length > 0 && (path === last || path === alt || path === prompt)
+            const matchesEmptyWhilePrompt = path.length === 0 && prompt.length > 0
+            if (!matchesLast && !matchesEmptyWhilePrompt)
+                return
             activationError.text = message && message.length
                 ? message
                 : i18n("Failed to connect to the network.")
@@ -293,7 +301,9 @@ ColumnLayout {
         root.clearAllDelayFlags()
         root.passwordKey = ""
         root.passwordDraft = ""
+        root.passwordSecurityType = 0
         root.lastActivationPath = ""
+        root.lastActivationAlt = ""
         activationError.visible = false
         activationError.text = ""
     }
@@ -325,7 +335,11 @@ ColumnLayout {
             || model.ConnectionState === PlasmaNM.Enums.UnknownState
         if (!canActivate) {
             handler.deactivateConnection(model.ConnectionPath, model.DevicePath)
-            root.clearPasswordPrompt()
+            // Only clear a password prompt that belongs to this same network.
+            const key = root.networkKey(model)
+            if (root.passwordKey.length && (root.passwordKey === key
+                    || root.passwordKey === String(model.ConnectionPath || "")))
+                root.clearPasswordPrompt()
             return
         }
         if (root.needsPassword(model)) {
@@ -339,6 +353,7 @@ ColumnLayout {
                 root.setDelayUpdatesForKey(root.passwordKey, false)
             root.passwordKey = key
             root.passwordDraft = ""
+            root.passwordSecurityType = model.SecurityType
             if (proxyRow !== undefined && proxyRow !== null && proxyRow >= 0)
                 root.setDelayUpdatesAtProxyRow(proxyRow, true)
             else
@@ -347,6 +362,7 @@ ColumnLayout {
         }
         root.clearPasswordPrompt()
         root.lastActivationPath = model.ConnectionPath || model.SpecificPath || ""
+        root.lastActivationAlt = model.SpecificPath || model.ConnectionPath || ""
         if (!model.Uuid) {
             if (root.isEnterpriseSecurity(model)) {
                 activationError.text = i18n("This network needs enterprise login. Continue in the system password prompt, or use Advanced settings.")
@@ -360,15 +376,35 @@ ColumnLayout {
         }
     }
 
+    function submitTopPassword() {
+        const row = root.findRowByKeyInModel(connectionModel, root.passwordKey)
+        if (row < 0)
+            return
+        const idx = connectionModel.index(row, 0)
+        const model = {
+            DevicePath: connectionModel.data(idx, PlasmaNM.NetworkModel.DevicePathRole),
+            SpecificPath: connectionModel.data(idx, PlasmaNM.NetworkModel.SpecificPathRole),
+            ConnectionPath: connectionModel.data(idx, PlasmaNM.NetworkModel.ConnectionPathRole),
+            SecurityType: connectionModel.data(idx, PlasmaNM.NetworkModel.SecurityTypeRole)
+        }
+        root.submitPassword(model, root.passwordDraft)
+    }
+
     function submitPassword(model, password) {
         // Do not trim: WPA passphrases may include leading/trailing spaces.
-        const value = (password !== undefined && password !== null) ? String(password) : (root.passwordDraft || "")
+        // Always prefer passwordDraft so top-bar and in-row Join stay consistent.
+        const value = (password !== undefined && password !== null && String(password).length)
+            ? String(password)
+            : (root.passwordDraft || "")
         if (!value.length)
+            return
+        if (!root.passwordValidatorRegex.test(value))
             return
         activationError.visible = false
         activationError.text = ""
         const key = root.networkKey(model)
         root.lastActivationPath = model.ConnectionPath || model.SpecificPath || key
+        root.lastActivationAlt = model.SpecificPath || model.ConnectionPath || key
         // Inline PSK stays in-Dock; do not arm foreign focus (kills click-away).
         handler.addAndActivateConnection(model.DevicePath, model.SpecificPath, value)
         // Keep the prompt/delay until success (model leaves Deactivated) or
@@ -524,12 +560,12 @@ ColumnLayout {
             const state = connectionModel.data(idx, PlasmaNM.NetworkModel.ConnectionStateRole)
             if (state === PlasmaNM.Enums.Activated) {
                 root.clearPasswordPrompt()
-                root.lastActivationPath = ""
             }
         }
     }
 
     // Top-level password bar so search cannot hide Cancel/Join with the row.
+    // Single source of truth: passwordDraft (in-row Join must use draft too).
     RowLayout {
         visible: root.passwordKey.length > 0
         Layout.fillWidth: true
@@ -540,26 +576,16 @@ ColumnLayout {
             Layout.fillWidth: true
             placeholderText: i18n("Password")
             text: root.passwordDraft
-            onTextChanged: root.passwordDraft = text
-            onAccepted: {
-                const row = root.findRowByKeyInModel(connectionModel, root.passwordKey)
-                if (row < 0 || !acceptableInput)
-                    return
-                const idx = connectionModel.index(row, 0)
-                // Reconstruct a minimal model object for submitPassword.
-                const model = {
-                    DevicePath: connectionModel.data(idx, PlasmaNM.NetworkModel.DevicePathRole),
-                    SpecificPath: connectionModel.data(idx, PlasmaNM.NetworkModel.SpecificPathRole),
-                    ConnectionPath: connectionModel.data(idx, PlasmaNM.NetworkModel.ConnectionPathRole),
-                    SecurityType: connectionModel.data(idx, PlasmaNM.NetworkModel.SecurityTypeRole)
-                }
-                root.submitPassword(model, text)
+            validator: RegularExpressionValidator {
+                regularExpression: root.passwordValidatorRegex
             }
+            onTextChanged: root.passwordDraft = text
+            onAccepted: root.submitTopPassword()
         }
         PlasmaComponents3.Button {
             text: i18n("Join")
-            enabled: topPasswordField.acceptableInput && root.passwordDraft.length > 0
-            onClicked: topPasswordField.accepted()
+            enabled: topPasswordField.acceptableInput
+            onClicked: root.submitTopPassword()
         }
         PlasmaComponents3.Button {
             text: i18n("Cancel")
@@ -752,7 +778,8 @@ ColumnLayout {
                         PlasmaComponents3.Button {
                             text: i18n("Join")
                             enabled: passwordField.acceptableInput
-                            onClicked: root.submitPassword(model, passwordField.text)
+                            // Always submit passwordDraft so top-bar typing wins.
+                            onClicked: root.submitPassword(model, root.passwordDraft)
                         }
 
                         PlasmaComponents3.Button {

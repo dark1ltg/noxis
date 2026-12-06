@@ -18,6 +18,8 @@ undivert_one() {
   if [ -e "$f" ]; then
     # User/local file in the way — drop the divert without renaming over it.
     dpkg-divert --package noxis-look-and-feel --remove --divert "${f}.kubuntu" "$f" || true
+    # Avoid leaving an orphaned diverted original on disk.
+    rm -f "${f}.kubuntu"
   else
     dpkg-divert --package noxis-look-and-feel --remove --rename \
       --divert "${f}.kubuntu" "$f" || true

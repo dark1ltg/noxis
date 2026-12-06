@@ -39,6 +39,8 @@ ColumnLayout {
                     root.adapterAvailable = true
                     btSwitch.checked = (stdout || "").indexOf("Powered: yes") !== -1
                     root.statusText = ""
+                    // Show recovery must also reload Paired (earlier Paired no-ops while unavailable).
+                    exec.run("LC_ALL=C timeout 3 bluetoothctl devices Paired")
                 } else {
                     root.adapterAvailable = false
                     btSwitch.checked = false

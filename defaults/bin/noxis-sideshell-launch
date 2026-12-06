@@ -8,19 +8,23 @@ FLOCKFILE="$CMDDIR/sideshell.flock"
 LOCKDIR="$CMDDIR/sideshell.lockdir"
 
 ensure_cmddir() {
-  if [ ! -d "$CMDDIR" ]; then
-    mkdir -m 700 -p "$CMDDIR" 2>/dev/null || mkdir -p "$CMDDIR"
-  fi
   case "$RUNTIME" in
     /tmp/noxis-*)
-      owner="$(stat -c %u "$RUNTIME" 2>/dev/null || echo)"
-      if [ -n "$owner" ] && [ "$owner" != "$UID_NUM" ]; then
-        echo "noxis-sideshell-launch: refusing foreign-owned $RUNTIME" >&2
-        exit 1
+      if [ -e "$RUNTIME" ]; then
+        owner="$(stat -c %u "$RUNTIME" 2>/dev/null || echo)"
+        if [ -n "$owner" ] && [ "$owner" != "$UID_NUM" ]; then
+          echo "noxis-sideshell-launch: refusing foreign-owned $RUNTIME" >&2
+          exit 1
+        fi
+      else
+        mkdir -m 700 "$RUNTIME" || exit 1
       fi
       chmod 700 "$RUNTIME" 2>/dev/null || true
       ;;
   esac
+  if [ ! -d "$CMDDIR" ]; then
+    mkdir -m 700 -p "$CMDDIR" || exit 1
+  fi
   chmod 700 "$CMDDIR" 2>/dev/null || true
 }
 ensure_cmddir
@@ -76,13 +80,16 @@ else
   QD=""
 fi
 
+SCRIPT="${NOXIS_PIN_SCRIPT:-/usr/share/noxis/pin-sideshell.js}"
+SCRIPT_NAME="noxis-pin-sideshell-$$"
+
 raise_existing() {
   [ -n "$QD" ] || return 1
-  [ -f /usr/share/noxis/pin-sideshell.js ] || return 1
+  [ -f "$SCRIPT" ] || return 1
   local sid
   local name="noxis-raise-sideshell-$$"
   "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$name" >/dev/null 2>&1 || true
-  sid="$("$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript /usr/share/noxis/pin-sideshell.js "$name" 2>/dev/null || true)"
+  sid="$("$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$SCRIPT" "$name" 2>/dev/null || true)"
   if [ -n "$sid" ] && [ "$sid" -ge 0 ] 2>/dev/null; then
     "$QD" org.kde.KWin "/Scripting/Script${sid}" org.kde.kwin.Script.run >/dev/null 2>&1 || true
     "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$name" >/dev/null 2>&1 || true
@@ -100,8 +107,19 @@ else
   PW_PID=$!
 fi
 
-SCRIPT="${NOXIS_PIN_SCRIPT:-/usr/share/noxis/pin-sideshell.js}"
-SCRIPT_NAME="noxis-pin-sideshell-$$"
+# Drop the handoff flock once the window is visible so hotcorner can toggle again
+# during the pin retry loop (~4s).
+if [ "${NOXIS_SIDESHELL_LOCK_HELD:-0}" = "1" ] || [ "$HAVE_FLOCK" -eq 1 ] || [ "$HAVE_LOCKDIR" -eq 1 ]; then
+  i=0
+  while [ "$i" -lt 40 ]; do
+    if pgrep -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then
+      release_all_locks
+      break
+    fi
+    i=$((i + 1))
+    sleep 0.05 2>/dev/null || sleep 1
+  done
+fi
 
 if [ -z "$QD" ]; then
   # No D-Bus CLI — window still launched; pin skipped.

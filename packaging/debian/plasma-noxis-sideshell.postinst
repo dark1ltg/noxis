@@ -31,12 +31,12 @@ if [ "$1" = "configure" ]; then
     else
       printf '\n[Plugins]\nnoxis-hotcornerEnabled=true\n' >> "$conf"
     fi
-    # Never leave root-owned ~/.config behind for interactive users.
+    # Never leave root-owned config behind — only chown what we created/touched.
     if [ -n "$owner_home" ] && [ -d "$owner_home" ]; then
-      if [ "$created_dir" -eq 1 ] || [ "$created_file" -eq 1 ]; then
-        chown -R --reference="$owner_home" "$owner_home/.config" 2>/dev/null || true
-      elif [ -f "$conf" ]; then
-        # Edited existing file — ensure ownership matches home if somehow root-owned.
+      if [ "$created_dir" -eq 1 ]; then
+        chown --reference="$owner_home" "$dir" 2>/dev/null || true
+      fi
+      if [ -f "$conf" ]; then
         conf_uid="$(stat -c %u "$conf" 2>/dev/null || echo)"
         home_uid="$(stat -c %u "$owner_home" 2>/dev/null || echo)"
         if [ -n "$conf_uid" ] && [ -n "$home_uid" ] && [ "$conf_uid" != "$home_uid" ]; then

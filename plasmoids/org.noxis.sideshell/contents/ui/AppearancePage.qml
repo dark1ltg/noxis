@@ -59,6 +59,8 @@ ColumnLayout {
                 if (exitCode !== 0)
                     return
                 const w = (stdout || "").trim().toLowerCase()
+                if (!w.length)
+                    return
                 if (w === "default") {
                     root.selectedWallpaper = 0
                     root.appearanceError = ""

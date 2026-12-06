@@ -43,7 +43,7 @@ fi
 
 tmpl_kde="/usr/share/noxis/kdeglobals.in"
 [ -f "$tmpl_kde" ] || tmpl_kde="$ROOT/defaults/xdg/kdeglobals"
-if [ -f "$tmpl_kde" ] && { [ ! -e /etc/xdg/kdeglobals ] || head -n1 /etc/xdg/kdeglobals 2>/dev/null | grep -q '^# Managed by noxis-look-and-feel$' || grep -q '^LookAndFeelPackage=org\.noxis\.desktop$' /etc/xdg/kdeglobals 2>/dev/null; }; then
+if [ -f "$tmpl_kde" ] && { [ ! -e /etc/xdg/kdeglobals ] || head -n1 /etc/xdg/kdeglobals 2>/dev/null | grep -q '^# Managed by noxis-look-and-feel$'; }; then
   BROWSER_APP="vivaldi-stable.desktop"
   if [ ! -f "/usr/share/applications/$BROWSER_APP" ]; then
     for candidate in firefox_firefox.desktop firefox.desktop org.mozilla.firefox.desktop org.kde.falkon.desktop; do

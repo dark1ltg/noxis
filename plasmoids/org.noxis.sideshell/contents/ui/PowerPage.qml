@@ -32,6 +32,8 @@ ColumnLayout {
                 const out = (stdout || "").trim()
                 root.batteryText = out.length ? out : i18n("No battery info")
             } else if (cmd === "LC_ALL=C powerprofilesctl get") {
+                if (exitCode === 124)
+                    return
                 if (exitCode === 0) {
                     root.profilesAvailable = true
                     root.activeProfile = (stdout || "").trim()

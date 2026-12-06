@@ -45,6 +45,8 @@ ColumnLayout {
                 spacing: Kirigami.Units.smallSpacing
 
                 function syncSlider() {
+                    if (brightSlider.pressed)
+                        return
                     brightSlider.syncing = true
                     brightSlider.to = Math.max(0, brightRow.maxBrightness)
                     brightSlider.value = Math.min(Math.max(0, brightRow.brightness), brightSlider.to)

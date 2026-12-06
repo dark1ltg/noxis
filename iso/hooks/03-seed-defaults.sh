@@ -63,7 +63,7 @@ if [ -d "$ROOT/defaults/vendor/debs" ]; then
   extra=( "$ROOT/defaults/vendor/debs"/*.deb )
   shopt -u nullglob
   if [ ${#extra[@]} -gt 0 ]; then
-    apt-get install -y "${extra[@]}"
+    apt-get install -y --no-install-recommends "${extra[@]}"
   fi
 fi
 

@@ -129,10 +129,15 @@ Item {
         // connectSource is a no-op. Wait for orphan exit, then reconnect.
         // Stop watchdog while waiting — a mid-await timeout would false-124 and
         // clear await so the orphan exit never reconnects.
-        if (root._orphans[root._activeCmd] !== undefined && root._sourceConnected(root._activeCmd)) {
-            root._awaitingOrphanReconnect = true
-            watchdog.stop()
-            return
+        if (root._orphans[root._activeCmd] !== undefined) {
+            if (root._sourceConnected(root._activeCmd)) {
+                // Wait for orphan exit, then reconnect — do not false-124 mid-await.
+                root._awaitingOrphanReconnect = true
+                watchdog.stop()
+                return
+            }
+            // Orphan flag left but source already gone — clear and connect fresh.
+            delete root._orphans[root._activeCmd]
         }
         watchdog.restart()
         executable.connectSource(root._activeCmd)

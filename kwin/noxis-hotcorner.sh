@@ -14,20 +14,24 @@ FLOCKFILE="$CMDDIR/sideshell.flock"
 LOCKDIR="$CMDDIR/sideshell.lockdir"
 
 ensure_cmddir() {
-  if [ ! -d "$CMDDIR" ]; then
-    mkdir -m 700 -p "$CMDDIR" 2>/dev/null || mkdir -p "$CMDDIR"
-  fi
-  # When falling back to sticky /tmp, refuse a pre-created foreign-owned dir.
+  # Refuse a pre-created foreign-owned sticky-tmp dir BEFORE mkdir.
   case "$RUNTIME" in
     /tmp/noxis-*)
-      owner="$(stat -c %u "$RUNTIME" 2>/dev/null || echo)"
-      if [ -n "$owner" ] && [ "$owner" != "$UID_NUM" ]; then
-        echo "noxis-hotcorner: refusing foreign-owned $RUNTIME" >&2
-        exit 1
+      if [ -e "$RUNTIME" ]; then
+        owner="$(stat -c %u "$RUNTIME" 2>/dev/null || echo)"
+        if [ -n "$owner" ] && [ "$owner" != "$UID_NUM" ]; then
+          echo "noxis-hotcorner: refusing foreign-owned $RUNTIME" >&2
+          exit 1
+        fi
+      else
+        mkdir -m 700 "$RUNTIME" || exit 1
       fi
       chmod 700 "$RUNTIME" 2>/dev/null || true
       ;;
   esac
+  if [ ! -d "$CMDDIR" ]; then
+    mkdir -m 700 -p "$CMDDIR" || exit 1
+  fi
   chmod 700 "$CMDDIR" 2>/dev/null || true
 }
 ensure_cmddir
@@ -102,7 +106,7 @@ else
       now_s="$(date +%s)"
       age=$((now_s - age_s))
     fi
-    if [ "$age" -gt 30 ]; then
+    if [ "$age" -lt 0 ] || [ "$age" -gt 30 ]; then
       rmdir "$LOCKDIR" 2>/dev/null || rm -rf "$LOCKDIR" 2>/dev/null || true
     fi
   fi
@@ -128,7 +132,12 @@ close_windowed() {
     i=$((i + 1))
     sleep 0.05 2>/dev/null || sleep 1
   done
-  # Still alive — do not fall through to toggle/launch.
+  # Still alive after soft kill — force, then confirm.
+  pkill -9 -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' 2>/dev/null || true
+  sleep 0.05 2>/dev/null || true
+  if pgrep -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then
+    return 1
+  fi
   return 0
 }
 

@@ -33,8 +33,8 @@ echo
 echo "Ready for Cubic / manual remaster:"
 echo "  1. Open Cubic with $ISO_PATH"
 echo "  2. Copy $ROOT/dist/*.deb into the chroot"
-echo "  3. Run hooks in order:"
-for h in 01-purge-snap.sh 02-vivaldi-repo.sh 03-seed-defaults.sh 04-apply-look-and-feel.sh; do
+echo "  3. Run hooks in order (Vivaldi before snap purge):"
+for h in 02-vivaldi-repo.sh 01-purge-snap.sh 03-seed-defaults.sh 04-apply-look-and-feel.sh; do
   echo "       bash $ROOT/iso/hooks/$h"
 done
 echo "  4. Produce noxis-26.04-amd64.iso"

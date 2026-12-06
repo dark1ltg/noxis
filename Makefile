@@ -1,6 +1,9 @@
 PREFIX ?= /usr
 DESTDIR ?=
-VERSION ?= $(shell v=$$(sed -n '1s/^[^(]*(\([^)]*\)).*/\1/p' packaging/debian/changelog 2>/dev/null); if [ -z "$$v" ]; then echo "ERROR: could not parse version from packaging/debian/changelog" >&2; exit 1; fi; echo "$$v")
+VERSION ?= $(shell sed -n '1s/^[^(]*(\([^)]*\)).*/\1/p' packaging/debian/changelog 2>/dev/null)
+ifeq ($(strip $(VERSION)),)
+$(error could not parse version from packaging/debian/changelog)
+endif
 
 .PHONY: all install install-plasmoid install-laf install-defaults install-kwin package iso-docs clean
 
@@ -51,7 +54,7 @@ install-laf:
 		defaults/xdg/ksplashrc defaults/xdg/konsolerc \
 		$(DESTDIR)/etc/xdg/
 	install -m 0644 defaults/sddm/30-noxis.conf $(DESTDIR)/etc/sddm.conf.d/30-noxis.conf
-	install -m 0644 defaults/sddm/theme.conf.user $(DESTDIR)$(PREFIX)/share/sddm/themes/breeze/theme.conf.user
+	install -m 0644 defaults/sddm/theme.conf.user $(DESTDIR)$(PREFIX)/share/noxis/sddm-theme.conf.user
 	install -m 0644 defaults/branding/noxis-logo.svg $(DESTDIR)$(PREFIX)/share/noxis/noxis-logo.svg
 	install -m 0644 defaults/branding/noxis-logo-512.png $(DESTDIR)$(PREFIX)/share/noxis/noxis-logo-512.png
 	install -m 0644 defaults/branding/noxis-logo-86.png $(DESTDIR)$(PREFIX)/share/noxis/noxis-logo-86.png

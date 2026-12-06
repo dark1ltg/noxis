@@ -24,6 +24,8 @@ ColumnLayout {
         id: volumeExec
         onFinished: function(cmd, exitCode, stdout) {
             if (cmd.indexOf("pactl get-sink-volume") !== -1) {
+                if (exitCode === 124)
+                    return
                 if (exitCode !== 0) {
                     root.volumeError = i18n("Audio unavailable")
                     return
@@ -123,10 +125,9 @@ ColumnLayout {
                 else
                     dndCard.checked = false
             } else if (cmd === "noxis-cc-helpers night-light-status") {
+                // Leave prior checked on transient helper failure.
                 if (exitCode === 0)
                     nightLightCard.checked = (stdout || "").trim() === "on"
-                else
-                    nightLightCard.checked = false
             } else if (cmd.indexOf("noxis-cc-helpers night-light ") === 0) {
                 // Always re-read status so a failed set cannot leave optimistic checked.
                 exec.run("noxis-cc-helpers night-light-status")

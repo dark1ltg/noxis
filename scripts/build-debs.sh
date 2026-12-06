@@ -121,7 +121,9 @@ cp -a "$ROOT/defaults/plymouth/noxis-logo" "$DIST/noxis-look-and-feel/usr/share/
 cp -a "$ROOT/defaults/plymouth/noxis-text" "$DIST/noxis-look-and-feel/usr/share/plymouth/themes/"
 cp -a "$ROOT/defaults/calamares/branding/noxis/." "$DIST/noxis-look-and-feel/usr/share/noxis/calamares-branding/"
 install -m 0644 "$ROOT/defaults/konsole/Noxis.profile" "$DIST/noxis-look-and-feel/usr/share/konsole/Noxis.profile"
-install -m 0644 "$ROOT/defaults/sddm/theme.conf.user" "$DIST/noxis-look-and-feel/usr/share/sddm/themes/breeze/theme.conf.user"
+# Ship under /usr/share/noxis (not breeze/) to avoid dpkg overwrite conflicts;
+# postinst copies into the active Breeze SDDM theme when missing.
+install -m 0644 "$ROOT/defaults/sddm/theme.conf.user" "$DIST/noxis-look-and-feel/usr/share/noxis/sddm-theme.conf.user"
 install -m 0644 "$ROOT/defaults/xdg/kdeglobals" "$DIST/noxis-look-and-feel/usr/share/noxis/kdeglobals.in"
 install -m 0644 "$ROOT/defaults/xdg/kcm-about-distrorc" "$DIST/noxis-look-and-feel/usr/share/noxis/kcm-about-distrorc.in"
 install -m 0644 "$ROOT/defaults/xdg/kicker-extra-favoritesrc" "$DIST/noxis-look-and-feel/usr/share/noxis/kicker-extra-favoritesrc.in"

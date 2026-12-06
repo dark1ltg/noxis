@@ -28,8 +28,11 @@ kread() {
 qdbus_bin() {
   if command -v qdbus6 >/dev/null 2>&1; then
     echo qdbus6
-  else
+  elif command -v qdbus >/dev/null 2>&1; then
     echo qdbus
+  else
+    echo "qdbus6/qdbus not found" >&2
+    return 1
   fi
 }
 

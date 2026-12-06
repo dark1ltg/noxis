@@ -36,39 +36,38 @@ Item {
     signal requestForeignFocus()
 
     focus: true
+    // Keys + Shortcut both fire Cancel; guard so Esc cancels a prompt without also closing.
+    property bool _handlingEscape: false
 
     function handleEscape() {
-        if (!body.panelActive)
+        if (!body.panelActive || body._handlingEscape)
             return
-        const page = pageLoader.item
-        // Cancel in-page prompts before closing the Dock.
-        if (page) {
-            if ("forgetOpen" in page && page.forgetOpen && typeof page.cancelForget === "function") {
-                page.cancelForget()
-                return
+        body._handlingEscape = true
+        try {
+            const page = pageLoader.item
+            // Cancel in-page prompts before closing the Dock.
+            if (page) {
+                if ("forgetOpen" in page && page.forgetOpen && typeof page.cancelForget === "function") {
+                    page.cancelForget()
+                    return
+                }
+                if ("passwordKey" in page && page.passwordKey && page.passwordKey.length
+                        && typeof page.clearPasswordPrompt === "function") {
+                    page.clearPasswordPrompt()
+                    return
+                }
             }
-            if ("passwordKey" in page && page.passwordKey && page.passwordKey.length
-                    && typeof page.clearPasswordPrompt === "function") {
-                page.clearPasswordPrompt()
-                return
-            }
+            body.closeRequested()
+        } finally {
+            Qt.callLater(function () { body._handlingEscape = false })
         }
-        body.closeRequested()
     }
 
-    Keys.onEscapePressed: function (event) {
-        if (!body.panelActive) {
-            event.accepted = false
-            return
-        }
-        body.handleEscape()
-        event.accepted = true
-    }
-
+    // Single Esc path — Shortcut covers Cancel; avoid Keys+Shortcut double-fire.
     Shortcut {
         sequences: [StandardKey.Cancel]
         // Only while the shell is the active panel surface — never when hidden.
-        enabled: body.panelActive
+        enabled: body.panelActive && !body._handlingEscape
         onActivated: body.handleEscape()
     }
 
