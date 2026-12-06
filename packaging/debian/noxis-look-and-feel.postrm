@@ -17,18 +17,27 @@ undivert_one() {
   fi
   if [ -e "$f" ]; then
     # User/local file in the way — drop the divert without renaming over it.
+    # Keep ${f}.kubuntu (the diverted Kubuntu original); deleting it destroys
+    # the only copy of the pre-Noxis file.
     dpkg-divert --package noxis-look-and-feel --remove --divert "${f}.kubuntu" "$f" || true
-    # Avoid leaving an orphaned diverted original on disk.
-    rm -f "${f}.kubuntu"
   else
     dpkg-divert --package noxis-look-and-feel --remove --rename \
       --divert "${f}.kubuntu" "$f" || true
   fi
 }
 
+remove_sddm_theme_user() {
+  # Remove the postinst-installed Breeze overlay when it still points at Noxis assets.
+  breeze_conf=/usr/share/sddm/themes/breeze/theme.conf.user
+  if [ -f "$breeze_conf" ] && grep -q 'background=/usr/share/noxis/noxis-login-bg.png' "$breeze_conf" 2>/dev/null; then
+    rm -f "$breeze_conf"
+  fi
+}
+
 case "$1" in
   remove|abort-install|disappear)
     remove_managed
+    remove_sddm_theme_user
     for f in /etc/xdg/kcm-about-distrorc /etc/xdg/kicker-extra-favoritesrc; do
       undivert_one "$f"
     done
@@ -41,6 +50,7 @@ case "$1" in
     ;;
   purge)
     remove_managed
+    remove_sddm_theme_user
     ;;
 esac
 

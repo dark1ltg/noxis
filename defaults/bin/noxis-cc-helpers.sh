@@ -43,17 +43,18 @@ case "$cmd" in
       echo "Invalid hex color: $color" >&2
       exit 2
     fi
-    # Same activity filter as wallpaper-status — do not wipe other activities.
-    js="var act=''; try{act=String(currentActivity());}catch(e){} var ds=desktops(); for(var i=0;i<ds.length;++i){var d=ds[i]; if(act && d.activity && String(d.activity)!==act) continue; d.wallpaperPlugin='org.kde.color'; d.currentConfigGroup=['Wallpaper','org.kde.color','General']; d.writeConfig('Color','${color}');}"
+    # Prefer desktopsForActivity (Plasma API); d.activity is a QStringList and
+    # String(d.activity)!==act skips wrongly on multi-activity desktops.
+    js="var act=''; try{act=String(currentActivity());}catch(e){} var ds=[]; try{if(act) ds=desktopsForActivity(act); else ds=desktops();}catch(e2){ds=desktops();} for(var i=0;i<ds.length;++i){var d=ds[i]; d.wallpaperPlugin='org.kde.color'; d.currentConfigGroup=['Wallpaper','org.kde.color','General']; d.writeConfig('Color','${color}');}"
     "$(qdbus_bin)" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js"
     ;;
   wallpaper-default)
-    js="var act=''; try{act=String(currentActivity());}catch(e){} var ds=desktops(); for(var i=0;i<ds.length;++i){var d=ds[i]; if(act && d.activity && String(d.activity)!==act) continue; d.wallpaperPlugin='org.kde.image'; d.currentConfigGroup=['Wallpaper','org.kde.image','General']; d.writeConfig('Image','file:///usr/share/wallpapers/Next/');}"
+    js="var act=''; try{act=String(currentActivity());}catch(e){} var ds=[]; try{if(act) ds=desktopsForActivity(act); else ds=desktops();}catch(e2){ds=desktops();} for(var i=0;i<ds.length;++i){var d=ds[i]; d.wallpaperPlugin='org.kde.image'; d.currentConfigGroup=['Wallpaper','org.kde.image','General']; d.writeConfig('Image','file:///usr/share/wallpapers/Next/');}"
     "$(qdbus_bin)" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js"
     ;;
   wallpaper-status)
-    # Prefer the current activity's desktops when the API exposes activityId.
-    js="var out=''; var act=''; try{act=String(currentActivity());}catch(e){} var ds=desktops(); for(var i=0;i<ds.length;++i){var d=ds[i]; if(act && d.activity && String(d.activity)!==act) continue; if(d.wallpaperPlugin==='org.kde.color'){d.currentConfigGroup=['Wallpaper','org.kde.color','General']; out=d.readConfig('Color',''); break;} d.currentConfigGroup=['Wallpaper','org.kde.image','General']; var img=String(d.readConfig('Image','')); if(img.indexOf('/Next')!==-1 || img===''){out='default'; break;} if(img){out=img; break;}} if(!out){for(var j=0;j<ds.length;++j){var d2=ds[j]; if(d2.wallpaperPlugin==='org.kde.color'){d2.currentConfigGroup=['Wallpaper','org.kde.color','General']; out=d2.readConfig('Color',''); break;} d2.currentConfigGroup=['Wallpaper','org.kde.image','General']; var img2=String(d2.readConfig('Image','')); if(img2.indexOf('/Next')!==-1 || img2===''){out='default'; break;} if(img2){out=img2; break;}}} print(out);"
+    # Prefer desktopsForActivity like the Look-and-Feel layout script.
+    js="var out=''; var act=''; try{act=String(currentActivity());}catch(e){} var ds=[]; try{if(act) ds=desktopsForActivity(act); else ds=desktops();}catch(e2){ds=desktops();} for(var i=0;i<ds.length;++i){var d=ds[i]; if(d.wallpaperPlugin==='org.kde.color'){d.currentConfigGroup=['Wallpaper','org.kde.color','General']; out=d.readConfig('Color',''); break;} d.currentConfigGroup=['Wallpaper','org.kde.image','General']; var img=String(d.readConfig('Image','')); if(img.indexOf('/Next')!==-1 || img===''){out='default'; break;} if(img){out=img; break;}} if(!out){var all=desktops(); for(var j=0;j<all.length;++j){var d2=all[j]; if(d2.wallpaperPlugin==='org.kde.color'){d2.currentConfigGroup=['Wallpaper','org.kde.color','General']; out=d2.readConfig('Color',''); break;} d2.currentConfigGroup=['Wallpaper','org.kde.image','General']; var img2=String(d2.readConfig('Image','')); if(img2.indexOf('/Next')!==-1 || img2===''){out='default'; break;} if(img2){out=img2; break;}}} print(out);"
     "$(qdbus_bin)" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js" 2>/dev/null | head -n1 || true
     ;;
   theme-mode)

@@ -43,7 +43,6 @@ install-laf:
 	install -d $(DESTDIR)$(PREFIX)/share/pixmaps
 	install -d $(DESTDIR)$(PREFIX)/share/plymouth/themes
 	install -d $(DESTDIR)$(PREFIX)/share/konsole
-	install -d $(DESTDIR)$(PREFIX)/share/sddm/themes/breeze
 	install -d $(DESTDIR)$(PREFIX)/share/noxis/calamares-branding
 	# Match .deb packaging: diverted/templated files stay as .in under /usr/share/noxis.
 	install -m 0644 defaults/xdg/kdeglobals $(DESTDIR)$(PREFIX)/share/noxis/kdeglobals.in

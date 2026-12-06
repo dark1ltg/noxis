@@ -142,8 +142,13 @@ close_windowed() {
 }
 
 # A standalone window is open: close it and do not also toggle the panel.
-if close_windowed; then
-  exit 0
+# If SIGKILL could not reap it (e.g. D-state), refuse to spawn a second copy.
+if pgrep -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then
+  if close_windowed; then
+    exit 0
+  fi
+  echo "noxis-hotcorner: plasmawindowed still alive after SIGKILL; not launching another" >&2
+  exit 1
 fi
 
 # Toggle the panel plasmoid instantaneously via PlasmaShell.evaluateScript.

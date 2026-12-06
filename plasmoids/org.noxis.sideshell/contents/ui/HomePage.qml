@@ -16,6 +16,9 @@ ColumnLayout {
             Qt.openUrlExternally("systemsettings://" + kcmId)
     }
     property bool dndPending: false
+    property bool nightLightPending: false
+    property bool btPowerPending: false
+    property int btRetryCount: 0
     property var pendingRefreshCmds: []
     property date now: new Date()
     readonly property color accent: "#2ecfff"
@@ -32,7 +35,8 @@ ColumnLayout {
                 }
                 root.volumeError = ""
                 const m = stdout.match(/(\d+)%/)
-                if (m && !volumeSlider.pressed) {
+                // Ignore polls while a user-driven set is still in flight.
+                if (m && !volumeSlider.pressed && root.pendingVolume < 0 && !volumeTimer.running) {
                     root.volumeSyncing = true
                     volumeSlider.value = Math.min(150, Number(m[1]))
                     root.volumeSyncing = false
@@ -46,14 +50,21 @@ ColumnLayout {
                     root.volumeError = i18n("Could not read mute state.")
                 }
             } else if (cmd.indexOf("pactl set-sink-volume") !== -1) {
-                if (exitCode !== 0) {
+                if (root.pendingVolume >= 0) {
+                    volumeTimer.restart()
+                } else if (exitCode === 124) {
+                    // Transient timeout — re-read without sticky error.
+                    volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-volume @DEFAULT_SINK@")
+                } else if (exitCode !== 0) {
                     root.volumeError = i18n("Could not set volume (pactl %1).", exitCode)
-                    volumeExec.run("LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@")
+                    volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-volume @DEFAULT_SINK@")
                 }
             } else if (cmd.indexOf("pactl set-sink-mute") !== -1) {
-                if (exitCode !== 0) {
+                if (exitCode === 124) {
+                    volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-mute @DEFAULT_SINK@")
+                } else if (exitCode !== 0) {
                     root.volumeError = i18n("Could not set mute (pactl %1).", exitCode)
-                    volumeExec.run("LC_ALL=C pactl get-sink-mute @DEFAULT_SINK@")
+                    volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-mute @DEFAULT_SINK@")
                 }
             }
         }
@@ -69,8 +80,9 @@ ColumnLayout {
         repeat: false
         onTriggered: {
             if (root.pendingVolume >= 0) {
-                volumeExec.run("LC_ALL=C pactl set-sink-volume @DEFAULT_SINK@ " + root.pendingVolume + "%")
+                const v = root.pendingVolume
                 root.pendingVolume = -1
+                volumeExec.run("LC_ALL=C timeout 3 pactl set-sink-volume @DEFAULT_SINK@ " + v + "%")
             }
         }
     }
@@ -81,9 +93,9 @@ ColumnLayout {
         repeat: true
         running: root.panelActive && root.visible
         onTriggered: {
-            if (volumeExec.idle && !volumeSlider.pressed) {
-                volumeExec.run("LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@")
-                volumeExec.run("LC_ALL=C pactl get-sink-mute @DEFAULT_SINK@")
+            if (volumeExec.idle && !volumeSlider.pressed && root.pendingVolume < 0) {
+                volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-volume @DEFAULT_SINK@")
+                volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-mute @DEFAULT_SINK@")
             }
         }
     }
@@ -120,27 +132,42 @@ ColumnLayout {
                     dndCard.checked = true
                 exec.run("noxis-cc-helpers dnd-status")
             } else if (cmd === "noxis-cc-helpers dnd-status") {
+                // Do not clobber an in-flight toggle with a queued status read.
+                if (root.dndPending)
+                    return
                 if (exitCode === 0)
                     dndCard.checked = (stdout || "").trim() === "on"
                 else
                     dndCard.checked = false
             } else if (cmd === "noxis-cc-helpers night-light-status") {
+                if (root.nightLightPending)
+                    return
                 // Leave prior checked on transient helper failure.
                 if (exitCode === 0)
                     nightLightCard.checked = (stdout || "").trim() === "on"
             } else if (cmd.indexOf("noxis-cc-helpers night-light ") === 0) {
+                root.nightLightPending = false
                 // Always re-read status so a failed set cannot leave optimistic checked.
                 exec.run("noxis-cc-helpers night-light-status")
+            } else if (cmd.indexOf("bluetoothctl power ") !== -1) {
+                root.btPowerPending = false
             } else if (cmd === "LC_ALL=C timeout 3 bluetoothctl show") {
                 if (exitCode === 0 && (stdout || "").indexOf("No default controller") === -1) {
+                    root.btRetryCount = 0
                     btCard.enabled = true
-                    btCard.checked = (stdout || "").indexOf("Powered: yes") !== -1
+                    if (!root.btPowerPending)
+                        btCard.checked = (stdout || "").indexOf("Powered: yes") !== -1
                 } else if (exitCode === 124) {
-                    // Timeout — keep prior enabled state; retry soon.
-                    btRetry.restart()
+                    // Timeout — keep prior enabled state; retry soon (capped).
+                    if (root.btRetryCount < 3) {
+                        root.btRetryCount += 1
+                        btRetry.restart()
+                    }
                 } else {
+                    root.btRetryCount = 0
                     btCard.enabled = false
-                    btCard.checked = false
+                    if (!root.btPowerPending)
+                        btCard.checked = false
                 }
             }
         }
@@ -169,8 +196,9 @@ ColumnLayout {
 
     function refreshToggles() {
         root.now = new Date()
-        volumeExec.run("LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@")
-        volumeExec.run("LC_ALL=C pactl get-sink-mute @DEFAULT_SINK@")
+        root.btRetryCount = 0
+        volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-volume @DEFAULT_SINK@")
+        volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-mute @DEFAULT_SINK@")
         exec.run("LC_ALL=C timeout 3 bluetoothctl show")
         exec.run("noxis-cc-helpers dnd-status")
         exec.run("noxis-cc-helpers night-light-status")
@@ -262,7 +290,7 @@ ColumnLayout {
             text: i18n("Mute")
             onToggled: {
                 if (!root.volumeSyncing)
-                    volumeExec.run("LC_ALL=C pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
+                    volumeExec.run("LC_ALL=C timeout 3 pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
             }
         }
         PlasmaComponents3.Label {
@@ -362,7 +390,10 @@ ColumnLayout {
                 iconName: "redshift-status-on"
                 accent: root.accent
                 onToggled: function(checked) {
+                    if (root.nightLightPending)
+                        return
                     nightLightCard.checked = checked
+                    root.nightLightPending = true
                     exec.run("noxis-cc-helpers night-light " + (checked ? "true" : "false"))
                     root.scheduleStatusCheck("noxis-cc-helpers night-light-status")
                 }
@@ -375,7 +406,7 @@ ColumnLayout {
                 Loader {
                     id: wifiLoader
                     anchors.fill: parent
-                    active: true
+                    active: root.panelActive
                     source: Qt.resolvedUrl("HomeWifiToggle.qml")
                     visible: status !== Loader.Error
                     onLoaded: {
@@ -414,6 +445,7 @@ ColumnLayout {
                     if (!btCard.enabled)
                         return
                     btCard.checked = checked
+                    root.btPowerPending = true
                     exec.run("LC_ALL=C timeout 3 bluetoothctl power " + (checked ? "on" : "off"))
                     root.scheduleStatusCheck("LC_ALL=C timeout 3 bluetoothctl show")
                 }

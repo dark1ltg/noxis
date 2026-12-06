@@ -39,6 +39,40 @@ LOGO_PATHS = (
     "/usr/share/pixmaps/noxis-logo.png",
 )
 
+
+def nmcli_split_terse(line: str) -> list[str]:
+    """Split nmcli -t output on unescaped colons (':' escaped as '\\:')."""
+    parts: list[str] = []
+    buf: list[str] = []
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "\\" and i + 1 < len(line):
+            buf.append(line[i + 1])
+            i += 2
+            continue
+        if ch == ":":
+            parts.append("".join(buf))
+            buf = []
+            i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    parts.append("".join(buf))
+    return parts
+
+
+def gkeyfile_escape(value: str) -> str:
+    """Escape a value for a GKeyFile / NetworkManager .nmconnection write."""
+    return (
+        value.replace("\\", "\\\\")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+        .replace("\t", "\\t")
+        .replace(";", "\\;")
+        .replace("#", "\\#")
+    )
+
 LANGUAGES = [
     ("English (United States)", "en", "US"),
     ("English (United Kingdom)", "en", "GB"),
@@ -170,24 +204,7 @@ class WifiDialog(QDialog):
             )
             seen = set()
             for line in proc.stdout.splitlines():
-                # nmcli -t escapes ':' as '\:' — split on unescaped colons only.
-                parts = []
-                buf = []
-                i = 0
-                while i < len(line):
-                    ch = line[i]
-                    if ch == "\\" and i + 1 < len(line):
-                        buf.append(line[i + 1])
-                        i += 2
-                        continue
-                    if ch == ":":
-                        parts.append("".join(buf))
-                        buf = []
-                        i += 1
-                        continue
-                    buf.append(ch)
-                    i += 1
-                parts.append("".join(buf))
+                parts = nmcli_split_terse(line)
                 if len(parts) < 4:
                     continue
                 in_use, ssid, signal, sec = parts[0], parts[1].strip(), parts[2], ":".join(parts[3:])
@@ -220,19 +237,31 @@ class WifiDialog(QDialog):
             if pw:
                 import tempfile
                 conf_path = None
+                conn_id = f"noxis-live-{ssid}"
                 try:
+                    # Drop a previous failed attempt so retry can re-import.
+                    subprocess.run(
+                        ["nmcli", "connection", "delete", "id", conn_id],
+                        capture_output=True,
+                        text=True,
+                        timeout=8,
+                        check=False,
+                    )
                     with tempfile.NamedTemporaryFile("w", suffix=".nmconnection", delete=False) as tf:
                         conf_path = tf.name
+                        esc_id = gkeyfile_escape(conn_id)
+                        esc_ssid = gkeyfile_escape(ssid)
+                        esc_psk = gkeyfile_escape(pw)
                         tf.write(
                             "[connection]\n"
-                            f"id=noxis-live-{ssid}\n"
+                            f"id={esc_id}\n"
                             "type=wifi\n"
                             "[wifi]\n"
-                            f"ssid={ssid}\n"
+                            f"ssid={esc_ssid}\n"
                             "mode=infrastructure\n"
                             "[wifi-security]\n"
                             "key-mgmt=wpa-psk\n"
-                            f"psk={pw}\n"
+                            f"psk={esc_psk}\n"
                             "[ipv4]\nmethod=auto\n[ipv6]\nmethod=auto\n"
                         )
                     os.chmod(conf_path, 0o600)
@@ -245,7 +274,7 @@ class WifiDialog(QDialog):
                     )
                     if proc.returncode == 0:
                         proc = subprocess.run(
-                            ["nmcli", "connection", "up", f"noxis-live-{ssid}"],
+                            ["nmcli", "connection", "up", "id", conn_id],
                             capture_output=True,
                             text=True,
                             timeout=20,
@@ -635,9 +664,9 @@ class NoxisInstallerPrompt(QWidget):
             )
             connected = []
             for line in proc.stdout.splitlines():
-                parts = line.split(":")
+                parts = nmcli_split_terse(line)
                 if len(parts) >= 3 and parts[1] == "connected":
-                    dtype, _, conn = parts[0], parts[1], parts[2]
+                    dtype, conn = parts[0], parts[2]
                     if dtype in ("ethernet", "wifi"):
                         label = "Ethernet" if dtype == "ethernet" else f"Wi-Fi ({conn})"
                         connected.append(label)

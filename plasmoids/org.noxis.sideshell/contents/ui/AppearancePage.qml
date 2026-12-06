@@ -269,7 +269,9 @@ ColumnLayout {
                                 if (modelData.isDefault)
                                     exec.run("noxis-cc-helpers wallpaper-default")
                                 else
-                                    exec.run("noxis-cc-helpers wallpaper-color " + modelData.color)
+                                    // Quote the color: Plasma executable runs via sh -c, so
+                                    // bare #RRGGBB is treated as a shell comment.
+                                    exec.run("noxis-cc-helpers wallpaper-color '" + modelData.color + "'")
                             }
                         }
                     }

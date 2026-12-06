@@ -372,6 +372,9 @@ ColumnLayout {
             }
             handler.addAndActivateConnection(model.DevicePath, model.SpecificPath)
         } else {
+            // Saved connections (incl. EAP / changed secrets) can raise the
+            // system secret agent and steal Dock focus.
+            root.notifyForeignFocus()
             handler.activateConnection(model.ConnectionPath, model.DevicePath, model.SpecificPath)
         }
     }
@@ -584,7 +587,17 @@ ColumnLayout {
         }
         PlasmaComponents3.Button {
             text: i18n("Join")
-            enabled: topPasswordField.acceptableInput
+            enabled: {
+                if (!topPasswordField.acceptableInput)
+                    return false
+                // Block double-join while the prompted network is Activating.
+                const row = root.findRowByKeyInModel(connectionModel, root.passwordKey)
+                if (row < 0)
+                    return true
+                const idx = connectionModel.index(row, 0)
+                const state = connectionModel.data(idx, PlasmaNM.NetworkModel.ConnectionStateRole)
+                return state !== PlasmaNM.Enums.Activating
+            }
             onClicked: root.submitTopPassword()
         }
         PlasmaComponents3.Button {
@@ -763,13 +776,16 @@ ColumnLayout {
                                     : /^(?:.{8,64})$/
                             }
                             onTextChanged: root.passwordDraft = text
-                            onAccepted: if (acceptableInput) root.submitPassword(model, text)
+                            onAccepted: {
+                                if (root.passwordValidatorRegex.test(root.passwordDraft))
+                                    root.submitPassword(model, root.passwordDraft)
+                            }
                             // Restore draft on recycle/show; connectOrPrompt clears it for a new network.
                             onVisibleChanged: {
                                 if (visible) {
                                     text = root.passwordDraft
-                                    // Don't steal focus from Search while delegates recycle.
-                                    if (!searchField.activeFocus)
+                                    // Don't steal focus from Search or the top password bar.
+                                    if (!searchField.activeFocus && !topPasswordField.activeFocus)
                                         forceActiveFocus()
                                 }
                             }
@@ -777,7 +793,8 @@ ColumnLayout {
 
                         PlasmaComponents3.Button {
                             text: i18n("Join")
-                            enabled: passwordField.acceptableInput
+                            enabled: !row.activating
+                                     && root.passwordValidatorRegex.test(root.passwordDraft || "")
                             // Always submit passwordDraft so top-bar typing wins.
                             onClicked: root.submitPassword(model, root.passwordDraft)
                         }

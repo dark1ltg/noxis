@@ -80,12 +80,19 @@ if command -v update-alternatives >/dev/null 2>&1; then
   fi
 fi
 
-# Apply Noxis SDDM theme.conf.user into Breeze when missing (avoid shipping into
-# breeze/ directly — that conflicts with plasma-workspace / sddm-theme-breeze).
+# Apply Noxis SDDM theme.conf.user into Breeze (avoid shipping into breeze/
+# directly — that conflicts with plasma-workspace / sddm-theme-breeze).
+# Refresh when missing, already identical to the template, or still our branding
+# (login-bg path). Leave alone if the admin customized it.
 if [ -f /usr/share/noxis/sddm-theme.conf.user ]; then
   breeze_conf=/usr/share/sddm/themes/breeze/theme.conf.user
-  if [ -d /usr/share/sddm/themes/breeze ] && [ ! -e "$breeze_conf" ]; then
-    install -m 0644 /usr/share/noxis/sddm-theme.conf.user "$breeze_conf"
+  tmpl=/usr/share/noxis/sddm-theme.conf.user
+  if [ -d /usr/share/sddm/themes/breeze ]; then
+    if [ ! -e "$breeze_conf" ] \
+        || cmp -s "$breeze_conf" "$tmpl" 2>/dev/null \
+        || grep -q 'background=/usr/share/noxis/noxis-login-bg.png' "$breeze_conf" 2>/dev/null; then
+      install -m 0644 "$tmpl" "$breeze_conf"
+    fi
   fi
 fi
 

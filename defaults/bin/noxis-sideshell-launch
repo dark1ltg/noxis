@@ -36,7 +36,15 @@ release_lockdir() {
   rmdir "$LOCKDIR" 2>/dev/null || true
 }
 release_all_locks() {
+  # When hotcorner handed off with NOXIS_SIDESHELL_LOCK_HELD=1, fd 9 is
+  # inherited and HAVE_FLOCK stays 0. Closing the fd does not unlock the
+  # parent's open file description — flock -u does.
+  if [ "${NOXIS_SIDESHELL_LOCK_HELD:-0}" = "1" ]; then
+    flock -u 9 2>/dev/null || true
+    exec 9>&- 2>/dev/null || true
+  fi
   if [ "$HAVE_FLOCK" -eq 1 ]; then
+    flock -u 9 2>/dev/null || true
     exec 9>&- 2>/dev/null || true
     HAVE_FLOCK=0
   fi
@@ -61,7 +69,8 @@ if [ "${NOXIS_SIDESHELL_LOCK_HELD:-0}" != "1" ]; then
         now_s="$(date +%s)"
         age=$((now_s - age_s))
       fi
-      if [ "$age" -gt 30 ]; then
+      # Negative age = clock skew; treat as stale like hotcorner does.
+      if [ "$age" -lt 0 ] || [ "$age" -gt 30 ]; then
         rmdir "$LOCKDIR" 2>/dev/null || rm -rf "$LOCKDIR" 2>/dev/null || true
       fi
     fi

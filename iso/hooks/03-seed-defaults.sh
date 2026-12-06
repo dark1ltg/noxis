@@ -25,18 +25,19 @@ if [ ! -f /usr/share/plasma/plasmoids/org.noxis.sideshell/metadata.json ]; then
 fi
 
 # Vendor debs (AppGrid / Meridian / Cinelerra) live under dist/vendor/.
-# Fail hard when present paths are broken; skip quietly when the vendor tree is empty
-# (Cubic/local remasters without vendored apps).
+# Match remaster: AppGrid uses --no-install-recommends; Meridian/Cinelerra get
+# normal recommends so runtime deps are not skipped.
 shopt -s nullglob
-vendor_debs=(
-  "$ROOT/dist/vendor"/cinelerra-gg_*.deb
-  "$ROOT/dist/vendor"/appgrid_*.deb
-  "$ROOT/dist/vendor"/meridian_*.deb
-)
+appgrid_debs=( "$ROOT/dist/vendor"/appgrid_*.deb )
+meridian_debs=( "$ROOT/dist/vendor"/meridian_*.deb )
+cin_debs=( "$ROOT/dist/vendor"/cinelerra-gg_*.deb )
+extra_vendor=( "$ROOT/defaults/vendor/debs"/*.deb )
 shopt -u nullglob
-if [ ${#vendor_debs[@]} -gt 0 ]; then
-  # Match remaster: AppGrid especially should not pull recommends.
-  apt-get install -y --no-install-recommends "${vendor_debs[@]}"
+if [ ${#appgrid_debs[@]} -gt 0 ]; then
+  apt-get install -y --no-install-recommends "${appgrid_debs[@]}"
+fi
+if [ ${#meridian_debs[@]} -gt 0 ] || [ ${#cin_debs[@]} -gt 0 ]; then
+  apt-get install -y "${meridian_debs[@]}" "${cin_debs[@]}"
 fi
 
 # Install seed packages individually: fail on core apps, warn only on optional codecs.
@@ -58,13 +59,8 @@ while IFS= read -r line || [ -n "$line" ]; do
   apt-get install -y "$line"
 done < "$LIST"
 
-if [ -d "$ROOT/defaults/vendor/debs" ]; then
-  shopt -s nullglob
-  extra=( "$ROOT/defaults/vendor/debs"/*.deb )
-  shopt -u nullglob
-  if [ ${#extra[@]} -gt 0 ]; then
-    apt-get install -y --no-install-recommends "${extra[@]}"
-  fi
+if [ ${#extra_vendor[@]} -gt 0 ]; then
+  apt-get install -y "${extra_vendor[@]}"
 fi
 
 echo "03-seed-defaults: done"

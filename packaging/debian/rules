@@ -49,7 +49,6 @@ override_dh_auto_install:
 	install -d debian/noxis-look-and-feel/usr/share/pixmaps
 	install -d debian/noxis-look-and-feel/usr/share/plymouth/themes
 	install -d debian/noxis-look-and-feel/usr/share/konsole
-	install -d debian/noxis-look-and-feel/usr/share/sddm/themes/breeze
 	install -d debian/noxis-look-and-feel/usr/share/noxis/calamares-branding
 	install -m 0644 $(SRC)/defaults/xdg/kdeglobals \
 		debian/noxis-look-and-feel/usr/share/noxis/kdeglobals.in

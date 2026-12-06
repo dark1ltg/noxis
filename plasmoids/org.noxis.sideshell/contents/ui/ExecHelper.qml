@@ -23,6 +23,21 @@ Item {
     property bool _awaitingOrphanReconnect: false
     readonly property bool idle: !_busy && _queue.length === 0
 
+    function _abandonOrphanAwait() {
+        // Orphan never exited — force-clear so later run() calls are not stuck.
+        const cmd = root._activeCmd
+        if (!cmd.length)
+            return
+        awaitWatchdog.stop()
+        delete root._orphans[cmd]
+        root._awaitingOrphanReconnect = false
+        try {
+            executable.disconnectSource(cmd)
+        } catch (e) { /* already gone */ }
+        watchdog.restart()
+        executable.connectSource(cmd)
+    }
+
     Plasma5Support.DataSource {
         id: executable
         engine: "executable"
@@ -35,6 +50,7 @@ Item {
                 // A newer logical job for the same string was waiting — start it now.
                 if (root._awaitingOrphanReconnect && source === root._activeCmd) {
                     root._awaitingOrphanReconnect = false
+                    awaitWatchdog.stop()
                     watchdog.restart()
                     connectSource(source)
                 }
@@ -46,6 +62,7 @@ Item {
             }
             const token = root._activeToken
             watchdog.stop()
+            awaitWatchdog.stop()
             var rawCode = data["exit code"]
             var code = (rawCode === undefined || rawCode === null || isNaN(Number(rawCode)))
                        ? -1
@@ -89,8 +106,20 @@ Item {
             root._busy = false
             root._activeToken = 0
             root._awaitingOrphanReconnect = false
+            awaitWatchdog.stop()
             root.finished(timedOut, 124, "")
             root._pump()
+        }
+    }
+
+    // Separate deadline for orphan-await — prevents permanent _busy stall.
+    Timer {
+        id: awaitWatchdog
+        interval: root.timeoutMs
+        repeat: false
+        onTriggered: {
+            if (root._awaitingOrphanReconnect)
+                root._abandonOrphanAwait()
         }
     }
 
@@ -132,19 +161,23 @@ Item {
         if (root._orphans[root._activeCmd] !== undefined) {
             if (root._sourceConnected(root._activeCmd)) {
                 // Wait for orphan exit, then reconnect — do not false-124 mid-await.
+                // awaitWatchdog abandons the wait if the orphan never exits.
                 root._awaitingOrphanReconnect = true
                 watchdog.stop()
+                awaitWatchdog.restart()
                 return
             }
             // Orphan flag left but source already gone — clear and connect fresh.
             delete root._orphans[root._activeCmd]
         }
+        awaitWatchdog.stop()
         watchdog.restart()
         executable.connectSource(root._activeCmd)
     }
 
     Component.onDestruction: {
         watchdog.stop()
+        awaitWatchdog.stop()
         root._queue = []
         root._orphans = ({})
         root._awaitingOrphanReconnect = false

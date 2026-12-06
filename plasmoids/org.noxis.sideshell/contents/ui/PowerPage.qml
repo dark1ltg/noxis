@@ -31,7 +31,7 @@ ColumnLayout {
                 }
                 const out = (stdout || "").trim()
                 root.batteryText = out.length ? out : i18n("No battery info")
-            } else if (cmd === "LC_ALL=C powerprofilesctl get") {
+            } else if (cmd === "LC_ALL=C timeout 3 powerprofilesctl get") {
                 if (exitCode === 124)
                     return
                 if (exitCode === 0) {
@@ -42,8 +42,10 @@ ColumnLayout {
                     root.activeProfile = ""
                     root.profileError = i18n("Power profiles unavailable on this system.")
                 }
-            } else if (cmd === "LC_ALL=C powerprofilesctl list") {
+            } else if (cmd === "LC_ALL=C timeout 3 powerprofilesctl list") {
                 root.profilesLoaded = true
+                if (exitCode === 124)
+                    return
                 if (exitCode !== 0) {
                     root.profilesAvailable = false
                     root.availableProfiles = []
@@ -62,14 +64,18 @@ ColumnLayout {
                     root.profilesAvailable = false
                     root.profileError = i18n("Power profiles unavailable on this system.")
                 }
-            } else if (cmd.indexOf("LC_ALL=C powerprofilesctl set ") === 0) {
+            } else if (cmd.indexOf("LC_ALL=C timeout 3 powerprofilesctl set ") === 0) {
+                if (exitCode === 124) {
+                    exec.run("LC_ALL=C timeout 3 powerprofilesctl get")
+                    return
+                }
                 if (exitCode !== 0) {
-                    const requested = cmd.replace("LC_ALL=C powerprofilesctl set ", "").trim()
+                    const requested = cmd.replace("LC_ALL=C timeout 3 powerprofilesctl set ", "").trim()
                     root.profileError = i18n("Could not switch to %1 profile.", requested)
                 } else {
                     root.profileError = ""
                 }
-                exec.run("LC_ALL=C powerprofilesctl get")
+                exec.run("LC_ALL=C timeout 3 powerprofilesctl get")
             }
         }
     }
@@ -77,9 +83,9 @@ ColumnLayout {
     function refresh() {
         root.profileError = ""
         root.profilesLoaded = false
-        exec.run("noxis-cc-helpers power-status")
-        exec.run("LC_ALL=C powerprofilesctl list")
-        exec.run("LC_ALL=C powerprofilesctl get")
+        exec.run("timeout 3 noxis-cc-helpers power-status")
+        exec.run("LC_ALL=C timeout 3 powerprofilesctl list")
+        exec.run("LC_ALL=C timeout 3 powerprofilesctl get")
     }
 
     Component.onCompleted: if (root.panelActive) refresh()
@@ -155,7 +161,7 @@ ColumnLayout {
                     onClicked: {
                         root.profileError = ""
                         root.activeProfile = profileId
-                        exec.run("LC_ALL=C powerprofilesctl set " + profileId)
+                        exec.run("LC_ALL=C timeout 3 powerprofilesctl set " + profileId)
                     }
                 }
             }
