@@ -67,10 +67,16 @@ ColumnLayout {
     PlasmaNM.ForgetConnectionDialog {
         id: forgetDialog
         onAccepted: {
-            if (root.passwordKey && (root.passwordKey === connectionPath
-                                     || root.passwordKey === connectionName))
+            if (root.passwordKey && root.passwordKey === connectionPath)
                 root.clearPasswordPrompt()
             handler.removeConnection(connectionPath)
+        }
+    }
+
+    Connections {
+        target: PlasmaNM.Configuration
+        function onAirplaneModeEnabledChanged() {
+            airplaneSwitch.checked = Qt.binding(() => PlasmaNM.Configuration.airplaneModeEnabled)
         }
     }
 
@@ -80,6 +86,7 @@ ColumnLayout {
         repeat: true
         running: root.panelActive
                  && root.visible
+                 && availableDevices.wirelessDeviceAvailable
                  && !PlasmaNM.Configuration.airplaneModeEnabled
                  && enabledConnections.wirelessEnabled
                  && !connectionModel.delayModelUpdates
@@ -109,8 +116,8 @@ ColumnLayout {
     }
 
     function networkKey(model) {
-        // SpecificPath is the AP path for Wi-Fi; fall back to connection path / name.
-        return model.SpecificPath || model.ConnectionPath || model.ItemUniqueName || ""
+        // Prefer D-Bus paths only. SSID/name is not unique when two APs share a name.
+        return model.SpecificPath || model.ConnectionPath || ""
     }
 
     function subtitleFor(model) {
@@ -143,24 +150,28 @@ ColumnLayout {
         const count = appletProxyModel.rowCount()
         for (let i = 0; i < count; ++i) {
             const idx = appletProxyModel.index(i, 0)
-            const specific = appletProxyModel.data(idx, PlasmaNM.NetworkModel.SpecificPathRole)
-            const path = appletProxyModel.data(idx, PlasmaNM.NetworkModel.ConnectionPathRole)
-            const name = appletProxyModel.data(idx, PlasmaNM.NetworkModel.ItemUniqueNameRole)
-            if (specific === key || path === key || name === key)
+            const specific = String(appletProxyModel.data(idx, PlasmaNM.NetworkModel.SpecificPathRole) || "")
+            const path = String(appletProxyModel.data(idx, PlasmaNM.NetworkModel.ConnectionPathRole) || "")
+            if (specific === key || path === key)
                 return i
         }
         return -1
     }
 
-    function setDelayUpdatesForKey(key, delay) {
-        const row = root.findProxyRowByKey(key)
-        if (row < 0)
+    function setDelayUpdatesAtRow(row, delay) {
+        if (row === undefined || row === null || row < 0)
+            return
+        if (row >= appletProxyModel.rowCount())
             return
         appletProxyModel.setData(
             appletProxyModel.index(row, 0),
             delay,
             PlasmaNM.NetworkModel.DelayModelUpdatesRole
         )
+    }
+
+    function setDelayUpdatesForKey(key, delay) {
+        root.setDelayUpdatesAtRow(root.findProxyRowByKey(key), delay)
     }
 
     function clearPasswordPrompt() {
@@ -170,7 +181,7 @@ ColumnLayout {
         root.passwordDraft = ""
     }
 
-    function connectOrPrompt(model) {
+    function connectOrPrompt(model, proxyRow) {
         if (model.ConnectionState !== PlasmaNM.Enums.Deactivated) {
             handler.deactivateConnection(model.ConnectionPath, model.DevicePath)
             root.clearPasswordPrompt()
@@ -178,11 +189,19 @@ ColumnLayout {
         }
         if (root.needsPassword(model)) {
             const key = root.networkKey(model)
-            if (root.passwordKey && root.passwordKey !== key)
+            if (!key)
+                return
+            // Already prompting for this network — keep what the user typed.
+            if (root.passwordKey === key)
+                return
+            if (root.passwordKey)
                 root.setDelayUpdatesForKey(root.passwordKey, false)
             root.passwordKey = key
             root.passwordDraft = ""
-            root.setDelayUpdatesForKey(key, true)
+            if (proxyRow !== undefined && proxyRow !== null && proxyRow >= 0)
+                root.setDelayUpdatesAtRow(proxyRow, true)
+            else
+                root.setDelayUpdatesForKey(key, true)
             return
         }
         root.clearPasswordPrompt()
@@ -192,12 +211,12 @@ ColumnLayout {
             handler.activateConnection(model.ConnectionPath, model.DevicePath, model.SpecificPath)
     }
 
-    function submitPassword(model) {
+    function submitPassword(model, password) {
         // Do not trim: WPA passphrases may include leading/trailing spaces.
-        const password = root.passwordDraft || ""
-        if (!password.length)
+        const value = (password !== undefined && password !== null) ? String(password) : (root.passwordDraft || "")
+        if (!value.length)
             return
-        handler.addAndActivateConnection(model.DevicePath, model.SpecificPath, password)
+        handler.addAndActivateConnection(model.DevicePath, model.SpecificPath, value)
         root.clearPasswordPrompt()
     }
 
@@ -370,7 +389,7 @@ ColumnLayout {
                                             return
                                         }
                                         if (!row.deactivating)
-                                            root.connectOrPrompt(model)
+                                            root.connectOrPrompt(model, row.index)
                                     }
                                 }
                             }
@@ -396,7 +415,7 @@ ColumnLayout {
                             // so a stuck/pending connection can be cancelled.
                             text: row.deactivated ? i18n("Connect") : i18n("Disconnect")
                             enabled: row.deactivated || row.activating
-                            onClicked: root.connectOrPrompt(model)
+                            onClicked: root.connectOrPrompt(model, row.index)
                         }
 
                         PlasmaComponents3.ToolButton {
@@ -431,11 +450,11 @@ ColumnLayout {
                                     : /^(?:.{8,64})$/
                             }
                             onTextChanged: root.passwordDraft = text
-                            onAccepted: if (acceptableInput) root.submitPassword(model)
+                            onAccepted: if (acceptableInput) root.submitPassword(model, text)
+                            // Restore draft on recycle/show; connectOrPrompt clears it for a new network.
                             onVisibleChanged: {
                                 if (visible) {
-                                    text = ""
-                                    root.passwordDraft = ""
+                                    text = root.passwordDraft
                                     forceActiveFocus()
                                 }
                             }
@@ -444,7 +463,7 @@ ColumnLayout {
                         PlasmaComponents3.Button {
                             text: i18n("Join")
                             enabled: passwordField.acceptableInput
-                            onClicked: root.submitPassword(model)
+                            onClicked: root.submitPassword(model, passwordField.text)
                         }
 
                         PlasmaComponents3.Button {

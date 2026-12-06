@@ -10,6 +10,9 @@ noxis-desktop (0.2.8) resolute; urgency=medium
     Wi-Fi passwords, clear delayModelUpdates when switching/cancelling
     prompts, pause scanning during password entry, and fix the empty-list
     placeholder so it does not say “Looking for networks” forever.
+  * Network page follow-up: do not wipe a typed password on delegate recycle
+    or re-click, avoid SSID-name key collisions, set delayModelUpdates from
+    the proxy row when known, and keep the Airplane switch binding in sync.
 
  -- Noxis <noxis@localhost>  Sun, 06 Dec 2026 12:20:00 +0000
 
