@@ -5,6 +5,11 @@ noxis-desktop (0.2.8) resolute; urgency=medium
     rail can scan, select, password-join, disconnect, and forget networks.
     VPN creation and the full connection editor stay on Advanced settings.
     Depends on plasma-nm for the QML module.
+  * Network page bugfixes: key password prompts by AP/connection path (not
+    ListView row index), allow Disconnect while Activating, stop trimming
+    Wi-Fi passwords, clear delayModelUpdates when switching/cancelling
+    prompts, pause scanning during password entry, and fix the empty-list
+    placeholder so it does not say “Looking for networks” forever.
 
  -- Noxis <noxis@localhost>  Sun, 06 Dec 2026 12:20:00 +0000
 

@@ -17,7 +17,8 @@ ColumnLayout {
     spacing: Kirigami.Units.smallSpacing
 
     property bool panelActive: true
-    property int passwordRow: -1
+    // Prefer a stable network key over ListView row indexes — scans reorder the model.
+    property string passwordKey: ""
     property string passwordDraft: ""
     readonly property color accent: "#2ecfff"
     readonly property bool wifiAdministrativelyEnabled:
@@ -65,20 +66,52 @@ ColumnLayout {
 
     PlasmaNM.ForgetConnectionDialog {
         id: forgetDialog
-        onAccepted: handler.removeConnection(connectionPath)
+        onAccepted: {
+            if (root.passwordKey && (root.passwordKey === connectionPath
+                                     || root.passwordKey === connectionName))
+                root.clearPasswordPrompt()
+            handler.removeConnection(connectionPath)
+        }
     }
 
     Timer {
         id: scanTimer
         interval: 10200
         repeat: true
-        running: root.panelActive && root.visible && !PlasmaNM.Configuration.airplaneModeEnabled
+        running: root.panelActive
+                 && root.visible
+                 && !PlasmaNM.Configuration.airplaneModeEnabled
+                 && enabledConnections.wirelessEnabled
+                 && !connectionModel.delayModelUpdates
         onTriggered: handler.requestScan()
     }
 
-    Component.onCompleted: if (root.panelActive) handler.requestScan()
-    onPanelActiveChanged: if (root.panelActive) handler.requestScan()
-    onVisibleChanged: if (visible && root.panelActive) handler.requestScan()
+    Component.onCompleted: if (root.panelActive) root.requestScanIfAllowed()
+    onPanelActiveChanged: {
+        if (root.panelActive)
+            root.requestScanIfAllowed()
+        else
+            root.clearPasswordPrompt()
+    }
+    onVisibleChanged: {
+        if (visible && root.panelActive)
+            root.requestScanIfAllowed()
+    }
+
+    function requestScanIfAllowed() {
+        if (PlasmaNM.Configuration.airplaneModeEnabled)
+            return
+        if (!enabledConnections.wirelessEnabled)
+            return
+        if (connectionModel.delayModelUpdates)
+            return
+        handler.requestScan()
+    }
+
+    function networkKey(model) {
+        // SpecificPath is the AP path for Wi-Fi; fall back to connection path / name.
+        return model.SpecificPath || model.ConnectionPath || model.ItemUniqueName || ""
+    }
 
     function subtitleFor(model) {
         if (model.ConnectionState === PlasmaNM.Enums.Activating
@@ -104,8 +137,24 @@ ColumnLayout {
             || sec === PlasmaNM.Enums.SAE
     }
 
-    function setDelayUpdates(row, delay) {
-        if (row < 0 || row >= appletProxyModel.rowCount())
+    function findProxyRowByKey(key) {
+        if (!key)
+            return -1
+        const count = appletProxyModel.rowCount()
+        for (let i = 0; i < count; ++i) {
+            const idx = appletProxyModel.index(i, 0)
+            const specific = appletProxyModel.data(idx, PlasmaNM.NetworkModel.SpecificPathRole)
+            const path = appletProxyModel.data(idx, PlasmaNM.NetworkModel.ConnectionPathRole)
+            const name = appletProxyModel.data(idx, PlasmaNM.NetworkModel.ItemUniqueNameRole)
+            if (specific === key || path === key || name === key)
+                return i
+        }
+        return -1
+    }
+
+    function setDelayUpdatesForKey(key, delay) {
+        const row = root.findProxyRowByKey(key)
+        if (row < 0)
             return
         appletProxyModel.setData(
             appletProxyModel.index(row, 0),
@@ -114,34 +163,42 @@ ColumnLayout {
         )
     }
 
-    function connectOrPrompt(row, model) {
+    function clearPasswordPrompt() {
+        if (root.passwordKey)
+            root.setDelayUpdatesForKey(root.passwordKey, false)
+        root.passwordKey = ""
+        root.passwordDraft = ""
+    }
+
+    function connectOrPrompt(model) {
         if (model.ConnectionState !== PlasmaNM.Enums.Deactivated) {
             handler.deactivateConnection(model.ConnectionPath, model.DevicePath)
-            root.passwordRow = -1
-            root.passwordDraft = ""
-            root.setDelayUpdates(row, false)
+            root.clearPasswordPrompt()
             return
         }
         if (root.needsPassword(model)) {
-            root.passwordRow = row
+            const key = root.networkKey(model)
+            if (root.passwordKey && root.passwordKey !== key)
+                root.setDelayUpdatesForKey(root.passwordKey, false)
+            root.passwordKey = key
             root.passwordDraft = ""
-            root.setDelayUpdates(row, true)
+            root.setDelayUpdatesForKey(key, true)
             return
         }
+        root.clearPasswordPrompt()
         if (!model.Uuid)
             handler.addAndActivateConnection(model.DevicePath, model.SpecificPath)
         else
             handler.activateConnection(model.ConnectionPath, model.DevicePath, model.SpecificPath)
     }
 
-    function submitPassword(row, model) {
-        const password = (root.passwordDraft || "").trim()
-        if (!password)
+    function submitPassword(model) {
+        // Do not trim: WPA passphrases may include leading/trailing spaces.
+        const password = root.passwordDraft || ""
+        if (!password.length)
             return
         handler.addAndActivateConnection(model.DevicePath, model.SpecificPath, password)
-        root.passwordRow = -1
-        root.passwordDraft = ""
-        root.setDelayUpdates(row, false)
+        root.clearPasswordPrompt()
     }
 
     Kirigami.InlineMessage {
@@ -230,7 +287,6 @@ ColumnLayout {
             boundsBehavior: Flickable.StopAtBounds
             section.property: "Section"
             section.delegate: PlasmaComponents3.Label {
-                required property string section
                 width: connectionView.width
                 height: implicitHeight + Kirigami.Units.smallSpacing
                 text: section
@@ -248,10 +304,11 @@ ColumnLayout {
                 height: column.implicitHeight
 
                 readonly property bool activated: model.ConnectionState === PlasmaNM.Enums.Activated
-                readonly property bool busy:
-                    model.ConnectionState === PlasmaNM.Enums.Activating
-                    || model.ConnectionState === PlasmaNM.Enums.Deactivating
-                readonly property bool showingPassword: root.passwordRow === index
+                readonly property bool activating: model.ConnectionState === PlasmaNM.Enums.Activating
+                readonly property bool deactivating: model.ConnectionState === PlasmaNM.Enums.Deactivating
+                readonly property bool deactivated: model.ConnectionState === PlasmaNM.Enums.Deactivated
+                readonly property string key: root.networkKey(model)
+                readonly property bool showingPassword: root.passwordKey.length > 0 && root.passwordKey === row.key
 
                 Rectangle {
                     anchors.fill: parent
@@ -286,63 +343,60 @@ ColumnLayout {
                             Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
                         }
 
+                        // Tap the name to connect; keep action buttons outside so they
+                        // receive clicks (a full-row MouseArea was eating them).
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
 
-                            MouseArea {
+                            PlasmaComponents3.Label {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: nameCol.implicitHeight
-                                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                onClicked: mouse => {
-                                    if (mouse.button === Qt.RightButton
-                                            && model.Uuid
-                                            && model.Type === PlasmaNM.Enums.Wireless) {
-                                        forgetDialog.connectionName = model.ItemUniqueName
-                                        forgetDialog.connectionPath = model.ConnectionPath
-                                        forgetDialog.open()
-                                        return
-                                    }
-                                    if (!row.busy)
-                                        root.connectOrPrompt(index, model)
-                                }
+                                text: model.ItemUniqueName
+                                color: "white"
+                                elide: Text.ElideRight
+                                font.weight: row.activated ? Font.DemiBold : Font.Normal
 
-                                ColumnLayout {
-                                    id: nameCol
-                                    width: parent.width
-                                    spacing: 0
-                                    PlasmaComponents3.Label {
-                                        Layout.fillWidth: true
-                                        text: model.ItemUniqueName
-                                        color: "white"
-                                        elide: Text.ElideRight
-                                        font.weight: row.activated ? Font.DemiBold : Font.Normal
-                                    }
-                                    PlasmaComponents3.Label {
-                                        Layout.fillWidth: true
-                                        text: root.subtitleFor(model)
-                                        color: Qt.rgba(1, 1, 1, 0.55)
-                                        elide: Text.ElideRight
-                                        font.pointSize: Kirigami.Theme.smallFont.pointSize
-                                        visible: text.length > 0
+                                MouseArea {
+                                    anchors.fill: parent
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: mouse => {
+                                        if (mouse.button === Qt.RightButton
+                                                && model.Uuid
+                                                && model.Type === PlasmaNM.Enums.Wireless) {
+                                            forgetDialog.connectionName = model.ItemUniqueName
+                                            forgetDialog.connectionPath = model.ConnectionPath
+                                            forgetDialog.open()
+                                            return
+                                        }
+                                        if (!row.deactivating)
+                                            root.connectOrPrompt(model)
                                     }
                                 }
+                            }
+                            PlasmaComponents3.Label {
+                                Layout.fillWidth: true
+                                text: root.subtitleFor(model)
+                                color: Qt.rgba(1, 1, 1, 0.55)
+                                elide: Text.ElideRight
+                                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                visible: text.length > 0
                             }
                         }
 
                         PlasmaComponents3.BusyIndicator {
-                            visible: row.busy
+                            visible: row.activating || row.deactivating
                             running: visible
                             Layout.preferredWidth: Kirigami.Units.iconSizes.small
                             Layout.preferredHeight: Kirigami.Units.iconSizes.small
                         }
 
                         PlasmaComponents3.Button {
-                            text: row.activated || model.ConnectionState === PlasmaNM.Enums.Activating
-                                  ? i18n("Disconnect")
-                                  : i18n("Connect")
-                            enabled: !row.busy
-                            onClicked: root.connectOrPrompt(index, model)
+                            // Match the stock applet: allow Disconnect while Activating
+                            // so a stuck/pending connection can be cancelled.
+                            text: row.deactivated ? i18n("Connect") : i18n("Disconnect")
+                            enabled: row.deactivated || row.activating
+                            onClicked: root.connectOrPrompt(model)
                         }
 
                         PlasmaComponents3.ToolButton {
@@ -377,7 +431,7 @@ ColumnLayout {
                                     : /^(?:.{8,64})$/
                             }
                             onTextChanged: root.passwordDraft = text
-                            onAccepted: if (acceptableInput) root.submitPassword(index, model)
+                            onAccepted: if (acceptableInput) root.submitPassword(model)
                             onVisibleChanged: {
                                 if (visible) {
                                     text = ""
@@ -390,16 +444,12 @@ ColumnLayout {
                         PlasmaComponents3.Button {
                             text: i18n("Join")
                             enabled: passwordField.acceptableInput
-                            onClicked: root.submitPassword(index, model)
+                            onClicked: root.submitPassword(model)
                         }
 
                         PlasmaComponents3.Button {
                             text: i18n("Cancel")
-                            onClicked: {
-                                root.passwordRow = -1
-                                root.passwordDraft = ""
-                                root.setDelayUpdates(index, false)
-                            }
+                            onClicked: root.clearPasswordPrompt()
                         }
                     }
                 }
@@ -425,7 +475,7 @@ ColumnLayout {
                             return i18n("Airplane mode is enabled")
                         if (availableDevices.wirelessDeviceAvailable && !enabledConnections.wirelessEnabled)
                             return i18n("Wi‑Fi is off")
-                        if (handler.scanning || searchField.text.length === 0)
+                        if (handler.scanning)
                             return i18n("Looking for networks…")
                         if (searchField.text.length > 0)
                             return i18n("No matches")
