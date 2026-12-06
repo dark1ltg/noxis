@@ -17,6 +17,8 @@ ColumnLayout {
     spacing: Kirigami.Units.smallSpacing
 
     property bool panelActive: true
+    // Tell SideShellBody to disable the outer Flickable; this page scrolls its own list.
+    readonly property bool fillsViewport: true
     // Prefer a stable network key over ListView row indexes — scans reorder the model.
     property string passwordKey: ""
     property string passwordDraft: ""
@@ -113,18 +115,28 @@ ColumnLayout {
     }
 
     Component.onCompleted: if (root.panelActive) root.requestScanIfAllowed()
-    Component.onDestruction: root.clearPasswordPrompt()
+    Component.onDestruction: {
+        if (forgetDialog.visible)
+            forgetDialog.close()
+        root.clearPasswordPrompt()
+    }
     onPanelActiveChanged: {
-        if (root.panelActive)
+        if (root.panelActive) {
             root.requestScanIfAllowed()
-        else
+        } else {
+            if (forgetDialog.visible)
+                forgetDialog.close()
             root.clearPasswordPrompt()
+        }
     }
     onVisibleChanged: {
-        if (visible && root.panelActive)
+        if (visible && root.panelActive) {
             root.requestScanIfAllowed()
-        else if (!visible)
+        } else if (!visible) {
+            if (forgetDialog.visible)
+                forgetDialog.close()
             root.clearPasswordPrompt()
+        }
     }
 
     function requestScanIfAllowed() {
@@ -382,8 +394,9 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        Layout.preferredHeight: Kirigami.Units.gridUnit * 22
+        Layout.fillHeight: true
         Layout.minimumHeight: Kirigami.Units.gridUnit * 14
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 18
         radius: Kirigami.Units.smallSpacing
         color: Qt.rgba(1, 1, 1, 0.06)
         clip: true

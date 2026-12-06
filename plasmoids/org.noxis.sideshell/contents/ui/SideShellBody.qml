@@ -116,7 +116,13 @@ Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         contentWidth: width
-                        contentHeight: pageBody.implicitHeight
+                        // Pages with their own list (Network) fill the viewport and scroll
+                        // internally; otherwise the outer flick owns vertical scrolling.
+                        readonly property bool pageFillsViewport: pageLoader.item
+                            && ("fillsViewport" in pageLoader.item)
+                            && pageLoader.item.fillsViewport
+                        contentHeight: pageFillsViewport ? height : pageBody.implicitHeight
+                        interactive: !pageFillsViewport
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
                         flickableDirection: Flickable.VerticalFlick
@@ -124,14 +130,19 @@ Item {
                         ColumnLayout {
                             id: pageBody
                             width: pageFlick.width
+                            height: pageFlick.pageFillsViewport ? pageFlick.height : undefined
                             spacing: Kirigami.Units.largeSpacing
 
                             Loader {
                                 id: pageLoader
                                 Layout.fillWidth: true
+                                Layout.fillHeight: pageFlick.pageFillsViewport
                                 Layout.leftMargin: Kirigami.Units.gridUnit
                                 Layout.rightMargin: Kirigami.Units.gridUnit
                                 Layout.topMargin: Kirigami.Units.smallSpacing
+                                // Unload while the shell is inactive so the unused
+                                // fullRepresentation copy cannot keep PlasmaNM alive.
+                                active: body.panelActive
                                 // Load feature pages by URL so a broken page (e.g. missing
                                 // PlasmaNM QML type) cannot make SideShellBody itself unavailable.
                                 readonly property string pageId: body.categories.length
@@ -144,7 +155,7 @@ Item {
                                     || pageId === "power"
                                     || pageId === "appearance"
                                 source: {
-                                    if (!isFeaturePage)
+                                    if (!active || !isFeaturePage)
                                         return ""
                                     switch (pageId) {
                                     case "home": return Qt.resolvedUrl("HomePage.qml")
@@ -158,7 +169,7 @@ Item {
                                 }
                                 // Use null (not undefined): undefined bindings may leave the
                                 // previous sourceComponent in place on some Qt versions.
-                                sourceComponent: isFeaturePage
+                                sourceComponent: (!active || isFeaturePage)
                                     ? null
                                     : (body.categories.length ? genericPage : null)
                             }

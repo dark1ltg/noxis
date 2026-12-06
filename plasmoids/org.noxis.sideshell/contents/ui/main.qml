@@ -209,7 +209,9 @@ PlasmoidItem {
         accent: root.accent
         paneBg: root.paneBg
         railBg: root.railBg
-        panelActive: root.visible
+        // Panel mode uses edgeDialog's SideShellBody. Keep this copy inactive so
+        // NetworkPage does not scan / hold PlasmaNM while the dialog is closed.
+        panelActive: root.embeddedFull && root.visible
         showCloseButton: root.standalone
         onCategorySelected: function (index) { root.currentCategory = index }
         onOpenAdvanced: function (kcmId) { root.openAdvanced(kcmId) }

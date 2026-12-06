@@ -1,3 +1,12 @@
+noxis-desktop (0.2.12) resolute; urgency=medium
+
+  * Side Shell: keep panel fullRepresentation inactive so NetworkPage cannot
+    scan in the background beside the edge dialog; unload pages when inactive.
+  * Network page: close Forget dialog when the panel hides; fill the viewport
+    and own list scrolling to avoid nested Flickable fights.
+
+ -- Noxis <noxis@localhost>  Sun, 06 Dec 2026 16:00:00 +0000
+
 noxis-desktop (0.2.11) resolute; urgency=medium
 
   * Network page: Disconnect was disabled while connected (only name-click
