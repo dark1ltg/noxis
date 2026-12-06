@@ -46,19 +46,22 @@ ColumnLayout {
         id: handler
 
         onConnectionActivationFailed: function (connectionPath, message) {
-            // Only surface failures for the join the user started (path match).
+            // While a password prompt is open, always surface the failure (NM often
+            // reports a Settings ConnectionPath that differs from SpecificPath).
+            // Otherwise require a path match against lastActivationPath / prompt.
             const path = String(connectionPath || "")
             const prompt = root.passwordKey
             const last = root.lastActivationPath
             if (!prompt.length && !last.length)
                 return
-            const matchesPrompt = prompt.length > 0
-                && (path.length === 0 || path === prompt || path === last)
-            const matchesLast = last.length > 0 && path === last
-            if (path.length > 0 && !matchesPrompt && !matchesLast)
-                return
-            if (path.length === 0 && !prompt.length)
-                return
+            if (!prompt.length) {
+                const matches = path.length === 0
+                    || path === last
+                    || last.indexOf(path) !== -1
+                    || path.indexOf(last) !== -1
+                if (!matches)
+                    return
+            }
             activationError.text = message && message.length
                 ? message
                 : i18n("Failed to connect to the network.")
@@ -340,6 +343,8 @@ ColumnLayout {
         }
         root.clearPasswordPrompt()
         root.lastActivationPath = model.ConnectionPath || model.SpecificPath || ""
+        // Secret agent / portal may steal Dock focus mid-join.
+        root.notifyForeignFocus()
         if (!model.Uuid) {
             const sec = model.SecurityType
             if (sec === PlasmaNM.Enums.WpaEap || sec === PlasmaNM.Enums.Wpa2Eap
@@ -347,7 +352,6 @@ ColumnLayout {
                     || sec === PlasmaNM.Enums.DynamicWep) {
                 activationError.text = i18n("This network needs enterprise login. Continue in the system password prompt, or use Advanced settings.")
                 activationError.visible = true
-                root.notifyForeignFocus()
             }
             handler.addAndActivateConnection(model.DevicePath, model.SpecificPath)
         } else {
@@ -364,6 +368,7 @@ ColumnLayout {
         activationError.text = ""
         const key = root.networkKey(model)
         root.lastActivationPath = model.ConnectionPath || model.SpecificPath || key
+        root.notifyForeignFocus()
         handler.addAndActivateConnection(model.DevicePath, model.SpecificPath, value)
         // Keep the prompt/delay until success (model leaves Deactivated) or
         // connectionActivationFailed — so a wrong password can be retried.
@@ -384,11 +389,15 @@ ColumnLayout {
         actions: [
             Kirigami.Action {
                 text: i18nc("@action:button", "Log in")
+                enabled: !!(networkStatus.networkCheckUrl && String(networkStatus.networkCheckUrl).length)
                 onTriggered: {
                     const url = networkStatus.networkCheckUrl
                     if (url && String(url).length) {
                         root.notifyForeignFocus()
                         Qt.openUrlExternally(url)
+                    } else {
+                        activationError.text = i18n("No captive-portal URL is available yet. Try Advanced network settings.")
+                        activationError.visible = true
                     }
                 }
             }

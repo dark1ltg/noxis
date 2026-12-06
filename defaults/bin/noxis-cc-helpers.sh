@@ -91,12 +91,13 @@ case "$cmd" in
     if [ "$enabled" = "true" ]; then
       prev="$(kread --file kwinrc --group NightColor --key Mode --default 1 2>/dev/null || echo 1)"
       kwrite --file kwinrc --group NightColor --key NoxisPrevMode --type int "$prev" || true
-      kwrite --file kwinrc --group NightColor --key Active --type bool true
-      # 0 == NightLightMode::Constant in nightlightsettings.kcfg
+      # 0 == NightLightMode::Constant in nightlightsettings.kcfg — set Mode before
+      # Active so a Mode failure cannot leave Active=true with the wrong mode.
       if ! kwrite --file kwinrc --group NightColor --key Mode --type int 0; then
         echo "Failed to set Night Light Mode=Constant" >&2
         exit 1
       fi
+      kwrite --file kwinrc --group NightColor --key Active --type bool true
     else
       kwrite --file kwinrc --group NightColor --key Active --type bool false
       prev="$(kread --file kwinrc --group NightColor --key NoxisPrevMode --default 1 2>/dev/null || echo 1)"
@@ -212,8 +213,40 @@ PY
     fi
     printf '%s\n' "${out%$'\n'}"
     ;;
+  mic-source)
+    # Resolve a real capture source (skip sink monitors). Prints the source name.
+    s="$(pactl get-default-source 2>/dev/null || true)"
+    case "$s" in
+      *.monitor|"")
+        s="$(pactl list short sources 2>/dev/null | awk '$2 !~ /\.monitor$/ {print $2; exit}' || true)"
+        ;;
+    esac
+    if [ -z "$s" ]; then
+      echo "No capture source" >&2
+      exit 1
+    fi
+    printf '%s\n' "$s"
+    ;;
+  mic-get-volume)
+    s="$("$0" mic-source)" || exit 1
+    LC_ALL=C pactl get-source-volume "$s"
+    ;;
+  mic-get-mute)
+    s="$("$0" mic-source)" || exit 1
+    LC_ALL=C pactl get-source-mute "$s"
+    ;;
+  mic-set-volume)
+    vol="${1:?percent}"
+    s="$("$0" mic-source)" || exit 1
+    LC_ALL=C pactl set-source-volume "$s" "${vol}%"
+    ;;
+  mic-set-mute)
+    state="${1:?0|1}"
+    s="$("$0" mic-source)" || exit 1
+    LC_ALL=C pactl set-source-mute "$s" "$state"
+    ;;
   *)
-    echo "Usage: $0 {wallpaper-color|wallpaper-default|wallpaper-status|theme-mode|night-light|night-light-status|dnd-on|dnd-off|dnd-status|colorscheme-status|power-status} ..." >&2
+    echo "Usage: $0 {wallpaper-color|wallpaper-default|wallpaper-status|theme-mode|night-light|night-light-status|dnd-on|dnd-off|dnd-status|colorscheme-status|power-status|mic-source|mic-get-volume|mic-get-mute|mic-set-volume|mic-set-mute} ..." >&2
     exit 2
     ;;
 esac

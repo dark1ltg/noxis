@@ -118,6 +118,8 @@ ColumnLayout {
             } else if (cmd === "noxis-cc-helpers dnd-status") {
                 if (exitCode === 0)
                     dndCard.checked = (stdout || "").trim() === "on"
+                else
+                    dndCard.checked = false
             } else if (cmd === "noxis-cc-helpers night-light-status") {
                 if (exitCode === 0)
                     nightLightCard.checked = (stdout || "").trim() === "on"
@@ -267,6 +269,7 @@ ColumnLayout {
         }
 
         Loader {
+            id: homeBrightnessLoader
             Layout.fillWidth: true
             source: Qt.resolvedUrl("BrightnessControls.qml")
             onLoaded: {
@@ -275,6 +278,24 @@ ColumnLayout {
                     item.showSectionTitle = false
                     item.useDisplayLabels = true
                 }
+            }
+            onStatusChanged: {
+                if (status === Loader.Error) {
+                    active = false
+                    homeBrightnessFallback.active = true
+                }
+            }
+        }
+        Loader {
+            id: homeBrightnessFallback
+            active: false
+            Layout.fillWidth: true
+            sourceComponent: PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: i18n("Brightness controls unavailable (powerdevil brightness plugin missing).")
+                color: Qt.rgba(1, 1, 1, 0.55)
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
             }
         }
     }
@@ -340,37 +361,40 @@ ColumnLayout {
                     root.scheduleStatusCheck("noxis-cc-helpers night-light-status")
                 }
             }
-            // Source-only Loader; on error swap to a separate fallback Loader (never dual-bind).
-            Loader {
-                id: wifiLoader
+            // One grid cell: primary Wi-Fi Loader with stacked fallback (never dual-bind).
+            Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Kirigami.Units.gridUnit * 4.2
-                active: true
-                source: Qt.resolvedUrl("HomeWifiToggle.qml")
-                visible: status !== Loader.Error
-                onLoaded: {
-                    if (item && "accentColor" in item)
-                        item.accentColor = root.accent
-                }
-                onStatusChanged: {
-                    if (status === Loader.Error) {
-                        active = false
-                        wifiFallback.active = true
+
+                Loader {
+                    id: wifiLoader
+                    anchors.fill: parent
+                    active: true
+                    source: Qt.resolvedUrl("HomeWifiToggle.qml")
+                    visible: status !== Loader.Error
+                    onLoaded: {
+                        if (item && "accentColor" in item)
+                            item.accentColor = root.accent
+                    }
+                    onStatusChanged: {
+                        if (status === Loader.Error) {
+                            active = false
+                            wifiFallback.active = true
+                        }
                     }
                 }
-            }
-            Loader {
-                id: wifiFallback
-                active: false
-                Layout.fillWidth: true
-                Layout.preferredHeight: Kirigami.Units.gridUnit * 4.2
-                sourceComponent: ToggleCard {
+                Loader {
+                    id: wifiFallback
                     anchors.fill: parent
-                    text: i18n("Wi-Fi")
-                    iconName: "network-wireless"
-                    accent: root.accent
-                    enabled: false
-                    checked: false
+                    active: false
+                    sourceComponent: ToggleCard {
+                        anchors.fill: parent
+                        text: i18n("Wi-Fi")
+                        iconName: "network-wireless"
+                        accent: root.accent
+                        enabled: false
+                        checked: false
+                    }
                 }
             }
             ToggleCard {

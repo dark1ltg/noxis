@@ -18,6 +18,7 @@ ColumnLayout {
     readonly property color accent: "#2ecfff"
 
     Loader {
+        id: brightnessLoader
         Layout.fillWidth: true
         source: Qt.resolvedUrl("BrightnessControls.qml")
         onLoaded: {
@@ -28,8 +29,10 @@ ColumnLayout {
             }
         }
         onStatusChanged: {
-            if (status === Loader.Error)
+            if (status === Loader.Error) {
+                active = false
                 brightnessFallback.active = true
+            }
         }
     }
 

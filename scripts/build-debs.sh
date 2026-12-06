@@ -4,7 +4,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
 VERSION="$(sed -n '1s/^[^(]*(\([^)]*\)).*/\1/p' "$ROOT/packaging/debian/changelog" 2>/dev/null || true)"
-VERSION="${VERSION:-0.2.6}"
+if [ -z "$VERSION" ]; then
+  echo "ERROR: could not parse version from packaging/debian/changelog" >&2
+  exit 1
+fi
 # Preserve dist/vendor (AppGrid/Meridian/Cinelerra); only clear staged package trees.
 mkdir -p "$DIST"
 find "$DIST" -mindepth 1 -maxdepth 1 ! -name vendor -exec rm -rf {} +
@@ -20,7 +23,9 @@ stage_pkg() {
 write_conffiles() {
   local dest="$1"
   if [ -d "$dest/etc" ]; then
-    (cd "$dest" && find etc -type f | LC_ALL=C sort | sed 's|^|/|') > "$dest/DEBIAN/conffiles"
+    # Exclude etc/skel — skel copies are templates, not conffiles, and must not
+    # be mutated by another package's postinst (dpkg prompts / dirty state).
+    (cd "$dest" && find etc -type f ! -path 'etc/skel/*' | LC_ALL=C sort | sed 's|^|/|') > "$dest/DEBIAN/conffiles"
     [ -s "$dest/DEBIAN/conffiles" ] || rm -f "$dest/DEBIAN/conffiles"
   fi
 }
@@ -145,7 +150,7 @@ Section: kde
 Priority: optional
 Architecture: all
 Maintainer: Noxis <noxis@localhost>
-Depends: plasma-noxis-sideshell (>= ${VERSION}), plasma-workspace, breeze, breeze-icon-theme, fonts-ubuntu, qdbus-qt6, libkf6config-bin, libglib2.0-bin
+Depends: plasma-noxis-sideshell (>= ${VERSION}), plasma-workspace, breeze, breeze-icon-theme, fonts-ubuntu, qdbus-qt6, libkf6config-bin, libglib2.0-bin, python3-pyqt6
 Recommends: fonts-ubuntu-console
 Description: Noxis Plasma Look-and-Feel defaults
  Breeze Dark, Ubuntu fonts, left panel layout, and KWin chrome. Side Shell toggle helpers ship in plasma-noxis-sideshell.

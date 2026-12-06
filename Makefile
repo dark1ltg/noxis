@@ -1,6 +1,6 @@
 PREFIX ?= /usr
 DESTDIR ?=
-VERSION ?= $(shell sed -n '1s/^[^(]*(\([^)]*\)).*/\1/p' packaging/debian/changelog 2>/dev/null || echo 0.2.6)
+VERSION ?= $(shell sed -n '1s/^[^(]*(\([^)]*\)).*/\1/p' packaging/debian/changelog 2>/dev/null || echo 0.2.16)
 
 .PHONY: all install install-plasmoid install-laf install-defaults install-kwin package iso-docs clean
 
@@ -34,6 +34,14 @@ install-laf:
 	cp -a look-and-feel/org.noxis.desktop $(DESTDIR)$(PREFIX)/share/plasma/look-and-feel/
 	install -d $(DESTDIR)/etc/xdg $(DESTDIR)/etc/sddm.conf.d $(DESTDIR)/etc/skel/.config
 	install -d $(DESTDIR)$(PREFIX)/share/noxis
+	install -d $(DESTDIR)$(PREFIX)/bin
+	install -d $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps
+	install -d $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/places
+	install -d $(DESTDIR)$(PREFIX)/share/pixmaps
+	install -d $(DESTDIR)$(PREFIX)/share/plymouth/themes
+	install -d $(DESTDIR)$(PREFIX)/share/konsole
+	install -d $(DESTDIR)$(PREFIX)/share/sddm/themes/breeze
+	install -d $(DESTDIR)$(PREFIX)/share/noxis/calamares-branding
 	# Match .deb packaging: diverted/templated files stay as .in under /usr/share/noxis.
 	install -m 0644 defaults/xdg/kdeglobals $(DESTDIR)$(PREFIX)/share/noxis/kdeglobals.in
 	install -m 0644 defaults/xdg/kcm-about-distrorc $(DESTDIR)$(PREFIX)/share/noxis/kcm-about-distrorc.in
@@ -43,7 +51,20 @@ install-laf:
 		defaults/xdg/ksplashrc defaults/xdg/konsolerc \
 		$(DESTDIR)/etc/xdg/
 	install -m 0644 defaults/sddm/30-noxis.conf $(DESTDIR)/etc/sddm.conf.d/30-noxis.conf
+	install -m 0644 defaults/sddm/theme.conf.user $(DESTDIR)$(PREFIX)/share/sddm/themes/breeze/theme.conf.user
 	install -m 0644 defaults/branding/noxis-logo.svg $(DESTDIR)$(PREFIX)/share/noxis/noxis-logo.svg
+	install -m 0644 defaults/branding/noxis-logo-512.png $(DESTDIR)$(PREFIX)/share/noxis/noxis-logo-512.png
+	install -m 0644 defaults/branding/noxis-logo-86.png $(DESTDIR)$(PREFIX)/share/noxis/noxis-logo-86.png
+	install -m 0644 defaults/branding/noxis-start-here.svg $(DESTDIR)$(PREFIX)/share/noxis/noxis-start-here.svg
+	install -m 0644 defaults/branding/noxis-login-bg.png $(DESTDIR)$(PREFIX)/share/noxis/noxis-login-bg.png
+	install -m 0644 defaults/branding/noxis-logo.svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/noxis-logo.svg
+	install -m 0644 defaults/branding/noxis-start-here.svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/places/start-here-noxis.svg
+	install -m 0644 defaults/branding/noxis-logo-512.png $(DESTDIR)$(PREFIX)/share/pixmaps/noxis-logo.png
+	cp -a defaults/plymouth/noxis-logo $(DESTDIR)$(PREFIX)/share/plymouth/themes/
+	cp -a defaults/plymouth/noxis-text $(DESTDIR)$(PREFIX)/share/plymouth/themes/
+	cp -a defaults/calamares/branding/noxis/. $(DESTDIR)$(PREFIX)/share/noxis/calamares-branding/
+	install -m 0644 defaults/konsole/Noxis.profile $(DESTDIR)$(PREFIX)/share/konsole/Noxis.profile
+	install -m 0755 defaults/bin/noxis-installer-prompt $(DESTDIR)$(PREFIX)/bin/noxis-installer-prompt
 	install -m 0644 kwin/kwinrc $(DESTDIR)/etc/skel/.config/kwinrc
 	install -m 0644 kwin/kwinrc $(DESTDIR)$(PREFIX)/share/noxis/kwinrc
 	install -d $(DESTDIR)/etc/xdg/autostart

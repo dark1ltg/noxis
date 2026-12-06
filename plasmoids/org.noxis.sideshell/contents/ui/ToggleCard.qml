@@ -21,6 +21,29 @@ Rectangle {
     border.color: checked ? accent : Qt.rgba(1, 1, 1, 0.08)
     border.width: checked ? 1.5 : 1
 
+    Accessible.role: Accessible.CheckBox
+    Accessible.name: label.text
+    Accessible.checkable: true
+    Accessible.checked: card.checked
+    Accessible.onPressAction: {
+        if (card.enabled)
+            card.toggled(!card.checked)
+    }
+
+    focus: true
+    Keys.onSpacePressed: function (event) {
+        if (card.enabled) {
+            card.toggled(!card.checked)
+            event.accepted = true
+        }
+    }
+    Keys.onReturnPressed: function (event) {
+        if (card.enabled) {
+            card.toggled(!card.checked)
+            event.accepted = true
+        }
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.margins: Kirigami.Units.largeSpacing
@@ -48,6 +71,7 @@ Rectangle {
         onClicked: {
             // Do not assign checked here — that breaks Qt.binding() from parents.
             // Callers apply optimistic state in onToggled when unbound.
+            card.forceActiveFocus()
             card.toggled(!card.checked)
         }
     }

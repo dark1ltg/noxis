@@ -15,8 +15,12 @@ Item {
     property int _activeToken: 0
     property int _tokenSeq: 0
     // Orphaned timed-out sources: map source -> true. We must NOT disconnect
-    // an orphan if a newer job re-used the same command string.
+    // an orphan if a newer job re-used the same command string — instead
+    // reconnect after the orphan exits.
     property var _orphans: ({})
+    // When an orphan of this string is still connected, defer connectSource
+    // until the orphan exits (connectSource is a no-op on a live source).
+    property bool _awaitingOrphanReconnect: false
     readonly property bool idle: !_busy && _queue.length === 0
 
     Plasma5Support.DataSource {
@@ -27,9 +31,13 @@ Item {
             // Timed-out job finally exited.
             if (root._orphans[source] !== undefined) {
                 delete root._orphans[source]
-                // Only disconnect if no active job is using this same source string.
-                if (source !== root._activeCmd)
-                    disconnectSource(source)
+                disconnectSource(source)
+                // A newer logical job for the same string was waiting — start it now.
+                if (root._awaitingOrphanReconnect && source === root._activeCmd) {
+                    root._awaitingOrphanReconnect = false
+                    watchdog.restart()
+                    connectSource(source)
+                }
                 return
             }
             if (source !== root._activeCmd) {
@@ -48,11 +56,13 @@ Item {
             if (token !== root._activeToken) {
                 root._activeCmd = ""
                 root._busy = false
+                root._awaitingOrphanReconnect = false
                 root._pump()
                 return
             }
             root._activeCmd = ""
             root._busy = false
+            root._awaitingOrphanReconnect = false
             root.finished(source, code, out)
             root._pump()
         }
@@ -75,6 +85,7 @@ Item {
             root._activeCmd = ""
             root._busy = false
             root._activeToken = 0
+            root._awaitingOrphanReconnect = false
             root.finished(timedOut, 124, "")
             root._pump()
         }
@@ -94,6 +105,15 @@ Item {
         root._pump()
     }
 
+    function _sourceConnected(source) {
+        const list = executable.connectedSources
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i] === source)
+                return true
+        }
+        return false
+    }
+
     function _pump() {
         if (root._busy || root._queue.length === 0)
             return
@@ -101,10 +121,14 @@ Item {
         root._activeCmd = root._queue.shift()
         root._tokenSeq += 1
         root._activeToken = root._tokenSeq
+        root._awaitingOrphanReconnect = false
         watchdog.restart()
         // If an orphan of this same string still holds the DataSource connection,
-        // connectSource is a no-op / re-attach; when the orphan exits we must not
-        // disconnect while this job is active (see onNewData).
+        // connectSource is a no-op. Wait for orphan exit, then reconnect.
+        if (root._orphans[root._activeCmd] !== undefined && root._sourceConnected(root._activeCmd)) {
+            root._awaitingOrphanReconnect = true
+            return
+        }
         executable.connectSource(root._activeCmd)
     }
 
@@ -112,8 +136,10 @@ Item {
         watchdog.stop()
         root._queue = []
         root._orphans = ({})
-        if (root._activeCmd.length)
-            executable.disconnectSource(root._activeCmd)
+        root._awaitingOrphanReconnect = false
+        const sources = executable.connectedSources.slice()
+        for (let i = 0; i < sources.length; ++i)
+            executable.disconnectSource(sources[i])
         root._activeCmd = ""
         root._busy = false
         root._activeToken = 0

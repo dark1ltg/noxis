@@ -31,7 +31,22 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: Kirigami.Units.gridUnit * 2.4
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.expanded = !root.expanded
+            focus: true
+            Accessible.role: Accessible.Button
+            Accessible.name: root.title
+            Accessible.onPressAction: root.expanded = !root.expanded
+            Keys.onSpacePressed: function (event) {
+                root.expanded = !root.expanded
+                event.accepted = true
+            }
+            Keys.onReturnPressed: function (event) {
+                root.expanded = !root.expanded
+                event.accepted = true
+            }
+            onClicked: {
+                forceActiveFocus()
+                root.expanded = !root.expanded
+            }
 
             RowLayout {
                 anchors.fill: parent

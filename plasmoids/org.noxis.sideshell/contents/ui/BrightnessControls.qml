@@ -75,8 +75,8 @@ ColumnLayout {
                     }
                 }
                 PlasmaComponents3.Label {
-                    text: brightRow.maxBrightness > 0
-                          ? Math.round(100 * brightRow.brightness / brightRow.maxBrightness) + "%"
+                    text: brightSlider.to > 0
+                          ? Math.round(100 * brightSlider.value / brightSlider.to) + "%"
                           : "—"
                     color: root.accent
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5

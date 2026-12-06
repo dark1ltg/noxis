@@ -8,7 +8,8 @@ if [ "$1" = "configure" ]; then
       /etc/xdg/autostart/noxis-sideshell-dbus.desktop 0.2.14 noxis-look-and-feel -- "$@"
   fi
 
-  # Enable the hot-corner KWin script for new and existing users when missing.
+  # Enable the hot-corner KWin script when the key is missing.
+  # Do not force =true if the user already set it (respect deliberate disable).
   merge_plugin() {
     conf="$1"
     [ -n "$conf" ] || return 0
@@ -19,7 +20,6 @@ if [ "$1" = "configure" ]; then
       return 0
     fi
     if grep -q '^noxis-hotcornerEnabled=' "$conf" 2>/dev/null; then
-      sed -i 's/^noxis-hotcornerEnabled=.*/noxis-hotcornerEnabled=true/' "$conf"
       return 0
     fi
     if grep -q '^\[Plugins\]' "$conf" 2>/dev/null; then
@@ -30,8 +30,21 @@ if [ "$1" = "configure" ]; then
   }
 
   merge_plugin /usr/share/noxis/kwinrc
-  # Do not overwrite a full /etc/xdg/kwinrc; only skel for new users.
+  # Skel for new users (not a conffile).
   merge_plugin /etc/skel/.config/kwinrc
+
+  # Existing interactive users: enable when the key is missing.
+  if [ -d /home ]; then
+    for home in /home/*; do
+      [ -d "$home" ] || continue
+      # Skip non-user dirs
+      user="$(basename "$home")"
+      case "$user" in
+        lost+found|.* ) continue ;;
+      esac
+      merge_plugin "$home/.config/kwinrc"
+    done
+  fi
 fi
 
 #DEBHELPER#

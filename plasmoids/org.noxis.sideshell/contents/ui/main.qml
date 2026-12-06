@@ -337,6 +337,12 @@ PlasmoidItem {
             // Unload when idle past dockBodyWarm window — avoids a permanent second body
             // alongside the embeddedFull Loader while still keeping reopen snappy.
             active: root.shellOpen || root.dockBodyWarm
+            onLoaded: {
+                if (edgeDialog.visible && item) {
+                    edgeDialog.requestActivate()
+                    item.forceActiveFocus()
+                }
+            }
             sourceComponent: SideShellBody {
                 width: root.shellWidth
                 height: root.shellHeight

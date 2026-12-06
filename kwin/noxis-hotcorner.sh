@@ -5,12 +5,13 @@
 # plasmoid instance exists.
 set -e
 
-RUNTIME="${XDG_RUNTIME_DIR:-/tmp}"
+UID_NUM="$(id -u)"
+# Always UID-scope locks — never share /tmp/noxis across users.
+RUNTIME="${XDG_RUNTIME_DIR:-/tmp/noxis-$UID_NUM}"
 CMDDIR="$RUNTIME/noxis"
 LOCKFILE="$CMDDIR/sideshell.lock"
 FLOCKFILE="$CMDDIR/sideshell.flock"
 LOCKDIR="$CMDDIR/sideshell.lockdir"
-UID_NUM="$(id -u)"
 mkdir -p "$CMDDIR"
 
 # Millisecond timestamp compatible with both GNU date and uutils date (Ubuntu 26.04).
@@ -62,11 +63,6 @@ if command -v flock >/dev/null 2>&1; then
 else
   # Portable mutex via mkdir. Clear stale lockdirs older than 30s.
   if [ -d "$LOCKDIR" ]; then
-    # Best-effort stale recovery: if lockdir mtime is old, remove it.
-    if find "$LOCKDIR" -maxdepth 0 -mmin +0.5 >/dev/null 2>&1; then
-      # -mmin +0.5 may not work everywhere; fall back to age via find -mtime or force clear after 30s using stat
-      :
-    fi
     age=9999
     if age_s="$(stat -c %Y "$LOCKDIR" 2>/dev/null)"; then
       now_s="$(date +%s)"
@@ -88,6 +84,10 @@ check_debounce || exit 0
 close_windowed() {
   if pgrep -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then
     pkill -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' 2>/dev/null || true
+    # Only treat as closed if the process is actually gone.
+    if pgrep -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then
+      return 1
+    fi
     return 0
   fi
   return 1
@@ -133,16 +133,15 @@ for (var i = 0; i < ps.length && !hit; ++i) {
   esac
 fi
 
-# Release locks before spawning long-lived standalone launcher (exec replaces us).
-if [ "$HAVE_FLOCK" -eq 1 ]; then
-  exec 9>&- 2>/dev/null || true
-fi
-if [ "$HAVE_LOCKDIR" -eq 1 ]; then
-  trap - EXIT INT TERM HUP
-  release_lockdir
-fi
+# Keep the mutex while handing off to the launcher so concurrent toggles cannot
+# both pass pgrep and spawn duplicate plasmawindowed. Launch re-acquires the
+# same flock; releasing here would reopen the race window.
+# Export so launch knows hotcorner already holds fd 9 / lockdir.
+export NOXIS_SIDESHELL_LOCK_HELD=1
 
 if command -v noxis-sideshell-launch >/dev/null 2>&1; then
-  exec noxis-sideshell-launch
+  # Do not exec — keep flock fd open until launch returns; then exit.
+  noxis-sideshell-launch
+  exit $?
 fi
 exec plasmawindowed org.noxis.sideshell

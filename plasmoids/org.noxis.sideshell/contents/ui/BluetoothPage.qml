@@ -14,6 +14,8 @@ ColumnLayout {
     property var pairedDevices: []
     property string statusText: i18n("Checking…")
     property string actionError: ""
+    property int connectedRefreshGen: 0
+    property int btRetryCount: 0
     readonly property bool fillsViewport: true
     readonly property color accent: "#2ecfff"
 
@@ -21,6 +23,15 @@ ColumnLayout {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
             if (cmd === "LC_ALL=C timeout 3 bluetoothctl show") {
+                if (exitCode === 124) {
+                    // Timeout — keep prior adapter state; retry like Home.
+                    if (root.btRetryCount < 3) {
+                        root.btRetryCount += 1
+                        btRetry.restart()
+                    }
+                    return
+                }
+                root.btRetryCount = 0
                 root.syncing = true
                 if (exitCode === 0 && (stdout || "").indexOf("No default controller") === -1 && (stdout || "").trim().length > 0) {
                     root.adapterAvailable = true
@@ -36,6 +47,10 @@ ColumnLayout {
             } else if (cmd === "LC_ALL=C timeout 3 bluetoothctl devices Paired") {
                 if (!root.adapterAvailable)
                     return
+                if (exitCode === 124) {
+                    btRetry.restart()
+                    return
+                }
                 if (exitCode !== 0) {
                     root.statusText = i18n("Unable to list paired devices.")
                     root.pairedDevices = []
@@ -49,30 +64,43 @@ ColumnLayout {
                         if (m)
                             devices.push({ address: m[1], name: m[2] || m[1], connected: false })
                     }
+                    // Preserve known connected flags when rebuilding from Paired list.
+                    for (let j = 0; j < devices.length; ++j) {
+                        for (let k = 0; k < root.pairedDevices.length; ++k) {
+                            if (root.pairedDevices[k].address === devices[j].address) {
+                                devices[j].connected = !!root.pairedDevices[k].connected
+                                break
+                            }
+                        }
+                    }
                     root.pairedDevices = devices
                     if (!devices.length)
                         root.statusText = i18n("No paired devices.")
                     else
-                        exec.run("LC_ALL=C timeout 5 bluetoothctl info")
+                        root.scheduleConnectedRefresh()
                 }
-            } else if (cmd === "LC_ALL=C timeout 5 bluetoothctl info") {
-                // Mark connected devices from the default-device info dump is weak;
-                // refresh per-address below is better — parse Connected lines if present.
             } else if (cmd.indexOf("bluetoothctl info ") !== -1) {
                 const addrMatch = cmd.match(/bluetoothctl info ([0-9A-Fa-f:]+)/)
                 if (!addrMatch)
                     return
                 const addr = addrMatch[1]
                 const connected = exitCode === 0 && (stdout || "").indexOf("Connected: yes") !== -1
+                // Replace one entry for ListView refresh. Do NOT call
+                // scheduleConnectedRefresh from here (that was the storm).
                 const next = []
+                let changed = false
                 for (let i = 0; i < root.pairedDevices.length; ++i) {
                     const d = root.pairedDevices[i]
-                    if (d.address === addr)
+                    if (d.address === addr) {
+                        if (d.connected !== connected)
+                            changed = true
                         next.push({ address: d.address, name: d.name, connected: connected })
-                    else
+                    } else {
                         next.push(d)
+                    }
                 }
-                root.pairedDevices = next
+                if (changed)
+                    root.pairedDevices = next
             } else if (cmd.indexOf("bluetoothctl connect ") !== -1
                        || cmd.indexOf("bluetoothctl disconnect ") !== -1) {
                 if (exitCode !== 0)
@@ -95,9 +123,29 @@ ColumnLayout {
         onTriggered: root.refresh()
     }
 
+    Timer {
+        id: btRetry
+        interval: 1500
+        repeat: false
+        onTriggered: {
+            if (root.panelActive)
+                exec.run("LC_ALL=C timeout 3 bluetoothctl show")
+        }
+    }
+
     function refresh() {
         exec.run("LC_ALL=C timeout 3 bluetoothctl show")
         exec.run("LC_ALL=C timeout 3 bluetoothctl devices Paired")
+    }
+
+    function scheduleConnectedRefresh() {
+        root.connectedRefreshGen += 1
+        const gen = root.connectedRefreshGen
+        Qt.callLater(function () {
+            if (gen !== root.connectedRefreshGen)
+                return
+            root.refreshConnectedStates()
+        })
     }
 
     function refreshConnectedStates() {
@@ -124,10 +172,6 @@ ColumnLayout {
     Component.onCompleted: if (root.panelActive) refresh()
     onPanelActiveChanged: if (root.panelActive) refresh()
     onVisibleChanged: if (visible && root.panelActive) refresh()
-    onPairedDevicesChanged: {
-        if (root.pairedDevices.length)
-            Qt.callLater(root.refreshConnectedStates)
-    }
 
     RowLayout {
         Layout.fillWidth: true

@@ -36,8 +36,32 @@ Item {
     signal requestForeignFocus()
 
     focus: true
-    Keys.onEscapePressed: function (event) {
+
+    function handleEscape() {
+        if (!body.panelActive)
+            return
+        const page = pageLoader.item
+        // Cancel in-page prompts before closing the Dock.
+        if (page) {
+            if ("forgetOpen" in page && page.forgetOpen && typeof page.cancelForget === "function") {
+                page.cancelForget()
+                return
+            }
+            if ("passwordKey" in page && page.passwordKey && page.passwordKey.length
+                    && typeof page.clearPasswordPrompt === "function") {
+                page.clearPasswordPrompt()
+                return
+            }
+        }
         body.closeRequested()
+    }
+
+    Keys.onEscapePressed: function (event) {
+        if (!body.panelActive) {
+            event.accepted = false
+            return
+        }
+        body.handleEscape()
         event.accepted = true
     }
 
@@ -45,7 +69,7 @@ Item {
         sequences: [StandardKey.Cancel]
         // Only while the shell is the active panel surface — never when hidden.
         enabled: body.panelActive
-        onActivated: body.closeRequested()
+        onActivated: body.handleEscape()
     }
 
     onPanelActiveChanged: {
