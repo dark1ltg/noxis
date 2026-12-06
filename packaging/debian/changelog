@@ -13,6 +13,9 @@ noxis-desktop (0.2.8) resolute; urgency=medium
   * Network page follow-up: do not wipe a typed password on delegate recycle
     or re-click, avoid SSID-name key collisions, set delayModelUpdates from
     the proxy row when known, and keep the Airplane switch binding in sync.
+  * Network page: clear password prompt when search filters the network away,
+    and clear delayModelUpdates via the source NetworkModel when the proxy
+    row is gone so scanning cannot freeze.
 
  -- Noxis <noxis@localhost>  Sun, 06 Dec 2026 12:20:00 +0000
 

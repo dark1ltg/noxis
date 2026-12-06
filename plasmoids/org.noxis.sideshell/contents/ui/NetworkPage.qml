@@ -106,6 +106,8 @@ ColumnLayout {
     }
 
     function requestScanIfAllowed() {
+        if (!availableDevices.wirelessDeviceAvailable)
+            return
         if (PlasmaNM.Configuration.airplaneModeEnabled)
             return
         if (!enabledConnections.wirelessEnabled)
@@ -144,34 +146,52 @@ ColumnLayout {
             || sec === PlasmaNM.Enums.SAE
     }
 
-    function findProxyRowByKey(key) {
-        if (!key)
+    function findRowByKeyInModel(modelObj, key) {
+        if (!key || !modelObj)
             return -1
-        const count = appletProxyModel.rowCount()
+        const count = modelObj.rowCount()
         for (let i = 0; i < count; ++i) {
-            const idx = appletProxyModel.index(i, 0)
-            const specific = String(appletProxyModel.data(idx, PlasmaNM.NetworkModel.SpecificPathRole) || "")
-            const path = String(appletProxyModel.data(idx, PlasmaNM.NetworkModel.ConnectionPathRole) || "")
+            const idx = modelObj.index(i, 0)
+            const specific = String(modelObj.data(idx, PlasmaNM.NetworkModel.SpecificPathRole) || "")
+            const path = String(modelObj.data(idx, PlasmaNM.NetworkModel.ConnectionPathRole) || "")
             if (specific === key || path === key)
                 return i
         }
         return -1
     }
 
-    function setDelayUpdatesAtRow(row, delay) {
+    function findProxyRowByKey(key) {
+        return root.findRowByKeyInModel(appletProxyModel, key)
+    }
+
+    function setDelayUpdatesAtProxyRow(row, delay) {
         if (row === undefined || row === null || row < 0)
-            return
+            return false
         if (row >= appletProxyModel.rowCount())
-            return
+            return false
         appletProxyModel.setData(
             appletProxyModel.index(row, 0),
             delay,
             PlasmaNM.NetworkModel.DelayModelUpdatesRole
         )
+        return true
     }
 
+    // Must be able to clear delay even when search filters the row out of the proxy,
+    // otherwise connectionModel.delayModelUpdates sticks true and scanning freezes.
     function setDelayUpdatesForKey(key, delay) {
-        root.setDelayUpdatesAtRow(root.findProxyRowByKey(key), delay)
+        if (!key)
+            return
+        if (root.setDelayUpdatesAtProxyRow(root.findProxyRowByKey(key), delay))
+            return
+        const sourceRow = root.findRowByKeyInModel(connectionModel, key)
+        if (sourceRow < 0)
+            return
+        connectionModel.setData(
+            connectionModel.index(sourceRow, 0),
+            delay,
+            PlasmaNM.NetworkModel.DelayModelUpdatesRole
+        )
     }
 
     function clearPasswordPrompt() {
@@ -179,6 +199,16 @@ ColumnLayout {
             root.setDelayUpdatesForKey(root.passwordKey, false)
         root.passwordKey = ""
         root.passwordDraft = ""
+    }
+
+    // If the prompted network disappears from the visible list (search filter,
+    // disconnect, etc.), drop the prompt so Cancel is not stranded off-screen
+    // and delayModelUpdates cannot leak.
+    function ensurePasswordPromptVisible() {
+        if (!root.passwordKey)
+            return
+        if (root.findProxyRowByKey(root.passwordKey) < 0)
+            root.clearPasswordPrompt()
     }
 
     function connectOrPrompt(model, proxyRow) {
@@ -199,7 +229,7 @@ ColumnLayout {
             root.passwordKey = key
             root.passwordDraft = ""
             if (proxyRow !== undefined && proxyRow !== null && proxyRow >= 0)
-                root.setDelayUpdatesAtRow(proxyRow, true)
+                root.setDelayUpdatesAtProxyRow(proxyRow, true)
             else
                 root.setDelayUpdatesForKey(key, true)
             return
@@ -284,7 +314,17 @@ ColumnLayout {
         id: searchField
         Layout.fillWidth: true
         placeholderText: i18n("Search networks…")
-        onTextChanged: appletProxyModel.setFilterFixedString(text)
+        onTextChanged: {
+            appletProxyModel.setFilterFixedString(text)
+            root.ensurePasswordPromptVisible()
+        }
+    }
+
+    Connections {
+        target: appletProxyModel
+        function onRowsRemoved() { root.ensurePasswordPromptVisible() }
+        function onModelReset() { root.ensurePasswordPromptVisible() }
+        function onLayoutChanged() { root.ensurePasswordPromptVisible() }
     }
 
     Rectangle {
