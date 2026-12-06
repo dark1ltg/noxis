@@ -68,7 +68,7 @@ The Side Shell intentionally refuses to reimplement all of KDE System Settings. 
 | Tier | Where it lives | What it covers |
 |------|----------------|----------------|
 | **Home (Raven glanceables)** | Top rail icon | Clock & date, live Sound & Brightness sliders, quick toggles (**Do Not Disturb**, **Night Light**, **Bluetooth**), active notification feed |
-| **Good (complete in-rail)** | Dedicated rail pages | **Sound** (volume, mic, devices), **Network** (Wi-Fi/Ethernet status & scan), **Bluetooth**, **Power** (battery readout & power profiles), **Appearance** (installed Breeze themes & wallpapers), **Display** (brightness & quick display settings), **About** |
+| **Good (complete in-rail)** | Dedicated rail pages | **Sound** (volume, mic, devices), **Network** (PlasmaNM scan/select/connect; VPN & full editor via Advanced), **Bluetooth**, **Power** (battery readout & power profiles), **Appearance** (installed Breeze themes & wallpapers), **Display** (brightness & quick display settings), **About** |
 | **Limited (essentials + handoff)** | Focused rail page + KCM button | **Keyboard** & quick layout/input actions with direct handoff to the relevant KCM |
 | **Handoff (full Plasma power)** | Single **Advanced Settings** button | User accounts, firewall/security, accessibility, SDDM login, startup services, "Get New Themes/Wallpapers", and deep KWin tuning — opens stock **Plasma System Settings** directly |
 

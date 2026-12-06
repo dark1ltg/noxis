@@ -48,7 +48,7 @@ Section: kde
 Priority: optional
 Architecture: all
 Maintainer: Noxis <noxis@localhost>
-Depends: plasma-workspace, qml6-module-org-kde-plasma-plasma5support, qml6-module-org-kde-kirigami | qml-module-org-kde-kirigami2, qdbus-qt6, libkf6config-bin, libglib2.0-bin, python3
+Depends: plasma-workspace, plasma-nm, qml6-module-org-kde-plasma-plasma5support, qml6-module-org-kde-kirigami | qml-module-org-kde-kirigami2, qdbus-qt6, libkf6config-bin, libglib2.0-bin, python3
 Recommends: pulseaudio-utils, network-manager, bluez, power-profiles-daemon
 Breaks: noxis-look-and-feel (<< 0.2.6)
 Replaces: noxis-look-and-feel (<< 0.2.6)
