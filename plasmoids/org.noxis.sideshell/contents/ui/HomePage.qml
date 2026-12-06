@@ -34,6 +34,15 @@ ColumnLayout {
         id: wifiDevices
     }
 
+    Connections {
+        target: PlasmaNM.Configuration
+        function onAirplaneModeEnabledChanged() {
+            wifiCard.checked = Qt.binding(() =>
+                root.wifiAdministrativelyEnabled && wifiEnabled.wirelessEnabled
+            )
+        }
+    }
+
     function scheduleStatusCheck(cmd) {
         if (root.pendingRefreshCmds.indexOf(cmd) === -1)
             root.pendingRefreshCmds.push(cmd)
