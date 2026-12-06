@@ -25,6 +25,10 @@ ColumnLayout {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
             if (cmd === "noxis-cc-helpers power-status") {
+                if (exitCode !== 0) {
+                    root.batteryText = i18n("Could not read battery status.")
+                    return
+                }
                 const out = (stdout || "").trim()
                 root.batteryText = out.length ? out : i18n("No battery info")
             } else if (cmd === "LC_ALL=C powerprofilesctl get") {
@@ -70,6 +74,7 @@ ColumnLayout {
 
     function refresh() {
         root.profileError = ""
+        root.profilesLoaded = false
         exec.run("noxis-cc-helpers power-status")
         exec.run("LC_ALL=C powerprofilesctl list")
         exec.run("LC_ALL=C powerprofilesctl get")
@@ -147,6 +152,7 @@ ColumnLayout {
                     cursorShape: root.profilesAvailable ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onClicked: {
                         root.profileError = ""
+                        root.activeProfile = profileId
                         exec.run("LC_ALL=C powerprofilesctl set " + profileId)
                     }
                 }

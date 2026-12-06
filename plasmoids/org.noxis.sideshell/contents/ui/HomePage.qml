@@ -40,6 +40,8 @@ ColumnLayout {
                     root.volumeSyncing = true
                     muteBox.checked = stdout.toLowerCase().indexOf("yes") !== -1
                     root.volumeSyncing = false
+                } else if (exitCode !== 124) {
+                    root.volumeError = i18n("Could not read mute state.")
                 }
             } else if (cmd.indexOf("pactl set-sink-volume") !== -1) {
                 if (exitCode !== 0) {
@@ -123,9 +125,11 @@ ColumnLayout {
             } else if (cmd === "noxis-cc-helpers night-light-status") {
                 if (exitCode === 0)
                     nightLightCard.checked = (stdout || "").trim() === "on"
+                else
+                    nightLightCard.checked = false
             } else if (cmd.indexOf("noxis-cc-helpers night-light ") === 0) {
-                if (exitCode !== 0)
-                    exec.run("noxis-cc-helpers night-light-status")
+                // Always re-read status so a failed set cannot leave optimistic checked.
+                exec.run("noxis-cc-helpers night-light-status")
             } else if (cmd === "LC_ALL=C timeout 3 bluetoothctl show") {
                 if (exitCode === 0 && (stdout || "").indexOf("No default controller") === -1) {
                     btCard.enabled = true
@@ -271,6 +275,7 @@ ColumnLayout {
         Loader {
             id: homeBrightnessLoader
             Layout.fillWidth: true
+            active: root.panelActive
             source: Qt.resolvedUrl("BrightnessControls.qml")
             onLoaded: {
                 if (item) {

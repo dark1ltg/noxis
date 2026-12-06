@@ -9,12 +9,26 @@ remove_managed() {
   done
 }
 
+undivert_one() {
+  f="$1"
+  # If our managed copy is still present, remove it first so --rename can restore.
+  if [ -f "$f" ] && head -n1 "$f" 2>/dev/null | grep -q '^# Managed by noxis-look-and-feel$'; then
+    rm -f "$f"
+  fi
+  if [ -e "$f" ]; then
+    # User/local file in the way — drop the divert without renaming over it.
+    dpkg-divert --package noxis-look-and-feel --remove --divert "${f}.kubuntu" "$f" || true
+  else
+    dpkg-divert --package noxis-look-and-feel --remove --rename \
+      --divert "${f}.kubuntu" "$f" || true
+  fi
+}
+
 case "$1" in
   remove|abort-install|disappear)
     remove_managed
     for f in /etc/xdg/kcm-about-distrorc /etc/xdg/kicker-extra-favoritesrc; do
-      dpkg-divert --package noxis-look-and-feel --remove --rename \
-        --divert "${f}.kubuntu" "$f" || true
+      undivert_one "$f"
     done
     if command -v update-alternatives >/dev/null 2>&1; then
       update-alternatives --remove default.plymouth \

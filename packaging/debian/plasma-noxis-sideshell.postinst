@@ -12,37 +12,52 @@ if [ "$1" = "configure" ]; then
   # Do not force =true if the user already set it (respect deliberate disable).
   merge_plugin() {
     conf="$1"
+    owner_home="$2"
     [ -n "$conf" ] || return 0
     dir="$(dirname "$conf")"
-    mkdir -p "$dir"
+    created_dir=0
+    created_file=0
+    if [ ! -d "$dir" ]; then
+      mkdir -p "$dir"
+      created_dir=1
+    fi
     if [ ! -f "$conf" ]; then
       printf '%s\n' '[Plugins]' 'noxis-hotcornerEnabled=true' > "$conf"
-      return 0
-    fi
-    if grep -q '^noxis-hotcornerEnabled=' "$conf" 2>/dev/null; then
-      return 0
-    fi
-    if grep -q '^\[Plugins\]' "$conf" 2>/dev/null; then
+      created_file=1
+    elif grep -q '^noxis-hotcornerEnabled=' "$conf" 2>/dev/null; then
+      :
+    elif grep -q '^\[Plugins\]' "$conf" 2>/dev/null; then
       sed -i '/^\[Plugins\]/a noxis-hotcornerEnabled=true' "$conf"
     else
       printf '\n[Plugins]\nnoxis-hotcornerEnabled=true\n' >> "$conf"
     fi
+    # Never leave root-owned ~/.config behind for interactive users.
+    if [ -n "$owner_home" ] && [ -d "$owner_home" ]; then
+      if [ "$created_dir" -eq 1 ] || [ "$created_file" -eq 1 ]; then
+        chown -R --reference="$owner_home" "$owner_home/.config" 2>/dev/null || true
+      elif [ -f "$conf" ]; then
+        # Edited existing file — ensure ownership matches home if somehow root-owned.
+        conf_uid="$(stat -c %u "$conf" 2>/dev/null || echo)"
+        home_uid="$(stat -c %u "$owner_home" 2>/dev/null || echo)"
+        if [ -n "$conf_uid" ] && [ -n "$home_uid" ] && [ "$conf_uid" != "$home_uid" ]; then
+          chown --reference="$owner_home" "$conf" 2>/dev/null || true
+        fi
+      fi
+    fi
   }
 
-  merge_plugin /usr/share/noxis/kwinrc
-  # Skel for new users (not a conffile).
-  merge_plugin /etc/skel/.config/kwinrc
+  # Skel for new users (not a conffile). Leave /usr/share/noxis/kwinrc to LAF.
+  merge_plugin /etc/skel/.config/kwinrc ""
 
   # Existing interactive users: enable when the key is missing.
   if [ -d /home ]; then
     for home in /home/*; do
       [ -d "$home" ] || continue
-      # Skip non-user dirs
       user="$(basename "$home")"
       case "$user" in
         lost+found|.* ) continue ;;
       esac
-      merge_plugin "$home/.config/kwinrc"
+      merge_plugin "$home/.config/kwinrc" "$home"
     done
   fi
 fi

@@ -12,7 +12,25 @@ CMDDIR="$RUNTIME/noxis"
 LOCKFILE="$CMDDIR/sideshell.lock"
 FLOCKFILE="$CMDDIR/sideshell.flock"
 LOCKDIR="$CMDDIR/sideshell.lockdir"
-mkdir -p "$CMDDIR"
+
+ensure_cmddir() {
+  if [ ! -d "$CMDDIR" ]; then
+    mkdir -m 700 -p "$CMDDIR" 2>/dev/null || mkdir -p "$CMDDIR"
+  fi
+  # When falling back to sticky /tmp, refuse a pre-created foreign-owned dir.
+  case "$RUNTIME" in
+    /tmp/noxis-*)
+      owner="$(stat -c %u "$RUNTIME" 2>/dev/null || echo)"
+      if [ -n "$owner" ] && [ "$owner" != "$UID_NUM" ]; then
+        echo "noxis-hotcorner: refusing foreign-owned $RUNTIME" >&2
+        exit 1
+      fi
+      chmod 700 "$RUNTIME" 2>/dev/null || true
+      ;;
+  esac
+  chmod 700 "$CMDDIR" 2>/dev/null || true
+}
+ensure_cmddir
 
 # Millisecond timestamp compatible with both GNU date and uutils date (Ubuntu 26.04).
 now_ms() {
@@ -52,10 +70,26 @@ release_lockdir() {
   rmdir "$LOCKDIR" 2>/dev/null || true
 }
 
+release_all_locks() {
+  if [ "${HAVE_FLOCK:-0}" -eq 1 ]; then
+    exec 9>&- 2>/dev/null || true
+    HAVE_FLOCK=0
+  fi
+  if [ "${HAVE_LOCKDIR:-0}" -eq 1 ]; then
+    release_lockdir
+    HAVE_LOCKDIR=0
+  fi
+}
+
 # Hold the lock across the entire toggle/launch decision so concurrent triggers
 # cannot race and spawn duplicate plasmawindowed instances.
 HAVE_FLOCK=0
 HAVE_LOCKDIR=0
+# Unlock on EXIT only; INT/TERM/HUP must exit so EXIT runs (dash continues otherwise).
+trap release_all_locks EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
 if command -v flock >/dev/null 2>&1; then
   exec 9>"$FLOCKFILE"
   flock -n 9 || exit 0
@@ -76,21 +110,26 @@ else
     exit 0
   fi
   HAVE_LOCKDIR=1
-  trap release_lockdir EXIT INT TERM HUP
 fi
 
 check_debounce || exit 0
 
 close_windowed() {
-  if pgrep -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then
-    pkill -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' 2>/dev/null || true
-    # Only treat as closed if the process is actually gone.
-    if pgrep -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then
-      return 1
-    fi
-    return 0
+  if ! pgrep -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then
+    return 1
   fi
-  return 1
+  pkill -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' 2>/dev/null || true
+  # Wait briefly for the process to actually die before declaring closed.
+  i=0
+  while [ "$i" -lt 10 ]; do
+    if ! pgrep -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then
+      return 0
+    fi
+    i=$((i + 1))
+    sleep 0.05 2>/dev/null || sleep 1
+  done
+  # Still alive — do not fall through to toggle/launch.
+  return 0
 }
 
 # A standalone window is open: close it and do not also toggle the panel.
@@ -134,14 +173,17 @@ for (var i = 0; i < ps.length && !hit; ++i) {
 fi
 
 # Keep the mutex while handing off to the launcher so concurrent toggles cannot
-# both pass pgrep and spawn duplicate plasmawindowed. Launch re-acquires the
-# same flock; releasing here would reopen the race window.
-# Export so launch knows hotcorner already holds fd 9 / lockdir.
+# both pass pgrep and spawn duplicate plasmawindowed.
 export NOXIS_SIDESHELL_LOCK_HELD=1
 
 if command -v noxis-sideshell-launch >/dev/null 2>&1; then
-  # Do not exec — keep flock fd open until launch returns; then exit.
+  # Do not exec — keep flock fd open until launch returns; then EXIT releases.
   noxis-sideshell-launch
   exit $?
 fi
+
+# No launcher: release locks before exec so plasmawindowed does not inherit
+# flock fd 9 for the window lifetime (that blocked all later toggles).
+release_all_locks
+trap - EXIT INT TERM HUP
 exec plasmawindowed org.noxis.sideshell

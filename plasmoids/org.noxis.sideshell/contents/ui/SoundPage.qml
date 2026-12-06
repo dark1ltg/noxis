@@ -20,12 +20,14 @@ ColumnLayout {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
             if (exitCode !== 0) {
-                if (cmd.indexOf("pactl get-sink-") !== -1
-                        || cmd.indexOf("mic-get-") !== -1
-                        || cmd.indexOf("pactl set-") !== -1
-                        || cmd.indexOf("mic-set-") !== -1) {
+                const isGet = cmd.indexOf("pactl get-sink-") !== -1 || cmd.indexOf("mic-get-") !== -1
+                const isSet = cmd.indexOf("pactl set-") !== -1 || cmd.indexOf("mic-set-") !== -1
+                // Poll/get timeouts (124) are transient — do not sticky-error the UI.
+                if (isGet && exitCode === 124)
+                    return
+                if (isGet || isSet) {
                     root.audioError = i18n("Audio command failed (exited %1).", exitCode)
-                    if (cmd.indexOf("set-") !== -1)
+                    if (isSet)
                         Qt.callLater(root.refresh)
                 }
                 return

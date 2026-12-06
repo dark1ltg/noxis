@@ -46,20 +46,15 @@ ColumnLayout {
         id: handler
 
         onConnectionActivationFailed: function (connectionPath, message) {
-            // While a password prompt is open, always surface the failure (NM often
-            // reports a Settings ConnectionPath that differs from SpecificPath).
-            // Otherwise require a path match against lastActivationPath / prompt.
+            // While prompting, always surface (NM path may differ from SpecificPath).
+            // Otherwise require exact equality with lastActivationPath — no substring.
             const path = String(connectionPath || "")
             const prompt = root.passwordKey
             const last = root.lastActivationPath
             if (!prompt.length && !last.length)
                 return
             if (!prompt.length) {
-                const matches = path.length === 0
-                    || path === last
-                    || last.indexOf(path) !== -1
-                    || path.indexOf(last) !== -1
-                if (!matches)
+                if (path.length === 0 || path !== last)
                     return
             }
             activationError.text = message && message.length
@@ -298,6 +293,7 @@ ColumnLayout {
         root.clearAllDelayFlags()
         root.passwordKey = ""
         root.passwordDraft = ""
+        root.lastActivationPath = ""
         activationError.visible = false
         activationError.text = ""
     }
@@ -309,9 +305,17 @@ ColumnLayout {
         if (!root.passwordKey)
             return
         // Do not clear just because search hid the row — only if the network
-        // disappeared from the underlying model entirely.
+        // disappeared from the underlying model entirely. Top-level prompt bar
+        // stays usable while search filters the list.
         if (root.findRowByKeyInModel(connectionModel, root.passwordKey) < 0)
             root.clearPasswordPrompt()
+    }
+
+    function isEnterpriseSecurity(model) {
+        const sec = model.SecurityType
+        return sec === PlasmaNM.Enums.WpaEap || sec === PlasmaNM.Enums.Wpa2Eap
+            || sec === PlasmaNM.Enums.Wpa3SuiteB192 || sec === PlasmaNM.Enums.Leap
+            || sec === PlasmaNM.Enums.DynamicWep
     }
 
     function connectOrPrompt(model, proxyRow) {
@@ -343,15 +347,12 @@ ColumnLayout {
         }
         root.clearPasswordPrompt()
         root.lastActivationPath = model.ConnectionPath || model.SpecificPath || ""
-        // Secret agent / portal may steal Dock focus mid-join.
-        root.notifyForeignFocus()
         if (!model.Uuid) {
-            const sec = model.SecurityType
-            if (sec === PlasmaNM.Enums.WpaEap || sec === PlasmaNM.Enums.Wpa2Eap
-                    || sec === PlasmaNM.Enums.Wpa3SuiteB192 || sec === PlasmaNM.Enums.Leap
-                    || sec === PlasmaNM.Enums.DynamicWep) {
+            if (root.isEnterpriseSecurity(model)) {
                 activationError.text = i18n("This network needs enterprise login. Continue in the system password prompt, or use Advanced settings.")
                 activationError.visible = true
+                // Secret agent may steal Dock focus — only arm for EAP / portal.
+                root.notifyForeignFocus()
             }
             handler.addAndActivateConnection(model.DevicePath, model.SpecificPath)
         } else {
@@ -368,7 +369,7 @@ ColumnLayout {
         activationError.text = ""
         const key = root.networkKey(model)
         root.lastActivationPath = model.ConnectionPath || model.SpecificPath || key
-        root.notifyForeignFocus()
+        // Inline PSK stays in-Dock; do not arm foreign focus (kills click-away).
         handler.addAndActivateConnection(model.DevicePath, model.SpecificPath, value)
         // Keep the prompt/delay until success (model leaves Deactivated) or
         // connectionActivationFailed — so a wrong password can be retried.
@@ -521,8 +522,48 @@ ColumnLayout {
                 return
             const idx = connectionModel.index(row, 0)
             const state = connectionModel.data(idx, PlasmaNM.NetworkModel.ConnectionStateRole)
-            if (state === PlasmaNM.Enums.Activated)
+            if (state === PlasmaNM.Enums.Activated) {
                 root.clearPasswordPrompt()
+                root.lastActivationPath = ""
+            }
+        }
+    }
+
+    // Top-level password bar so search cannot hide Cancel/Join with the row.
+    RowLayout {
+        visible: root.passwordKey.length > 0
+        Layout.fillWidth: true
+        spacing: Kirigami.Units.smallSpacing
+
+        PlasmaExtras.PasswordField {
+            id: topPasswordField
+            Layout.fillWidth: true
+            placeholderText: i18n("Password")
+            text: root.passwordDraft
+            onTextChanged: root.passwordDraft = text
+            onAccepted: {
+                const row = root.findRowByKeyInModel(connectionModel, root.passwordKey)
+                if (row < 0 || !acceptableInput)
+                    return
+                const idx = connectionModel.index(row, 0)
+                // Reconstruct a minimal model object for submitPassword.
+                const model = {
+                    DevicePath: connectionModel.data(idx, PlasmaNM.NetworkModel.DevicePathRole),
+                    SpecificPath: connectionModel.data(idx, PlasmaNM.NetworkModel.SpecificPathRole),
+                    ConnectionPath: connectionModel.data(idx, PlasmaNM.NetworkModel.ConnectionPathRole),
+                    SecurityType: connectionModel.data(idx, PlasmaNM.NetworkModel.SecurityTypeRole)
+                }
+                root.submitPassword(model, text)
+            }
+        }
+        PlasmaComponents3.Button {
+            text: i18n("Join")
+            enabled: topPasswordField.acceptableInput && root.passwordDraft.length > 0
+            onClicked: topPasswordField.accepted()
+        }
+        PlasmaComponents3.Button {
+            text: i18n("Cancel")
+            onClicked: root.clearPasswordPrompt()
         }
     }
 

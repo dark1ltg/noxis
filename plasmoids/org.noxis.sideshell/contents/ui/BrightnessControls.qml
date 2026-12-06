@@ -46,8 +46,8 @@ ColumnLayout {
 
                 function syncSlider() {
                     brightSlider.syncing = true
-                    brightSlider.to = Math.max(1, brightRow.maxBrightness)
-                    brightSlider.value = Math.min(Math.max(1, brightRow.brightness), brightSlider.to)
+                    brightSlider.to = Math.max(0, brightRow.maxBrightness)
+                    brightSlider.value = Math.min(Math.max(0, brightRow.brightness), brightSlider.to)
                     brightSlider.syncing = false
                 }
 
@@ -66,8 +66,8 @@ ColumnLayout {
                 PlasmaComponents3.Slider {
                     id: brightSlider
                     Layout.fillWidth: true
-                    from: 1
-                    to: Math.max(1, brightRow.maxBrightness)
+                    from: 0
+                    to: Math.max(0, brightRow.maxBrightness)
                     property bool syncing: false
                     onMoved: {
                         if (!syncing)

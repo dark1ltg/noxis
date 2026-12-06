@@ -109,6 +109,7 @@ PlasmoidItem {
 
     function clearForeignFocus() {
         root.allowForeignFocus = false
+        foreignFocusTimer.stop()
         if (!root.embeddedFull)
             edgeDialog.hideOnWindowDeactivate = true
     }
@@ -119,6 +120,15 @@ PlasmoidItem {
         interval: 120000
         repeat: false
         onTriggered: root.clearForeignFocus()
+    }
+
+    // When the Dock regains focus after a foreign prompt, restore click-away dismiss.
+    Connections {
+        target: edgeDialog
+        function onActiveChanged() {
+            if (edgeDialog.active && root.allowForeignFocus)
+                root.clearForeignFocus()
+        }
     }
 
     property double lastHideMs: 0
@@ -334,9 +344,10 @@ PlasmoidItem {
             id: dockBodyLoader
             width: root.shellWidth
             height: root.shellHeight
-            // Unload when idle past dockBodyWarm window — avoids a permanent second body
-            // alongside the embeddedFull Loader while still keeping reopen snappy.
-            active: root.shellOpen || root.dockBodyWarm
+            // Never mount the Dock body in plasmawindowed/desktop planar mode —
+            // fullRepresentation already owns the live SideShellBody there.
+            // Unload when idle past dockBodyWarm window so reopen stays snappy.
+            active: !root.embeddedFull && (root.shellOpen || root.dockBodyWarm)
             onLoaded: {
                 if (edgeDialog.visible && item) {
                     edgeDialog.requestActivate()

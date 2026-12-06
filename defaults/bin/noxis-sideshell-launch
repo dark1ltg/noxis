@@ -6,7 +6,24 @@ RUNTIME="${XDG_RUNTIME_DIR:-/tmp/noxis-$UID_NUM}"
 CMDDIR="$RUNTIME/noxis"
 FLOCKFILE="$CMDDIR/sideshell.flock"
 LOCKDIR="$CMDDIR/sideshell.lockdir"
-mkdir -p "$CMDDIR"
+
+ensure_cmddir() {
+  if [ ! -d "$CMDDIR" ]; then
+    mkdir -m 700 -p "$CMDDIR" 2>/dev/null || mkdir -p "$CMDDIR"
+  fi
+  case "$RUNTIME" in
+    /tmp/noxis-*)
+      owner="$(stat -c %u "$RUNTIME" 2>/dev/null || echo)"
+      if [ -n "$owner" ] && [ "$owner" != "$UID_NUM" ]; then
+        echo "noxis-sideshell-launch: refusing foreign-owned $RUNTIME" >&2
+        exit 1
+      fi
+      chmod 700 "$RUNTIME" 2>/dev/null || true
+      ;;
+  esac
+  chmod 700 "$CMDDIR" 2>/dev/null || true
+}
+ensure_cmddir
 
 # Share hotcorner's mutex so concurrent Toggle/desktop starts cannot double-spawn.
 HAVE_FLOCK=0
@@ -14,6 +31,20 @@ HAVE_LOCKDIR=0
 release_lockdir() {
   rmdir "$LOCKDIR" 2>/dev/null || true
 }
+release_all_locks() {
+  if [ "$HAVE_FLOCK" -eq 1 ]; then
+    exec 9>&- 2>/dev/null || true
+    HAVE_FLOCK=0
+  fi
+  if [ "$HAVE_LOCKDIR" -eq 1 ]; then
+    release_lockdir
+    HAVE_LOCKDIR=0
+  fi
+}
+trap release_all_locks EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
 if [ "${NOXIS_SIDESHELL_LOCK_HELD:-0}" != "1" ]; then
   if command -v flock >/dev/null 2>&1; then
     exec 9>"$FLOCKFILE"
@@ -34,7 +65,6 @@ if [ "${NOXIS_SIDESHELL_LOCK_HELD:-0}" != "1" ]; then
       exit 0
     fi
     HAVE_LOCKDIR=1
-    trap release_lockdir EXIT INT TERM HUP
   fi
 fi
 
@@ -49,7 +79,6 @@ fi
 raise_existing() {
   [ -n "$QD" ] || return 1
   [ -f /usr/share/noxis/pin-sideshell.js ] || return 1
-  # Pin script also activates the matched window.
   local sid
   local name="noxis-raise-sideshell-$$"
   "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$name" >/dev/null 2>&1 || true
@@ -65,7 +94,6 @@ raise_existing() {
 # If already running, raise/pin instead of kill+respawn.
 if pgrep -u "$UID_NUM" -f '[p]lasmawindowed org.noxis.sideshell' >/dev/null 2>&1; then
   raise_existing || true
-  # Still run pin retries below for geometry.
   PW_PID=""
 else
   plasmawindowed org.noxis.sideshell &
@@ -77,17 +105,17 @@ SCRIPT_NAME="noxis-pin-sideshell-$$"
 
 if [ -z "$QD" ]; then
   # No D-Bus CLI — window still launched; pin skipped.
-  wait "${PW_PID:-}" 2>/dev/null || true
+  # Do NOT wait on the window lifetime (that held the parent hotcorner flock).
   exit 0
 fi
 
 cleanup_pin() {
   "$QD" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$SCRIPT_NAME" >/dev/null 2>&1 || true
-  if [ "$HAVE_LOCKDIR" -eq 1 ]; then
-    release_lockdir
-  fi
+  release_all_locks
 }
 trap cleanup_pin EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
 
 pin_once() {
   [ -f "$SCRIPT" ] || return 1

@@ -1,3 +1,14 @@
+noxis-desktop (0.2.17) resolute; urgency=medium
+
+  * Fix post-0.2.16 hunt: standalone dual SideShellBody guard, postinst chown,
+    ExecHelper await watchdog, hotcorner flock before exec plasmawindowed,
+    foreign-focus only for EAP/portal + clear on Dock active, activation-fail
+    exact path match, BT info/paired 124 handling + poll, top password bar,
+    wallpaper activity filter, dh_installdeb skel strip, launch no wait without
+    qdbus, and related grade 10–1 fixes.
+
+ -- Noxis <noxis@localhost>  Sun, 06 Dec 2026 18:45:00 +0000
+
 noxis-desktop (0.2.16) resolute; urgency=medium
 
   * Fix post-0.2.15 hunt: mic helpers (broken bash quoting), BT connected-state

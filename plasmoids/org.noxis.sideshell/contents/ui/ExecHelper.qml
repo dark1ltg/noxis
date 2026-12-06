@@ -75,6 +75,9 @@ Item {
         onTriggered: {
             if (!root._busy)
                 return
+            // Do not false-124 a job that is only waiting for orphan disconnect.
+            if (root._awaitingOrphanReconnect)
+                return
             var timedOut = root._activeCmd
             if (!timedOut.length)
                 return
@@ -122,13 +125,16 @@ Item {
         root._tokenSeq += 1
         root._activeToken = root._tokenSeq
         root._awaitingOrphanReconnect = false
-        watchdog.restart()
         // If an orphan of this same string still holds the DataSource connection,
         // connectSource is a no-op. Wait for orphan exit, then reconnect.
+        // Stop watchdog while waiting — a mid-await timeout would false-124 and
+        // clear await so the orphan exit never reconnects.
         if (root._orphans[root._activeCmd] !== undefined && root._sourceConnected(root._activeCmd)) {
             root._awaitingOrphanReconnect = true
+            watchdog.stop()
             return
         }
+        watchdog.restart()
         executable.connectSource(root._activeCmd)
     }
 

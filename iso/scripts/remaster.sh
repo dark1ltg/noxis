@@ -208,6 +208,7 @@ test -d /usr/share/plasma/look-and-feel/org.noxis.desktop
 test -x /usr/bin/noxis-hotcorner
 test -x /usr/bin/noxis-cc-helpers
 test -x /usr/bin/noxis-sideshell-dbus
+test -x /usr/bin/noxis-sideshell-launch
 test -f /usr/share/dbus-1/services/org.noxis.SideShell.service
 test -f /usr/share/kwin/scripts/noxis-hotcorner/metadata.json
 test -f /usr/share/kwin/scripts/noxis-hotcorner/contents/code/main.js

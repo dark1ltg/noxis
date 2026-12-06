@@ -109,3 +109,14 @@ override_dh_auto_install:
 
 	install -d debian/noxis-desktop/usr/share/doc/noxis-desktop
 	install -m 0644 $(SRC)/README.md debian/noxis-desktop/usr/share/doc/noxis-desktop/
+
+# etc/skel is a template, not a conffile — match scripts/build-debs.sh.
+override_dh_installdeb:
+	dh_installdeb
+	@for pkg in plasma-noxis-sideshell noxis-look-and-feel noxis-default-apps; do \
+	  cf="debian/$$pkg/DEBIAN/conffiles"; \
+	  if [ -f "$$cf" ]; then \
+	    grep -v '^/etc/skel/' "$$cf" > "$$cf.tmp" || true; \
+	    if [ -s "$$cf.tmp" ]; then mv -f "$$cf.tmp" "$$cf"; else rm -f "$$cf" "$$cf.tmp"; fi; \
+	  fi; \
+	done

@@ -1,6 +1,6 @@
 PREFIX ?= /usr
 DESTDIR ?=
-VERSION ?= $(shell sed -n '1s/^[^(]*(\([^)]*\)).*/\1/p' packaging/debian/changelog 2>/dev/null || echo 0.2.16)
+VERSION ?= $(shell v=$$(sed -n '1s/^[^(]*(\([^)]*\)).*/\1/p' packaging/debian/changelog 2>/dev/null); if [ -z "$$v" ]; then echo "ERROR: could not parse version from packaging/debian/changelog" >&2; exit 1; fi; echo "$$v")
 
 .PHONY: all install install-plasmoid install-laf install-defaults install-kwin package iso-docs clean
 

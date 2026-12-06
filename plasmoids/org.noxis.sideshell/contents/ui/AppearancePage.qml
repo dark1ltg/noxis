@@ -28,7 +28,7 @@ ColumnLayout {
         { name: i18n("Graphite"), color: "#222528", isDefault: false }
     ]
     property int selectedWallpaper: -1
-    property string selectedScheme: "BreezeDark"
+    property string selectedScheme: ""
 
     property string appearanceError: ""
 
@@ -36,6 +36,8 @@ ColumnLayout {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
             if (cmd === "noxis-cc-helpers colorscheme-status") {
+                if (exitCode !== 0)
+                    return
                 const s = (stdout || "").trim()
                 if (s.length)
                     root.selectedScheme = s

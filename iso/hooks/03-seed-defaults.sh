@@ -35,7 +35,8 @@ vendor_debs=(
 )
 shopt -u nullglob
 if [ ${#vendor_debs[@]} -gt 0 ]; then
-  apt-get install -y "${vendor_debs[@]}"
+  # Match remaster: AppGrid especially should not pull recommends.
+  apt-get install -y --no-install-recommends "${vendor_debs[@]}"
 fi
 
 # Install seed packages individually: fail on core apps, warn only on optional codecs.

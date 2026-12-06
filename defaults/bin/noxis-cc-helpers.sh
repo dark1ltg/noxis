@@ -40,11 +40,12 @@ case "$cmd" in
       echo "Invalid hex color: $color" >&2
       exit 2
     fi
-    js="var ds=desktops(); for(var i=0;i<ds.length;++i){var d=ds[i]; d.wallpaperPlugin='org.kde.color'; d.currentConfigGroup=['Wallpaper','org.kde.color','General']; d.writeConfig('Color','${color}');}"
+    # Same activity filter as wallpaper-status — do not wipe other activities.
+    js="var act=''; try{act=String(currentActivity());}catch(e){} var ds=desktops(); for(var i=0;i<ds.length;++i){var d=ds[i]; if(act && d.activity && String(d.activity)!==act) continue; d.wallpaperPlugin='org.kde.color'; d.currentConfigGroup=['Wallpaper','org.kde.color','General']; d.writeConfig('Color','${color}');}"
     "$(qdbus_bin)" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js"
     ;;
   wallpaper-default)
-    js="var ds=desktops(); for(var i=0;i<ds.length;++i){var d=ds[i]; d.wallpaperPlugin='org.kde.image'; d.currentConfigGroup=['Wallpaper','org.kde.image','General']; d.writeConfig('Image','file:///usr/share/wallpapers/Next/');}"
+    js="var act=''; try{act=String(currentActivity());}catch(e){} var ds=desktops(); for(var i=0;i<ds.length;++i){var d=ds[i]; if(act && d.activity && String(d.activity)!==act) continue; d.wallpaperPlugin='org.kde.image'; d.currentConfigGroup=['Wallpaper','org.kde.image','General']; d.writeConfig('Image','file:///usr/share/wallpapers/Next/');}"
     "$(qdbus_bin)" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js"
     ;;
   wallpaper-status)

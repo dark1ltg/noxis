@@ -20,6 +20,7 @@ ColumnLayout {
     Loader {
         id: brightnessLoader
         Layout.fillWidth: true
+        active: root.panelActive
         source: Qt.resolvedUrl("BrightnessControls.qml")
         onLoaded: {
             if (item) {

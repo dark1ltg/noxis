@@ -28,6 +28,8 @@ ColumnLayout {
                     if (root.btRetryCount < 3) {
                         root.btRetryCount += 1
                         btRetry.restart()
+                    } else {
+                        root.statusText = i18n("Bluetooth service timed out. Tap Refresh to try again.")
                     }
                     return
                 }
@@ -48,7 +50,8 @@ ColumnLayout {
                 if (!root.adapterAvailable)
                     return
                 if (exitCode === 124) {
-                    btRetry.restart()
+                    // Retry full refresh so Paired is re-queued, not only show.
+                    btRetryFull.restart()
                     return
                 }
                 if (exitCode !== 0) {
@@ -84,7 +87,10 @@ ColumnLayout {
                 if (!addrMatch)
                     return
                 const addr = addrMatch[1]
-                const connected = exitCode === 0 && (stdout || "").indexOf("Connected: yes") !== -1
+                // Leave prior connected flag on timeout / hard fail — do not lie.
+                if (exitCode !== 0)
+                    return
+                const connected = (stdout || "").indexOf("Connected: yes") !== -1
                 // Replace one entry for ListView refresh. Do NOT call
                 // scheduleConnectedRefresh from here (that was the storm).
                 const next = []
@@ -133,7 +139,29 @@ ColumnLayout {
         }
     }
 
+    Timer {
+        id: btRetryFull
+        interval: 1500
+        repeat: false
+        onTriggered: {
+            if (root.panelActive)
+                root.refresh()
+        }
+    }
+
+    Timer {
+        id: btPoll
+        interval: 8000
+        repeat: true
+        running: root.panelActive && root.visible
+        onTriggered: {
+            if (exec.idle)
+                root.refresh()
+        }
+    }
+
     function refresh() {
+        root.btRetryCount = 0
         exec.run("LC_ALL=C timeout 3 bluetoothctl show")
         exec.run("LC_ALL=C timeout 3 bluetoothctl devices Paired")
     }
