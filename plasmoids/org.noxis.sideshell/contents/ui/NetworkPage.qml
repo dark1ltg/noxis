@@ -94,6 +94,7 @@ ColumnLayout {
     }
 
     Component.onCompleted: if (root.panelActive) root.requestScanIfAllowed()
+    Component.onDestruction: root.clearPasswordPrompt()
     onPanelActiveChanged: {
         if (root.panelActive)
             root.requestScanIfAllowed()
@@ -103,6 +104,8 @@ ColumnLayout {
     onVisibleChanged: {
         if (visible && root.panelActive)
             root.requestScanIfAllowed()
+        else if (!visible)
+            root.clearPasswordPrompt()
     }
 
     function requestScanIfAllowed() {
@@ -194,9 +197,26 @@ ColumnLayout {
         )
     }
 
+    // Safety net: while any item has DelayModelUpdates set, PlasmaNM queues the
+    // entire model. Never leave a flag behind if key lookup misses.
+    function clearAllDelayFlags() {
+        const count = connectionModel.rowCount()
+        for (let i = 0; i < count; ++i) {
+            const idx = connectionModel.index(i, 0)
+            if (connectionModel.data(idx, PlasmaNM.NetworkModel.DelayModelUpdatesRole)) {
+                connectionModel.setData(
+                    idx,
+                    false,
+                    PlasmaNM.NetworkModel.DelayModelUpdatesRole
+                )
+            }
+        }
+    }
+
     function clearPasswordPrompt() {
         if (root.passwordKey)
             root.setDelayUpdatesForKey(root.passwordKey, false)
+        root.clearAllDelayFlags()
         root.passwordKey = ""
         root.passwordDraft = ""
     }
