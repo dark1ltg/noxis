@@ -21,6 +21,8 @@ PlasmoidItem {
     property bool shellOpen: false
     property bool collapsingDefaultPopup: false
     property bool _ready: false
+    // When true, Dock may lose focus (Forget UI, Advanced, portal) without auto-closing.
+    property bool allowForeignFocus: false
 
     readonly property color accent: "#2ecfff"
     readonly property color paneBg: Qt.rgba(0.07, 0.08, 0.10, 0.96)
@@ -68,7 +70,7 @@ PlasmoidItem {
 
     readonly property var categories: [
         { name: i18n("Home"), icon: "go-home", page: "home", tier: "good", kcm: "" },
-        { name: i18n("Display"), icon: "preferences-desktop-display", page: "display", tier: "limited", kcm: "kcm_kscreen" },
+        { name: i18n("Display"), icon: "preferences-desktop-display", page: "display", tier: "good", kcm: "kcm_kscreen" },
         { name: i18n("Network"), icon: "network-wired", page: "network", tier: "good", kcm: "kcm_networkmanagement" },
         { name: i18n("Sound"), icon: "audio-volume-high", page: "sound", tier: "good", kcm: "kcm_pulseaudio" },
         { name: i18n("Bluetooth"), icon: "network-bluetooth", page: "bluetooth", tier: "good", kcm: "kcm_bluetooth" },
@@ -78,18 +80,39 @@ PlasmoidItem {
     ]
 
     function openAdvanced(kcmId) {
+        // Keep the Dock open while System Settings takes focus.
+        root.armForeignFocus()
         if (kcmId && kcmId.length)
             Qt.openUrlExternally("systemsettings://" + kcmId)
         else
             Qt.openUrlExternally("systemsettings://kcm_landingpage")
     }
 
+    function armForeignFocus() {
+        root.allowForeignFocus = true
+        edgeDialog.hideOnWindowDeactivate = false
+        foreignFocusTimer.restart()
+    }
+
+    function clearForeignFocus() {
+        root.allowForeignFocus = false
+        if (!root.embeddedFull)
+            edgeDialog.hideOnWindowDeactivate = true
+    }
+
+    Timer {
+        id: foreignFocusTimer
+        interval: 8000
+        repeat: false
+        onTriggered: root.clearForeignFocus()
+    }
+
     property double lastHideMs: 0
 
-    function toggleShell() {
-        // hideOnWindowDeactivate closes the Dialog on the same click that
-        // would toggle it; swallow the immediate re-open.
-        if (!root.shellOpen && Date.now() - root.lastHideMs < 300)
+    // guardCompactClick: only the panel icon needs deactivate+same-click swallow.
+    // Meta+A / hotcorner / toggleNonce must always be able to reopen.
+    function toggleShell(guardCompactClick) {
+        if (guardCompactClick && !root.shellOpen && Date.now() - root.lastHideMs < 300)
             return
         root.shellOpen = !root.shellOpen
     }
@@ -121,20 +144,17 @@ PlasmoidItem {
         }
     }
 
-    // Event-driven toggle from noxis-hotcorner via PlasmaShell.evaluateScript
-    // incrementing Plasmoid.configuration.toggleNonce (zero background polling).
     Connections {
         target: Plasmoid.configuration
         function onToggleNonceChanged() {
             if (!root._ready || root.embeddedFull)
                 return
-            root.toggleShell()
+            root.toggleShell(false)
         }
     }
 
-    // Hotkey / Plasmoid.activated toggles `expanded`, opening the default
-    // AppletPopup. Collapse it FIRST, then toggle edgeDialog on the next tick
-    // so collapsing the default popup cannot deactivate edgeDialog.
+    // Hotkey / Plasmoid.activated toggles `expanded`. Collapse immediately without
+    // painting a usable fullRepresentation in panel mode (avoids empty flash).
     onExpandedChanged: {
         if (root.embeddedFull || root.collapsingDefaultPopup)
             return
@@ -143,7 +163,7 @@ PlasmoidItem {
             root.expanded = false
             Qt.callLater(function () {
                 root.collapsingDefaultPopup = false
-                root.toggleShell()
+                root.toggleShell(false)
             })
         }
     }
@@ -154,6 +174,7 @@ PlasmoidItem {
         if (edgeDialog.visible !== root.shellOpen)
             edgeDialog.visible = root.shellOpen
         if (root.shellOpen) {
+            root.clearForeignFocus()
             Qt.callLater(function () {
                 if (edgeDialog.visible) {
                     edgeDialog.requestActivate()
@@ -186,7 +207,6 @@ PlasmoidItem {
         onTriggered: {
             root.pinStandaloneWindow()
             ticks += 1
-            // Stop once size settles (win.x is ignored on Wayland; KWin script handles placement).
             if (ticks >= 10)
                 pinTimer.stop()
             else if (root.Window.window
@@ -196,26 +216,36 @@ PlasmoidItem {
         }
     }
 
-    fullRepresentation: SideShellBody {
-        id: fullShell
-        Layout.preferredWidth: root.shellWidth
-        Layout.preferredHeight: root.standalone ? root.shellHeight : Kirigami.Units.gridUnit * 36
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 20
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 20
-        Layout.fillWidth: !root.standalone
-        Layout.fillHeight: !root.standalone
-        currentCategory: root.currentCategory
-        categories: root.categories
-        accent: root.accent
-        paneBg: root.paneBg
-        railBg: root.railBg
-        // Panel mode uses edgeDialog's SideShellBody. Keep this copy inactive so
-        // NetworkPage does not scan / hold PlasmaNM while the dialog is closed.
-        panelActive: root.embeddedFull && root.visible
-        showCloseButton: root.standalone
-        onCategorySelected: function (index) { root.currentCategory = index }
-        onOpenAdvanced: function (kcmId) { root.openAdvanced(kcmId) }
-        onCloseRequested: root.closeShell()
+    // Panel mode: keep fullRepresentation tiny/inert so Meta+A collapse cannot
+    // flash a full empty Side Shell. Only mount a SideShellBody when embedded.
+    fullRepresentation: Item {
+        id: fullRoot
+        Layout.preferredWidth: root.embeddedFull ? root.shellWidth : Kirigami.Units.iconSizes.small
+        Layout.preferredHeight: root.embeddedFull
+                                ? (root.standalone ? root.shellHeight : Kirigami.Units.gridUnit * 36)
+                                : Kirigami.Units.iconSizes.small
+        Layout.minimumWidth: root.embeddedFull ? Kirigami.Units.gridUnit * 20 : Kirigami.Units.iconSizes.small
+        Layout.minimumHeight: root.embeddedFull ? Kirigami.Units.gridUnit * 20 : Kirigami.Units.iconSizes.small
+        Layout.fillWidth: root.embeddedFull && !root.standalone
+        Layout.fillHeight: root.embeddedFull && !root.standalone
+
+        Loader {
+            anchors.fill: parent
+            active: root.embeddedFull
+            sourceComponent: SideShellBody {
+                currentCategory: root.currentCategory
+                categories: root.categories
+                accent: root.accent
+                paneBg: root.paneBg
+                railBg: root.railBg
+                panelActive: root.embeddedFull && root.visible
+                showCloseButton: root.standalone
+                onCategorySelected: function (index) { root.currentCategory = index }
+                onOpenAdvanced: function (kcmId) { root.openAdvanced(kcmId) }
+                onCloseRequested: root.closeShell()
+                onRequestForeignFocus: root.armForeignFocus()
+            }
+        }
     }
 
     compactRepresentation: PlasmaComponents3.ToolButton {
@@ -225,7 +255,7 @@ PlasmoidItem {
         display: PlasmaComponents3.AbstractButton.IconOnly
         checkable: false
         highlighted: root.shellOpen
-        onClicked: root.toggleShell()
+        onClicked: root.toggleShell(true)
         PlasmaComponents3.ToolTip { text: i18n("Noxis Control Center") }
     }
 
@@ -261,8 +291,10 @@ PlasmoidItem {
         onVisibleChanged: {
             if (root.embeddedFull)
                 return
-            if (!visible)
+            if (!visible) {
                 root.lastHideMs = Date.now()
+                root.clearForeignFocus()
+            }
             if (root.shellOpen !== visible)
                 root.shellOpen = visible
         }
@@ -281,6 +313,11 @@ PlasmoidItem {
             onCategorySelected: function (index) { root.currentCategory = index }
             onOpenAdvanced: function (kcmId) { root.openAdvanced(kcmId) }
             onCloseRequested: root.closeShell()
+            onRequestForeignFocus: root.armForeignFocus()
         }
+    }
+
+    function requestForeignFocus() {
+        root.armForeignFocus()
     }
 }

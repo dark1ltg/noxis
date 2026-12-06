@@ -1,3 +1,13 @@
+noxis-desktop (0.2.14) resolute; urgency=medium
+
+  * Side Shell bugfix pass: Loader source-only pages, Display/Home brightness,
+    volume/BT packaging Depends, Night Light Constant mode, ExecHelper orphan
+    tokens, inline Forget (no Dock dismiss), Advanced footer outside Flickable,
+    Home Wi-Fi isolated behind Loader, hotcorner/D-Bus moved into
+    plasma-noxis-sideshell, powerprofilesctl list gating, and related UX fixes.
+
+ -- Noxis <noxis@localhost>  Sun, 06 Dec 2026 16:55:00 +0000
+
 noxis-desktop (0.2.13) resolute; urgency=medium
 
   * Side Shell: size Loader contents to the viewport (fillsViewport was a no-op

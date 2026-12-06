@@ -48,7 +48,9 @@ case "$cmd" in
     "$(qdbus_bin)" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js"
     ;;
   wallpaper-status)
-    js="var ds=desktops(); if(ds.length){var d=ds[0]; if(d.wallpaperPlugin==='org.kde.color'){d.currentConfigGroup=['Wallpaper','org.kde.color','General']; print(d.readConfig('Color',''));} else {d.currentConfigGroup=['Wallpaper','org.kde.image','General']; var img=String(d.readConfig('Image','')); if(img.indexOf('/Next')!==-1 || img==='') print('default'); else print(img);}}"
+    # Prefer the current activity's first desktop; fall back across all desktops
+    # so multi-activity setups still report something useful.
+    js="var ds=desktops(); var out=''; for(var i=0;i<ds.length;++i){var d=ds[i]; if(d.wallpaperPlugin==='org.kde.color'){d.currentConfigGroup=['Wallpaper','org.kde.color','General']; out=d.readConfig('Color',''); break;} d.currentConfigGroup=['Wallpaper','org.kde.image','General']; var img=String(d.readConfig('Image','')); if(img.indexOf('/Next')!==-1 || img===''){out='default'; break;} if(img){out=img; break;}} print(out);"
     "$(qdbus_bin)" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js" 2>/dev/null | head -n1 || true
     ;;
   theme-mode)
@@ -58,7 +60,10 @@ case "$cmd" in
       exit 2
     fi
     if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
-      plasma-apply-colorscheme "$scheme"
+      plasma-apply-colorscheme "$scheme" || {
+        echo "plasma-apply-colorscheme failed for $scheme" >&2
+        exit 1
+      }
     else
       kwrite --file kdeglobals --group General --key ColorScheme "$scheme"
     fi
@@ -71,17 +76,20 @@ case "$cmd" in
       gdbus emit --session --object-path /KIconLoader \
         --signal org.kde.KIconLoader.iconChanged 0 >/dev/null 2>&1 || true
     fi
-    if command -v plasma-apply-desktoptheme >/dev/null 2>&1; then
-      plasma-apply-desktoptheme default >/dev/null 2>&1 || true
-    else
-      kwrite --file plasmarc --group Theme --key name default || true
-    fi
+    # Do not force Plasma desktop theme to "default" — that wiped custom themes.
     ;;
   night-light)
     enabled="${1:?true|false}"
     # org.kde.KWin.NightLight's `enabled` D-Bus property is read-only in KWin 6;
     # toggle via kwinrc [NightColor] Active + KWin.reconfigure.
+    # Default Mode is DarkLight (scheduled); a daytime toggle would look "on"
+    # with no warm filter. Force Constant so Active immediately applies night
+    # temperature while the user has Night Light enabled from Side Shell.
     kwrite --file kwinrc --group NightColor --key Active --type bool "$enabled"
+    if [ "$enabled" = "true" ]; then
+      # 0 == NightLightMode::Constant in nightlightsettings.kcfg
+      kwrite --file kwinrc --group NightColor --key Mode --type int 0 || true
+    fi
     "$(qdbus_bin)" org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
     ;;
   night-light-status)

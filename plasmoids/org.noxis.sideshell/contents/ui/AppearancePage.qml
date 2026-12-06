@@ -8,9 +8,17 @@ ColumnLayout {
     spacing: Kirigami.Units.smallSpacing
 
     property bool panelActive: true
+    property var shell: null
+    property var openAdvanced: function (kcmId) {
+        if (root.shell && root.shell.openAdvanced)
+            root.shell.openAdvanced(kcmId || "")
+        else if (kcmId && kcmId.length)
+            Qt.openUrlExternally("systemsettings://" + kcmId)
+    }
 
     readonly property var wallpapers: [
-        { name: i18n("Default"), color: "#1a2744", isDefault: true },
+        // Swatch approximates Breeze Next's deep blue so the tile matches apply.
+        { name: i18n("Default"), color: "#1B3A5C", isDefault: true },
         { name: i18n("Deep teal"), color: "#0d3d3a", isDefault: false },
         { name: i18n("Dusk"), color: "#2a1f3d", isDefault: false },
         { name: i18n("Slate"), color: "#1e2430", isDefault: false },
@@ -22,6 +30,8 @@ ColumnLayout {
     property int selectedWallpaper: -1
     property string selectedScheme: "BreezeDark"
 
+    property string appearanceError: ""
+
     ExecHelper {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
@@ -29,6 +39,20 @@ ColumnLayout {
                 const s = (stdout || "").trim()
                 if (s.length)
                     root.selectedScheme = s
+            } else if (cmd.indexOf("noxis-cc-helpers theme-mode ") === 0) {
+                if (exitCode !== 0) {
+                    root.appearanceError = i18n("Could not apply color scheme.")
+                    exec.run("noxis-cc-helpers colorscheme-status")
+                } else {
+                    root.appearanceError = ""
+                }
+            } else if (cmd.indexOf("noxis-cc-helpers wallpaper-") === 0 && cmd !== "noxis-cc-helpers wallpaper-status") {
+                if (exitCode !== 0) {
+                    root.appearanceError = i18n("Could not apply wallpaper.")
+                    exec.run("noxis-cc-helpers wallpaper-status")
+                } else {
+                    root.appearanceError = ""
+                }
             } else if (cmd === "noxis-cc-helpers wallpaper-status") {
                 if (exitCode !== 0)
                     return
@@ -57,6 +81,15 @@ ColumnLayout {
     Component.onCompleted: if (root.panelActive) refresh()
     onPanelActiveChanged: if (root.panelActive) refresh()
     onVisibleChanged: if (visible && root.panelActive) refresh()
+
+    PlasmaComponents3.Label {
+        visible: root.appearanceError.length > 0
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: root.appearanceError
+        color: "#ff9e80"
+        font.pointSize: Kirigami.Theme.smallFont.pointSize
+    }
 
     AccordionSection {
         title: i18n("Theme")
@@ -127,7 +160,7 @@ ColumnLayout {
             }
             PlasmaComponents3.Button {
                 text: i18n("Open window decorations…")
-                onClicked: Qt.openUrlExternally("systemsettings://kcm_kwindecoration")
+                onClicked: root.openAdvanced("kcm_kwindecoration")
             }
         }
     }
@@ -147,7 +180,7 @@ ColumnLayout {
             }
             PlasmaComponents3.Button {
                 text: i18n("Open icon settings…")
-                onClicked: Qt.openUrlExternally("systemsettings://kcm_icons")
+                onClicked: root.openAdvanced("kcm_icons")
             }
         }
     }
@@ -167,7 +200,7 @@ ColumnLayout {
             }
             PlasmaComponents3.Button {
                 text: i18n("Open cursor theme…")
-                onClicked: Qt.openUrlExternally("systemsettings://kcm_cursortheme")
+                onClicked: root.openAdvanced("kcm_cursortheme")
             }
         }
     }
@@ -189,7 +222,7 @@ ColumnLayout {
             }
             PlasmaComponents3.Button {
                 text: i18n("Open wallpaper settings…")
-                onClicked: Qt.openUrlExternally("systemsettings://kcm_wallpaper")
+                onClicked: root.openAdvanced("kcm_wallpaper")
             }
 
             GridLayout {

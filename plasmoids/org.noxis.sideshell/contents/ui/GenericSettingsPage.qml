@@ -28,6 +28,12 @@ ColumnLayout {
                       : i18n("%1 configuration is managed in System Settings. Use Advanced settings below to open it.", root.categoryName)
                 color: Qt.rgba(1, 1, 1, 0.65)
             }
+
+            PlasmaComponents3.Button {
+                visible: root.kcmId.length > 0
+                text: i18n("Open %1 settings…", root.categoryName)
+                onClicked: root.openKcm(root.kcmId)
+            }
         }
     }
 }

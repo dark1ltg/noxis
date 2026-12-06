@@ -31,7 +31,12 @@ IFACE_XML = """
 def _launch_hotcorner() -> None:
     cmd = shutil.which("noxis-hotcorner") or "/usr/bin/noxis-hotcorner"
     if not os.path.exists(cmd):
-        return
+        print(
+            f"noxis-sideshell-dbus: missing toggle helper at {cmd}",
+            file=sys.stderr,
+            flush=True,
+        )
+        raise FileNotFoundError(cmd)
     subprocess.Popen(
         [cmd],
         stdin=subprocess.DEVNULL,

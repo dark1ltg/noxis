@@ -11,17 +11,14 @@ Rectangle {
     default property alias contentData: contentCol.data
 
     Layout.fillWidth: true
+    // Size to content without animating height+clip (that clipped controls mid-expand).
     implicitHeight: headerRow.height
                    + (expanded ? contentCol.implicitHeight + Kirigami.Units.largeSpacing * 2 : 0)
     radius: 8
     color: Qt.rgba(1, 1, 1, 0.05)
     border.color: Qt.rgba(1, 1, 1, 0.06)
     border.width: 1
-    clip: true
-
-    Behavior on implicitHeight {
-        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
-    }
+    clip: false
 
     ColumnLayout {
         anchors.left: parent.left
@@ -63,12 +60,7 @@ Rectangle {
             Layout.rightMargin: Kirigami.Units.largeSpacing
             Layout.bottomMargin: root.expanded ? Kirigami.Units.largeSpacing : 0
             visible: root.expanded
-            opacity: root.expanded ? 1 : 0
             spacing: Kirigami.Units.smallSpacing
-
-            Behavior on opacity {
-                NumberAnimation { duration: 120 }
-            }
         }
     }
 }

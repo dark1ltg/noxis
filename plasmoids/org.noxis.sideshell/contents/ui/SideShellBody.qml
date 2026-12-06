@@ -27,23 +27,52 @@ Item {
     property int leftRadius: 12
     property bool panelActive: true
     property bool showCloseButton: false
+    // Keep the last page warm after first open so reopening is instant.
+    property bool keepPagesWarm: false
 
     signal openAdvanced(string kcmId)
     signal categorySelected(int index)
     signal closeRequested()
+    signal requestForeignFocus()
 
     focus: true
     Keys.onEscapePressed: function (event) {
-        if (body.showCloseButton) {
-            body.closeRequested()
-            event.accepted = true
-        }
+        body.closeRequested()
+        event.accepted = true
     }
 
     Shortcut {
         sequences: [StandardKey.Cancel]
-        enabled: body.showCloseButton && body.panelActive
+        enabled: body.panelActive || body.visible
         onActivated: body.closeRequested()
+    }
+
+    onPanelActiveChanged: {
+        if (panelActive)
+            body.keepPagesWarm = true
+    }
+
+    function attachShellToPage(item) {
+        if (!item)
+            return
+        if ("shell" in item)
+            item.shell = body
+        if ("openAdvanced" in item)
+            item.openAdvanced = function (kcmId) { body.openAdvanced(kcmId || "") }
+    }
+
+    function pageSourceFor(pageId) {
+        switch (pageId) {
+        case "home": return Qt.resolvedUrl("HomePage.qml")
+        case "sound": return Qt.resolvedUrl("SoundPage.qml")
+        case "network": return Qt.resolvedUrl("NetworkPage.qml")
+        case "bluetooth": return Qt.resolvedUrl("BluetoothPage.qml")
+        case "power": return Qt.resolvedUrl("PowerPage.qml")
+        case "appearance": return Qt.resolvedUrl("AppearancePage.qml")
+        case "display": return Qt.resolvedUrl("DisplayPage.qml")
+        case "input": return Qt.resolvedUrl("InputPage.qml")
+        default: return ""
+        }
     }
 
     // Clip so the extended right radius is cut flush to the screen edge.
@@ -116,8 +145,6 @@ Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         contentWidth: width
-                        // Pages with their own list (Network) fill the viewport and scroll
-                        // internally; otherwise the outer flick owns vertical scrolling.
                         readonly property bool pageFillsViewport: pageLoader.item
                             && ("fillsViewport" in pageLoader.item)
                             && pageLoader.item.fillsViewport
@@ -132,13 +159,12 @@ Item {
                             width: pageFlick.width
                             spacing: Kirigami.Units.largeSpacing
 
-                            // Prefer Binding over height: undefined — leaving Network must
-                            // actually clear the explicit height or Home stays clipped.
                             Binding {
                                 target: pageBody
                                 property: "height"
                                 value: pageFlick.height
                                 when: pageFlick.pageFillsViewport
+                                restoreMode: Binding.RestoreBindingOrValue
                             }
 
                             Loader {
@@ -148,38 +174,23 @@ Item {
                                 Layout.leftMargin: Kirigami.Units.gridUnit
                                 Layout.rightMargin: Kirigami.Units.gridUnit
                                 Layout.topMargin: Kirigami.Units.smallSpacing
-                                // Unload while the shell is inactive so the unused
-                                // fullRepresentation copy cannot keep PlasmaNM alive.
-                                active: body.panelActive
-                                // Load feature pages by URL so a broken page (e.g. missing
-                                // PlasmaNM QML type) cannot make SideShellBody itself unavailable.
+                                // Stay warm after first open; unload only when this
+                                // body itself is discarded (panel inert Loader).
+                                active: body.panelActive || body.keepPagesWarm
+                                // ONLY use `source` — never also bind sourceComponent.
+                                // Qt Loader clear()s when either changes; dual bindings
+                                // blanked whole categories.
                                 readonly property string pageId: body.categories.length
                                     ? body.categories[body.currentCategory].page
                                     : ""
-                                readonly property bool isFeaturePage: pageId === "home"
-                                    || pageId === "sound"
-                                    || pageId === "network"
-                                    || pageId === "bluetooth"
-                                    || pageId === "power"
-                                    || pageId === "appearance"
-                                source: {
-                                    if (!active || !isFeaturePage)
-                                        return ""
-                                    switch (pageId) {
-                                    case "home": return Qt.resolvedUrl("HomePage.qml")
-                                    case "sound": return Qt.resolvedUrl("SoundPage.qml")
-                                    case "network": return Qt.resolvedUrl("NetworkPage.qml")
-                                    case "bluetooth": return Qt.resolvedUrl("BluetoothPage.qml")
-                                    case "power": return Qt.resolvedUrl("PowerPage.qml")
-                                    case "appearance": return Qt.resolvedUrl("AppearancePage.qml")
-                                    default: return ""
-                                    }
+                                source: (active && pageId.length)
+                                    ? body.pageSourceFor(pageId)
+                                    : ""
+                                onLoaded: body.attachShellToPage(item)
+                                onStatusChanged: {
+                                    if (status === Loader.Ready)
+                                        body.attachShellToPage(item)
                                 }
-                                // Use null (not undefined): undefined bindings may leave the
-                                // previous sourceComponent in place on some Qt versions.
-                                sourceComponent: (!active || isFeaturePage)
-                                    ? null
-                                    : (body.categories.length ? genericPage : null)
                             }
 
                             PlasmaExtras.PlaceholderMessage {
@@ -200,8 +211,6 @@ Item {
                                 when: pageLoader.item !== null && ("panelActive" in pageLoader.item)
                             }
 
-                            // Loader does not auto-resize its item; without this, NetworkPage
-                            // stays at implicit height and Layout.fillHeight is wasted.
                             Binding {
                                 target: pageLoader.item
                                 property: "width"
@@ -214,31 +223,33 @@ Item {
                                 value: pageLoader.height
                                 when: pageLoader.item !== null && pageFlick.pageFillsViewport
                             }
+                        }
+                    }
 
-                            PlasmaComponents3.Button {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Kirigami.Units.gridUnit
-                                Layout.rightMargin: Kirigami.Units.gridUnit
-                                Layout.bottomMargin: Kirigami.Units.gridUnit
-                                text: i18n("Advanced settings…")
-                                onClicked: {
-                                    if (body.categories.length)
-                                        body.openAdvanced(body.categories[body.currentCategory].kcm || "")
-                                }
+                    // Footer outside the Flickable so fillsViewport pages cannot clip Advanced.
+                    PlasmaComponents3.Button {
+                        id: advancedBtn
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Kirigami.Units.gridUnit
+                        Layout.rightMargin: Kirigami.Units.gridUnit
+                        Layout.bottomMargin: Kirigami.Units.gridUnit
+                        text: i18n("Advanced settings…")
+                        onClicked: {
+                            if (body.categories.length)
+                                body.openAdvanced(body.categories[body.currentCategory].kcm || "")
+                        }
 
-                                background: Rectangle {
-                                    radius: 8
-                                    color: parent.hovered ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.06)
-                                    border.color: Qt.rgba(1, 1, 1, 0.08)
-                                    border.width: 1
-                                }
-                                contentItem: PlasmaComponents3.Label {
-                                    text: parent.text
-                                    color: "white"
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                }
-                            }
+                        background: Rectangle {
+                            radius: 8
+                            color: parent.hovered ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.06)
+                            border.color: Qt.rgba(1, 1, 1, 0.08)
+                            border.width: 1
+                        }
+                        contentItem: PlasmaComponents3.Label {
+                            text: parent.text
+                            color: "white"
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
                         }
                     }
                 }
@@ -319,18 +330,6 @@ Item {
                     }
                 }
             }
-        }
-    }
-
-    // Feature pages are loaded via Qt.resolvedUrl above — do not declare them as
-    // typed Components here, or a single broken page makes SideShellBody unavailable.
-    Component {
-        id: genericPage
-        GenericSettingsPage {
-            categoryName: body.categories.length ? body.categories[body.currentCategory].name : ""
-            kcmId: body.categories.length ? (body.categories[body.currentCategory].kcm || "") : ""
-            tier: body.categories.length ? (body.categories[body.currentCategory].tier || "limited") : "limited"
-            onOpenKcm: body.openAdvanced(kcmId)
         }
     }
 }

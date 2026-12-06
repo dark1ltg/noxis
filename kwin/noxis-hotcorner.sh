@@ -48,9 +48,18 @@ check_debounce() {
 
 # Hold the lock across the entire toggle/launch decision so concurrent triggers
 # cannot race and spawn duplicate plasmawindowed instances.
+# Always take an exclusive lock when flock exists; without it, fall back to
+# debounce alone (best-effort).
 if command -v flock >/dev/null 2>&1; then
   exec 9>"$FLOCKFILE"
   flock -n 9 || exit 0
+else
+  # Portable mutex via mkdir when flock is unavailable.
+  LOCKDIR="$CMDDIR/sideshell.lockdir"
+  if ! mkdir "$LOCKDIR" 2>/dev/null; then
+    exit 0
+  fi
+  trap 'rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
 fi
 
 check_debounce || exit 0
@@ -77,20 +86,30 @@ elif command -v qdbus >/dev/null 2>&1; then
 fi
 
 if [ -n "$QD" ]; then
+  # Scan panels and desktop containments so a desktop-only sideshell still toggles.
   TOGGLE_JS='
-var ps = panels();
+function bump(widget) {
+  widget.currentConfigGroup = ["General"];
+  var n = parseInt(widget.readConfig("toggleNonce", "0"), 10);
+  if (isNaN(n)) n = 0;
+  widget.writeConfig("toggleNonce", String(n + 1));
+  print("toggled");
+  return true;
+}
 var hit = false;
+var ps = panels();
 for (var i = 0; i < ps.length && !hit; ++i) {
   var ws = ps[i].widgets();
   for (var j = 0; j < ws.length; ++j) {
-    if (ws[j].type === "org.noxis.sideshell") {
-      ws[j].currentConfigGroup = ["General"];
-      var n = parseInt(ws[j].readConfig("toggleNonce", "0"), 10);
-      if (isNaN(n)) n = 0;
-      ws[j].writeConfig("toggleNonce", String(n + 1));
-      print("toggled");
-      hit = true;
-      break;
+    if (ws[j].type === "org.noxis.sideshell" && bump(ws[j])) { hit = true; break; }
+  }
+}
+if (!hit) {
+  var ds = desktops();
+  for (var i = 0; i < ds.length && !hit; ++i) {
+    var ws = ds[i].widgets();
+    for (var j = 0; j < ws.length; ++j) {
+      if (ws[j].type === "org.noxis.sideshell" && bump(ws[j])) { hit = true; break; }
     }
   }
 }

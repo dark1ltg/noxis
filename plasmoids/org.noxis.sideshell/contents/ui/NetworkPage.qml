@@ -17,11 +17,19 @@ ColumnLayout {
     spacing: Kirigami.Units.smallSpacing
 
     property bool panelActive: true
+    property var shell: null
+    property var openAdvanced: function (kcmId) {
+        if (root.shell && root.shell.openAdvanced)
+            root.shell.openAdvanced(kcmId || "")
+        else if (kcmId && kcmId.length)
+            Qt.openUrlExternally("systemsettings://" + kcmId)
+    }
     // Tell SideShellBody to disable the outer Flickable; this page scrolls its own list.
     readonly property bool fillsViewport: true
     // Prefer a stable network key over ListView row indexes — scans reorder the model.
     property string passwordKey: ""
     property string passwordDraft: ""
+    property string lastActivationPath: ""
     readonly property color accent: "#2ecfff"
     readonly property bool wifiAdministrativelyEnabled:
         !PlasmaNM.Configuration.airplaneModeEnabled
@@ -38,26 +46,54 @@ ColumnLayout {
         id: handler
 
         onConnectionActivationFailed: function (connectionPath, message) {
+            // Prefer errors for the network the user is prompting/joining.
+            if (root.passwordKey.length || root.lastActivationPath.length) {
+                const matchesPrompt = root.passwordKey.length
+                    && (String(connectionPath || "").length === 0
+                        || root.passwordKey === String(connectionPath)
+                        || root.lastActivationPath === String(connectionPath))
+                const matchesLast = root.lastActivationPath.length
+                    && String(connectionPath || "") === root.lastActivationPath
+                if (!matchesPrompt && !matchesLast && String(connectionPath || "").length)
+                    return
+            }
             activationError.text = message && message.length
                 ? message
                 : i18n("Failed to connect to the network.")
             activationError.visible = true
+            // Leave password prompt open for retry when we were prompting.
         }
     }
 
     PlasmaNM.EnabledConnections {
         id: enabledConnections
 
-        onWirelessEnabledChanged: wifiSwitch.checked = Qt.binding(() =>
-            root.wifiAdministrativelyEnabled && enabledConnections.wirelessEnabled
-        )
-        onWwanEnabledChanged: wwanSwitch.checked = Qt.binding(() =>
-            root.wwanAdministrativelyEnabled && enabledConnections.wwanEnabled
-        )
+        function rebindWifi() {
+            wifiSwitch.checked = Qt.binding(() =>
+                root.wifiAdministrativelyEnabled && enabledConnections.wirelessEnabled
+            )
+        }
+        function rebindWwan() {
+            wwanSwitch.checked = Qt.binding(() =>
+                root.wwanAdministrativelyEnabled && enabledConnections.wwanEnabled
+            )
+        }
+
+        onWirelessEnabledChanged: rebindWifi()
+        onWirelessHwEnabledChanged: rebindWifi()
+        onWwanEnabledChanged: rebindWwan()
+        onWwanHwEnabledChanged: rebindWwan()
     }
 
     PlasmaNM.AvailableDevices {
         id: availableDevices
+        onWirelessDeviceAvailableChanged: enabledConnections.rebindWifi()
+        onModemDeviceAvailableChanged: enabledConnections.rebindWwan()
+    }
+
+    function notifyForeignFocus() {
+        if (root.shell && root.shell.requestForeignFocus)
+            root.shell.requestForeignFocus()
     }
 
     PlasmaNM.NetworkStatus {
@@ -73,31 +109,38 @@ ColumnLayout {
         sourceModel: connectionModel
     }
 
-    // Local dialog: PlasmaNM.ForgetConnectionDialog is not in every plasma-nm
-    // package (newer upstream only), and its absence makes the whole Side Shell fail to load.
-    Kirigami.PromptDialog {
-        id: forgetDialog
-        property string connectionName: ""
-        property string connectionPath: ""
+    // Inline forget confirm — avoids Kirigami.PromptDialog (needs applicationWindow
+    // overlay) which breaks inside PlasmaCore.Dialog and can dismiss the Dock.
+    property string forgetName: ""
+    property string forgetPath: ""
+    readonly property bool forgetOpen: forgetPath.length > 0
 
-        title: i18nc("@title:window", "Forget Connection")
-        // Escape for PromptDialog rich text — SSIDs can contain &, <, >.
-        subtitle: i18nc("@info", "Forget the connection “%1”?",
-            connectionName.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"))
-        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
-
-        onAccepted: {
-            // passwordKey is usually SpecificPath; connectionPath is the settings
-            // path. Clear any open prompt/delay flags before removing either way.
+    function openForget(name, path) {
+        root.forgetName = name || ""
+        root.forgetPath = path || ""
+    }
+    function cancelForget() {
+        root.forgetName = ""
+        root.forgetPath = ""
+    }
+    function confirmForget() {
+        const path = root.forgetPath
+        const clearingPrompt = root.passwordKey.length > 0
+            && (root.passwordKey === path
+                || root.findRowByKeyInModel(connectionModel, root.passwordKey) < 0)
+        root.cancelForget()
+        if (clearingPrompt)
             root.clearPasswordPrompt()
-            handler.removeConnection(connectionPath)
-        }
+        if (path)
+            handler.removeConnection(path)
     }
 
     Connections {
         target: PlasmaNM.Configuration
         function onAirplaneModeEnabledChanged() {
             airplaneSwitch.checked = Qt.binding(() => PlasmaNM.Configuration.airplaneModeEnabled)
+            enabledConnections.rebindWifi()
+            enabledConnections.rebindWwan()
         }
     }
 
@@ -116,16 +159,14 @@ ColumnLayout {
 
     Component.onCompleted: if (root.panelActive) root.requestScanIfAllowed()
     Component.onDestruction: {
-        if (forgetDialog.visible)
-            forgetDialog.close()
+        root.cancelForget()
         root.clearPasswordPrompt()
     }
     onPanelActiveChanged: {
         if (root.panelActive) {
             root.requestScanIfAllowed()
         } else {
-            if (forgetDialog.visible)
-                forgetDialog.close()
+            root.cancelForget()
             root.clearPasswordPrompt()
         }
     }
@@ -133,8 +174,7 @@ ColumnLayout {
         if (visible && root.panelActive) {
             root.requestScanIfAllowed()
         } else if (!visible) {
-            if (forgetDialog.visible)
-                forgetDialog.close()
+            root.cancelForget()
             root.clearPasswordPrompt()
         }
     }
@@ -160,6 +200,11 @@ ColumnLayout {
         if (model.ConnectionState === PlasmaNM.Enums.Activating
                 || model.ConnectionState === PlasmaNM.Enums.Deactivating) {
             return model.Type === PlasmaNM.Enums.Vpn ? model.VpnState : model.DeviceState
+        }
+        if (model.ConnectionState === PlasmaNM.Enums.Activated) {
+            if (model.Type === PlasmaNM.Enums.Wireless && model.Signal > 0)
+                return i18nc("@info:status Connected with signal percent", "Connected · %1%", model.Signal)
+            return i18nc("@info:status", "Connected")
         }
         if (model.Uuid && model.ConnectionState === PlasmaNM.Enums.Deactivated)
             return model.LastUsed
@@ -203,12 +248,11 @@ ColumnLayout {
             return false
         if (row >= appletProxyModel.rowCount())
             return false
-        appletProxyModel.setData(
+        return !!appletProxyModel.setData(
             appletProxyModel.index(row, 0),
             delay,
             PlasmaNM.NetworkModel.DelayModelUpdatesRole
         )
-        return true
     }
 
     // Must be able to clear delay even when search filters the row out of the proxy,
@@ -250,10 +294,8 @@ ColumnLayout {
         root.clearAllDelayFlags()
         root.passwordKey = ""
         root.passwordDraft = ""
-        // Drop stale error text when leaving a prompt so a prior failure does not
-        // look like it belongs to the next join attempt.
-        if (!activationError.visible)
-            activationError.text = ""
+        activationError.visible = false
+        activationError.text = ""
     }
 
     // If the prompted network disappears from the visible list (search filter,
@@ -262,7 +304,9 @@ ColumnLayout {
     function ensurePasswordPromptVisible() {
         if (!root.passwordKey)
             return
-        if (root.findProxyRowByKey(root.passwordKey) < 0)
+        // Do not clear just because search hid the row — only if the network
+        // disappeared from the underlying model entirely.
+        if (root.findRowByKeyInModel(connectionModel, root.passwordKey) < 0)
             root.clearPasswordPrompt()
     }
 
@@ -291,10 +335,20 @@ ColumnLayout {
             return
         }
         root.clearPasswordPrompt()
-        if (!model.Uuid)
+        root.lastActivationPath = model.ConnectionPath || model.SpecificPath || ""
+        if (!model.Uuid) {
+            const sec = model.SecurityType
+            if (sec === PlasmaNM.Enums.WpaEap || sec === PlasmaNM.Enums.Wpa2Eap
+                    || sec === PlasmaNM.Enums.Wpa3SuiteB192 || sec === PlasmaNM.Enums.Leap
+                    || sec === PlasmaNM.Enums.DynamicWep) {
+                activationError.text = i18n("This network needs enterprise login. Continue in the system password prompt, or use Advanced settings.")
+                activationError.visible = true
+                root.notifyForeignFocus()
+            }
             handler.addAndActivateConnection(model.DevicePath, model.SpecificPath)
-        else
+        } else {
             handler.activateConnection(model.ConnectionPath, model.DevicePath, model.SpecificPath)
+        }
     }
 
     function submitPassword(model, password) {
@@ -303,8 +357,19 @@ ColumnLayout {
         if (!value.length)
             return
         activationError.visible = false
+        activationError.text = ""
+        const key = root.networkKey(model)
+        root.lastActivationPath = model.ConnectionPath || model.SpecificPath || key
         handler.addAndActivateConnection(model.DevicePath, model.SpecificPath, value)
-        root.clearPasswordPrompt()
+        // Keep the prompt/delay until success (model leaves Deactivated) or
+        // connectionActivationFailed — so a wrong password can be retried.
+        if (key && root.passwordKey !== key) {
+            if (root.passwordKey)
+                root.setDelayUpdatesForKey(root.passwordKey, false)
+            root.passwordKey = key
+            root.setDelayUpdatesForKey(key, true)
+        }
+        root.passwordDraft = value
     }
 
     Kirigami.InlineMessage {
@@ -315,7 +380,13 @@ ColumnLayout {
         actions: [
             Kirigami.Action {
                 text: i18nc("@action:button", "Log in")
-                onTriggered: Qt.openUrlExternally(networkStatus.networkCheckUrl)
+                onTriggered: {
+                    const url = networkStatus.networkCheckUrl
+                    if (url && String(url).length) {
+                        root.notifyForeignFocus()
+                        Qt.openUrlExternally(url)
+                    }
+                }
             }
         ]
     }
@@ -329,6 +400,23 @@ ColumnLayout {
         text: ""
     }
 
+    Kirigami.InlineMessage {
+        Layout.fillWidth: true
+        type: Kirigami.MessageType.Warning
+        visible: root.forgetOpen
+        text: i18nc("@info", "Forget the connection “%1”?", root.forgetName)
+        actions: [
+            Kirigami.Action {
+                text: i18nc("@action:button", "Forget")
+                onTriggered: root.confirmForget()
+            },
+            Kirigami.Action {
+                text: i18nc("@action:button", "Cancel")
+                onTriggered: root.cancelForget()
+            }
+        ]
+    }
+
     RowLayout {
         Layout.fillWidth: true
         spacing: Kirigami.Units.largeSpacing
@@ -338,8 +426,11 @@ ColumnLayout {
             visible: availableDevices.wirelessDeviceAvailable
             enabled: root.wifiAdministrativelyEnabled
             checked: root.wifiAdministrativelyEnabled && enabledConnections.wirelessEnabled
-            text: i18n("Wi‑Fi")
-            onToggled: handler.enableWireless(checked)
+            text: i18n("Wi-Fi")
+            onToggled: {
+                handler.enableWireless(checked)
+                Qt.callLater(enabledConnections.rebindWifi)
+            }
         }
 
         PlasmaComponents3.Switch {
@@ -348,7 +439,10 @@ ColumnLayout {
             enabled: root.wwanAdministrativelyEnabled
             checked: root.wwanAdministrativelyEnabled && enabledConnections.wwanEnabled
             text: i18n("Mobile")
-            onToggled: handler.enableWwan(checked)
+            onToggled: {
+                handler.enableWwan(checked)
+                Qt.callLater(enabledConnections.rebindWwan)
+            }
         }
 
         PlasmaComponents3.Switch {
@@ -359,6 +453,11 @@ ColumnLayout {
             onToggled: {
                 handler.enableAirplaneMode(checked)
                 PlasmaNM.Configuration.airplaneModeEnabled = checked
+                Qt.callLater(function () {
+                    airplaneSwitch.checked = Qt.binding(() => PlasmaNM.Configuration.airplaneModeEnabled)
+                    enabledConnections.rebindWifi()
+                    enabledConnections.rebindWwan()
+                })
             }
         }
 
@@ -393,7 +492,25 @@ ColumnLayout {
         target: appletProxyModel
         function onRowsRemoved() { root.ensurePasswordPromptVisible() }
         function onModelReset() { root.ensurePasswordPromptVisible() }
-        function onLayoutChanged() { root.ensurePasswordPromptVisible() }
+    }
+
+    Connections {
+        target: connectionModel
+        function onRowsRemoved() { root.ensurePasswordPromptVisible() }
+        function onModelReset() { root.ensurePasswordPromptVisible() }
+        function onDataChanged() {
+            // Clear password UI once the prompted network is no longer Deactivated
+            // (connected / activating after a successful join).
+            if (!root.passwordKey)
+                return
+            const row = root.findRowByKeyInModel(connectionModel, root.passwordKey)
+            if (row < 0)
+                return
+            const idx = connectionModel.index(row, 0)
+            const state = connectionModel.data(idx, PlasmaNM.NetworkModel.ConnectionStateRole)
+            if (state !== PlasmaNM.Enums.Deactivated)
+                root.clearPasswordPrompt()
+        }
     }
 
     Rectangle {
@@ -474,42 +591,47 @@ ColumnLayout {
 
                         // Tap the name to connect; keep action buttons outside so they
                         // receive clicks (a full-row MouseArea was eating them).
-                        ColumnLayout {
+                        Item {
                             Layout.fillWidth: true
-                            spacing: 0
+                            Layout.preferredHeight: nameCol.implicitHeight
 
-                            PlasmaComponents3.Label {
-                                Layout.fillWidth: true
-                                text: model.ItemUniqueName
-                                color: "white"
-                                elide: Text.ElideRight
-                                font.weight: row.activated ? Font.DemiBold : Font.Normal
+                            ColumnLayout {
+                                id: nameCol
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                spacing: 0
 
-                                MouseArea {
-                                    anchors.fill: parent
-                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: mouse => {
-                                        if (mouse.button === Qt.RightButton
-                                                && model.Uuid
-                                                && model.Type === PlasmaNM.Enums.Wireless) {
-                                            forgetDialog.connectionName = model.ItemUniqueName
-                                            forgetDialog.connectionPath = model.ConnectionPath
-                                            forgetDialog.open()
-                                            return
-                                        }
-                                        if (!row.deactivating)
-                                            root.connectOrPrompt(model, row.index)
-                                    }
+                                PlasmaComponents3.Label {
+                                    Layout.fillWidth: true
+                                    text: model.ItemUniqueName
+                                    color: "white"
+                                    elide: Text.ElideRight
+                                    font.weight: row.activated ? Font.DemiBold : Font.Normal
+                                }
+                                PlasmaComponents3.Label {
+                                    Layout.fillWidth: true
+                                    text: root.subtitleFor(model)
+                                    color: Qt.rgba(1, 1, 1, 0.55)
+                                    elide: Text.ElideRight
+                                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                    visible: text.length > 0
                                 }
                             }
-                            PlasmaComponents3.Label {
-                                Layout.fillWidth: true
-                                text: root.subtitleFor(model)
-                                color: Qt.rgba(1, 1, 1, 0.55)
-                                elide: Text.ElideRight
-                                font.pointSize: Kirigami.Theme.smallFont.pointSize
-                                visible: text.length > 0
+
+                            MouseArea {
+                                anchors.fill: parent
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.RightButton
+                                            && model.Uuid
+                                            && model.Type === PlasmaNM.Enums.Wireless) {
+                                        root.openForget(model.ItemUniqueName, model.ConnectionPath)
+                                        return
+                                    }
+                                    if (!row.deactivating)
+                                        root.connectOrPrompt(model, row.index)
+                                }
                             }
                         }
 
@@ -523,7 +645,9 @@ ColumnLayout {
                         PlasmaComponents3.Button {
                             // Allow Connect when idle, Disconnect when active or Activating
                             // (cancel a stuck/pending association). Only Deactivating is blocked.
-                            text: row.deactivated ? i18n("Connect") : i18n("Disconnect")
+                            text: row.deactivated || model.ConnectionState === PlasmaNM.Enums.UnknownState
+                                  ? i18n("Connect")
+                                  : i18n("Disconnect")
                             enabled: !row.deactivating
                             onClicked: root.connectOrPrompt(model, row.index)
                         }
@@ -535,9 +659,7 @@ ColumnLayout {
                             display: PlasmaComponents3.AbstractButton.IconOnly
                             PlasmaComponents3.ToolTip { text: i18n("Forget this network") }
                             onClicked: {
-                                forgetDialog.connectionName = model.ItemUniqueName
-                                forgetDialog.connectionPath = model.ConnectionPath
-                                forgetDialog.open()
+                                root.openForget(model.ItemUniqueName, model.ConnectionPath)
                             }
                         }
                     }
@@ -565,7 +687,9 @@ ColumnLayout {
                             onVisibleChanged: {
                                 if (visible) {
                                     text = root.passwordDraft
-                                    forceActiveFocus()
+                                    // Don't steal focus from Search while delegates recycle.
+                                    if (!searchField.activeFocus)
+                                        forceActiveFocus()
                                 }
                             }
                         }
@@ -603,7 +727,7 @@ ColumnLayout {
                         if (PlasmaNM.Configuration.airplaneModeEnabled)
                             return i18n("Airplane mode is enabled")
                         if (availableDevices.wirelessDeviceAvailable && !enabledConnections.wirelessEnabled)
-                            return i18n("Wi‑Fi is off")
+                            return i18n("Wi-Fi is off")
                         if (handler.scanning)
                             return i18n("Looking for networks…")
                         if (searchField.text.length > 0)

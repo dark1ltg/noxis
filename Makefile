@@ -14,6 +14,20 @@ install-plasmoid:
 	cp -a plasmoids/org.noxis.sideshell $(DESTDIR)$(PREFIX)/share/plasma/plasmoids/
 	install -d $(DESTDIR)$(PREFIX)/bin
 	install -m 0755 defaults/bin/noxis-cc-helpers.sh $(DESTDIR)$(PREFIX)/bin/noxis-cc-helpers
+	install -m 0755 kwin/noxis-hotcorner.sh $(DESTDIR)$(PREFIX)/bin/noxis-hotcorner
+	install -m 0755 defaults/bin/noxis-sideshell-launch $(DESTDIR)$(PREFIX)/bin/noxis-sideshell-launch
+	install -m 0755 defaults/bin/noxis-sideshell-dbus $(DESTDIR)$(PREFIX)/bin/noxis-sideshell-dbus
+	install -d $(DESTDIR)$(PREFIX)/share/dbus-1/services
+	install -m 0644 defaults/dbus-1/services/org.noxis.SideShell.service \
+		$(DESTDIR)$(PREFIX)/share/dbus-1/services/org.noxis.SideShell.service
+	install -d $(DESTDIR)$(PREFIX)/share/kwin/scripts
+	cp -a kwin/scripts/noxis-hotcorner $(DESTDIR)$(PREFIX)/share/kwin/scripts/
+	install -d $(DESTDIR)$(PREFIX)/share/noxis
+	install -m 0644 defaults/kwin/pin-sideshell.js $(DESTDIR)$(PREFIX)/share/noxis/pin-sideshell.js
+	install -d $(DESTDIR)/etc/xdg/autostart
+	install -m 0644 defaults/autostart/noxis-sideshell-dbus.desktop $(DESTDIR)/etc/xdg/autostart/
+	install -d $(DESTDIR)$(PREFIX)/share/applications
+	install -m 0644 defaults/applications/noxis-sideshell.desktop $(DESTDIR)$(PREFIX)/share/applications/
 
 install-laf:
 	install -d $(DESTDIR)$(PREFIX)/share/plasma/look-and-feel
@@ -28,6 +42,9 @@ install-laf:
 	install -m 0644 defaults/sddm/30-noxis.conf $(DESTDIR)/etc/sddm.conf.d/30-noxis.conf
 	install -m 0644 defaults/branding/noxis-logo.svg $(DESTDIR)$(PREFIX)/share/noxis/noxis-logo.svg
 	install -m 0644 kwin/kwinrc $(DESTDIR)/etc/skel/.config/kwinrc
+	install -d $(DESTDIR)/etc/xdg/autostart
+	install -m 0644 defaults/autostart/org.kde.plasma-welcome.desktop \
+		defaults/autostart/plasma-welcome.desktop $(DESTDIR)/etc/xdg/autostart/
 
 install-defaults:
 	install -d $(DESTDIR)/etc/xdg
@@ -39,20 +56,6 @@ install-defaults:
 install-kwin:
 	install -d $(DESTDIR)$(PREFIX)/share/noxis
 	install -m 0644 kwin/kwinrc $(DESTDIR)$(PREFIX)/share/noxis/kwinrc
-	install -m 0644 defaults/kwin/pin-sideshell.js $(DESTDIR)$(PREFIX)/share/noxis/pin-sideshell.js
-	install -d $(DESTDIR)$(PREFIX)/bin
-	install -m 0755 kwin/noxis-hotcorner.sh $(DESTDIR)$(PREFIX)/bin/noxis-hotcorner
-	install -m 0755 defaults/bin/noxis-sideshell-launch $(DESTDIR)$(PREFIX)/bin/noxis-sideshell-launch
-	install -m 0755 defaults/bin/noxis-sideshell-dbus $(DESTDIR)$(PREFIX)/bin/noxis-sideshell-dbus
-	install -d $(DESTDIR)$(PREFIX)/share/dbus-1/services
-	install -m 0644 defaults/dbus-1/services/org.noxis.SideShell.service \
-		$(DESTDIR)$(PREFIX)/share/dbus-1/services/org.noxis.SideShell.service
-	install -d $(DESTDIR)$(PREFIX)/share/kwin/scripts
-	cp -a kwin/scripts/noxis-hotcorner $(DESTDIR)$(PREFIX)/share/kwin/scripts/
-	install -d $(DESTDIR)/etc/xdg/autostart
-	install -m 0644 defaults/autostart/*.desktop $(DESTDIR)/etc/xdg/autostart/
-	install -d $(DESTDIR)$(PREFIX)/share/applications
-	install -m 0644 defaults/applications/*.desktop $(DESTDIR)$(PREFIX)/share/applications/
 
 package:
 	./scripts/build-debs.sh

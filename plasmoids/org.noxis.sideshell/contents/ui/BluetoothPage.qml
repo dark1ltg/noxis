@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
+import org.kde.plasma.extras as PlasmaExtras
 
 ColumnLayout {
     id: root
@@ -10,7 +11,9 @@ ColumnLayout {
     property bool panelActive: true
     property bool syncing: false
     property bool adapterAvailable: false
-    property string devicesText: i18n("Checking…")
+    property var pairedDevices: []
+    property string statusText: i18n("Checking…")
+    readonly property bool fillsViewport: true
     readonly property color accent: "#2ecfff"
 
     ExecHelper {
@@ -21,21 +24,38 @@ ColumnLayout {
                 if (exitCode === 0 && (stdout || "").indexOf("No default controller") === -1 && (stdout || "").trim().length > 0) {
                     root.adapterAvailable = true
                     btSwitch.checked = (stdout || "").indexOf("Powered: yes") !== -1
+                    root.statusText = ""
                 } else {
                     root.adapterAvailable = false
                     btSwitch.checked = false
-                    root.devicesText = i18n("No Bluetooth adapter or service unavailable.")
+                    root.pairedDevices = []
+                    root.statusText = i18n("No Bluetooth adapter or service unavailable.")
                 }
                 root.syncing = false
             } else if (cmd === "LC_ALL=C timeout 3 bluetoothctl devices Paired") {
                 if (!root.adapterAvailable)
                     return
                 if (exitCode !== 0) {
-                    root.devicesText = i18n("Unable to list paired devices.")
+                    root.statusText = i18n("Unable to list paired devices.")
+                    root.pairedDevices = []
                 } else {
-                    const out = (stdout || "").trim()
-                    root.devicesText = out.length ? out : i18n("No paired devices.")
+                    root.statusText = ""
+                    const lines = (stdout || "").split("\n")
+                    const devices = []
+                    for (let i = 0; i < lines.length; ++i) {
+                        const line = lines[i].trim()
+                        // Device AA:BB:CC:DD:EE:FF Name…
+                        const m = line.match(/^Device\s+([0-9A-Fa-f:]{11,17})\s+(.*)$/)
+                        if (m)
+                            devices.push({ address: m[1], name: m[2] || m[1] })
+                    }
+                    root.pairedDevices = devices
+                    if (!devices.length)
+                        root.statusText = i18n("No paired devices.")
                 }
+            } else if (cmd.indexOf("bluetoothctl connect ") !== -1
+                       || cmd.indexOf("bluetoothctl disconnect ") !== -1) {
+                settleTimer.restart()
             }
         }
     }
@@ -50,6 +70,13 @@ ColumnLayout {
     function refresh() {
         exec.run("LC_ALL=C timeout 3 bluetoothctl show")
         exec.run("LC_ALL=C timeout 3 bluetoothctl devices Paired")
+    }
+
+    function connectDevice(address) {
+        exec.run("LC_ALL=C timeout 8 bluetoothctl connect " + address)
+    }
+    function disconnectDevice(address) {
+        exec.run("LC_ALL=C timeout 8 bluetoothctl disconnect " + address)
     }
 
     Component.onCompleted: if (root.panelActive) refresh()
@@ -88,29 +115,71 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        Layout.preferredHeight: Kirigami.Units.gridUnit * 10
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 7
+        Layout.fillHeight: true
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 10
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 14
         radius: Kirigami.Units.smallSpacing
         color: Qt.rgba(1, 1, 1, 0.06)
         clip: true
 
-        Flickable {
+        ListView {
+            id: deviceView
             anchors.fill: parent
-            anchors.margins: Kirigami.Units.largeSpacing
-            contentWidth: width
-            contentHeight: devLabel.implicitHeight
+            anchors.margins: Kirigami.Units.smallSpacing
             clip: true
+            model: root.pairedDevices
+            spacing: Kirigami.Units.smallSpacing
             boundsBehavior: Flickable.StopAtBounds
-            flickableDirection: Flickable.VerticalFlick
 
-            PlasmaComponents3.Label {
-                id: devLabel
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: root.devicesText
-                color: "white"
-                opacity: 0.85
-                font.family: "Ubuntu Mono"
+            delegate: RowLayout {
+                width: deviceView.width
+                spacing: Kirigami.Units.smallSpacing
+
+                required property var modelData
+
+                Kirigami.Icon {
+                    source: "network-bluetooth"
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                    Layout.preferredHeight: Layout.preferredWidth
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    PlasmaComponents3.Label {
+                        Layout.fillWidth: true
+                        text: modelData.name
+                        color: "white"
+                        elide: Text.ElideRight
+                    }
+                    PlasmaComponents3.Label {
+                        Layout.fillWidth: true
+                        text: modelData.address
+                        color: Qt.rgba(1, 1, 1, 0.45)
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                        font.family: "Ubuntu Mono, monospace"
+                    }
+                }
+                PlasmaComponents3.Button {
+                    text: i18n("Connect")
+                    enabled: root.adapterAvailable && btSwitch.checked
+                    onClicked: root.connectDevice(modelData.address)
+                }
+                PlasmaComponents3.Button {
+                    text: i18n("Disconnect")
+                    enabled: root.adapterAvailable && btSwitch.checked
+                    onClicked: root.disconnectDevice(modelData.address)
+                }
+            }
+
+            Loader {
+                anchors.centerIn: parent
+                width: parent.width - Kirigami.Units.largeSpacing * 2
+                active: deviceView.count === 0
+                visible: status === Loader.Ready
+                sourceComponent: PlasmaExtras.PlaceholderMessage {
+                    iconName: root.adapterAvailable ? "network-bluetooth" : "network-bluetooth-inactive"
+                    text: root.statusText.length ? root.statusText : i18n("No paired devices.")
+                }
             }
         }
     }
@@ -118,7 +187,7 @@ ColumnLayout {
     PlasmaComponents3.Label {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: i18n("Use Advanced settings below to pair or connect new Bluetooth devices.")
+        text: i18n("Use Advanced settings below to pair new Bluetooth devices.")
         color: "white"
         opacity: 0.45
         font.pointSize: Kirigami.Theme.smallFont.pointSize

@@ -18,8 +18,11 @@ ColumnLayout {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
             if (exitCode !== 0) {
-                if (cmd.indexOf("pactl get-sink-") !== -1)
-                    root.audioError = i18n("Audio service unavailable (pactl exited %1).", exitCode)
+                if (cmd.indexOf("pactl get-sink-") !== -1
+                        || cmd.indexOf("pactl get-source-") !== -1
+                        || cmd.indexOf("pactl set-") !== -1) {
+                    root.audioError = i18n("Audio command failed (pactl exited %1).", exitCode)
+                }
                 return
             }
             if (cmd.indexOf("pactl get-sink-volume") !== -1) {
@@ -38,6 +41,7 @@ ColumnLayout {
                 muteBox.checked = stdout.toLowerCase().indexOf("yes") !== -1
                 root.syncing = false
             } else if (cmd.indexOf("pactl get-source-volume") !== -1) {
+                root.audioError = ""
                 var m2 = stdout.match(/(\d+)%/)
                 if (m2) {
                     const mvol = Number(m2[1])
@@ -47,9 +51,12 @@ ColumnLayout {
                     root.syncing = false
                 }
             } else if (cmd.indexOf("pactl get-source-mute") !== -1) {
+                root.audioError = ""
                 root.syncing = true
                 micSwitch.checked = stdout.toLowerCase().indexOf("yes") === -1
                 root.syncing = false
+            } else if (cmd.indexOf("pactl set-") !== -1) {
+                root.audioError = ""
             }
         }
     }
@@ -76,6 +83,14 @@ ColumnLayout {
                 root.pendingSourceVolume = -1
             }
         }
+    }
+
+    Timer {
+        id: externalPoll
+        interval: 2000
+        repeat: true
+        running: root.panelActive && root.visible
+        onTriggered: root.refresh()
     }
 
     function refresh() {
