@@ -259,7 +259,7 @@ Item {
                                 visible: pageLoader.status === Loader.Error
                                 iconName: "dialog-error"
                                 text: i18n("This page failed to load")
-                                explanation: i18n("Other Side Shell pages still work. Missing Plasma packages (for example plasma-nm) are a common cause.")
+                                explanation: i18n("Other Side Shell pages still work. Missing Plasma packages (for example plasma-nm, plasma-pa, or bluedevil) are a common cause.")
                             }
 
                             Binding {

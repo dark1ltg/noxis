@@ -1,3 +1,11 @@
+noxis-desktop (0.2.24) resolute; urgency=medium
+
+  * Move Sound, Bluetooth, Power, and Do Not Disturb onto Plasma QML applet
+    backends (plasma-pa, BlueDevil/BluezQt, Powerdevil battery/profiles,
+    NotificationManager). Night Light stays on the existing kwinrc helper.
+
+ -- Noxis <noxis@localhost>  Fri, 01 Jan 2027 16:00:00 +0000
+
 noxis-desktop (0.2.23) resolute; urgency=medium
 
   * Fix grade 4 leftovers: Cubic welcome.conf drop Donate/Release Notes, hide

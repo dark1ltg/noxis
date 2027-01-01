@@ -15,101 +15,15 @@ ColumnLayout {
         else if (kcmId && kcmId.length)
             Qt.openUrlExternally("systemsettings://" + kcmId)
     }
-    property bool dndPending: false
     property bool nightLightPending: false
-    property bool btPowerPending: false
-    property int btRetryCount: 0
-    property var pendingRefreshCmds: []
     property date now: new Date()
     readonly property color accent: "#2ecfff"
-
-    ExecHelper {
-        id: volumeExec
-        onFinished: function(cmd, exitCode, stdout) {
-            if (cmd.indexOf("pactl get-sink-volume") !== -1) {
-                if (exitCode === 124)
-                    return
-                if (exitCode !== 0) {
-                    root.volumeError = i18n("Audio unavailable")
-                    return
-                }
-                root.volumeError = ""
-                const m = stdout.match(/(\d+)%/)
-                // Ignore polls while a user-driven set is still in flight.
-                if (m && !volumeSlider.pressed && root.pendingVolume < 0
-                        && !root.volumeSetPending && !volumeTimer.running) {
-                    root.volumeSyncing = true
-                    volumeSlider.value = Math.min(150, Number(m[1]))
-                    root.volumeSyncing = false
-                }
-            } else if (cmd.indexOf("pactl get-sink-mute") !== -1) {
-                if (root.mutePending)
-                    return
-                if (exitCode === 0) {
-                    root.volumeSyncing = true
-                    muteBox.checked = stdout.toLowerCase().indexOf("yes") !== -1
-                    root.volumeSyncing = false
-                } else if (exitCode !== 124) {
-                    root.volumeError = i18n("Could not read mute state.")
-                }
-            } else if (cmd.indexOf("pactl set-sink-volume") !== -1) {
-                root.volumeSetPending = false
-                if (root.pendingVolume >= 0) {
-                    volumeTimer.restart()
-                } else if (exitCode === 124) {
-                    // Transient timeout — re-read without sticky error.
-                    volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-volume @DEFAULT_SINK@")
-                } else if (exitCode !== 0) {
-                    root.volumeError = i18n("Could not set volume (pactl %1).", exitCode)
-                    volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-volume @DEFAULT_SINK@")
-                }
-            } else if (cmd.indexOf("pactl set-sink-mute") !== -1) {
-                root.mutePending = false
-                // Always re-read so the checkbox cannot stick after a swallowed toggle.
-                volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-mute @DEFAULT_SINK@")
-                if (exitCode !== 0 && exitCode !== 124)
-                    root.volumeError = i18n("Could not set mute (pactl %1).", exitCode)
-            }
-        }
-    }
-
-    property bool volumeSyncing: false
-    property int pendingVolume: -1
-    property bool volumeSetPending: false
-    property bool mutePending: false
-    property string volumeError: ""
-
-    Timer {
-        id: volumeTimer
-        interval: 60
-        repeat: false
-        onTriggered: {
-            if (root.pendingVolume >= 0) {
-                const v = root.pendingVolume
-                root.pendingVolume = -1
-                root.volumeSetPending = true
-                volumeExec.run("LC_ALL=C timeout 3 pactl set-sink-volume @DEFAULT_SINK@ " + v + "%")
-            }
-        }
-    }
-
-    Timer {
-        id: volumePoll
-        interval: 2000
-        repeat: true
-        running: root.panelActive && root.visible
-        onTriggered: {
-            if (volumeExec.idle && !volumeSlider.pressed
-                    && root.pendingVolume < 0 && !root.volumeSetPending && !root.mutePending) {
-                volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-volume @DEFAULT_SINK@")
-                volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-mute @DEFAULT_SINK@")
-            }
-        }
-    }
+    readonly property bool dndChecked: dndLoader.status === Loader.Ready
+                                        && dndLoader.item
+                                        && dndLoader.item.checked
 
     function scheduleStatusCheck(cmd) {
-        if (root.pendingRefreshCmds.indexOf(cmd) === -1)
-            root.pendingRefreshCmds.push(cmd)
+        exec.run(cmd)
         statusSettleTimer.restart()
     }
 
@@ -117,36 +31,13 @@ ColumnLayout {
         id: statusSettleTimer
         interval: 1200
         repeat: false
-        onTriggered: {
-            const cmds = root.pendingRefreshCmds.slice()
-            root.pendingRefreshCmds = []
-            for (let i = 0; i < cmds.length; ++i)
-                exec.run(cmds[i])
-        }
+        onTriggered: exec.run("noxis-cc-helpers night-light-status")
     }
 
     ExecHelper {
         id: exec
         onFinished: function(cmd, exitCode, stdout) {
-            if (cmd === "noxis-cc-helpers dnd-on") {
-                root.dndPending = false
-                if (exitCode !== 0)
-                    dndCard.checked = false
-                exec.run("noxis-cc-helpers dnd-status")
-            } else if (cmd.indexOf("noxis-cc-helpers dnd-off") === 0) {
-                root.dndPending = false
-                if (exitCode !== 0)
-                    dndCard.checked = true
-                exec.run("noxis-cc-helpers dnd-status")
-            } else if (cmd === "noxis-cc-helpers dnd-status") {
-                // Do not clobber an in-flight toggle with a queued status read.
-                if (root.dndPending)
-                    return
-                if (exitCode === 0)
-                    dndCard.checked = (stdout || "").trim() === "on"
-                else
-                    dndCard.checked = false
-            } else if (cmd === "noxis-cc-helpers night-light-status") {
+            if (cmd === "noxis-cc-helpers night-light-status") {
                 if (root.nightLightPending)
                     return
                 // Leave prior checked on transient helper failure.
@@ -156,58 +47,12 @@ ColumnLayout {
                 root.nightLightPending = false
                 // Always re-read status so a failed set cannot leave optimistic checked.
                 exec.run("noxis-cc-helpers night-light-status")
-            } else if (cmd.indexOf("bluetoothctl power ") !== -1) {
-                root.btPowerPending = false
-            } else if (cmd === "LC_ALL=C timeout 3 bluetoothctl show") {
-                if (exitCode === 0 && (stdout || "").indexOf("No default controller") === -1) {
-                    root.btRetryCount = 0
-                    btCard.enabled = true
-                    if (!root.btPowerPending)
-                        btCard.checked = (stdout || "").indexOf("Powered: yes") !== -1
-                } else if (exitCode === 124) {
-                    // Timeout — keep prior enabled state; retry soon (capped).
-                    if (root.btRetryCount < 3) {
-                        root.btRetryCount += 1
-                        btRetry.restart()
-                    }
-                } else {
-                    root.btRetryCount = 0
-                    btCard.enabled = false
-                    if (!root.btPowerPending)
-                        btCard.checked = false
-                }
             }
-        }
-    }
-
-    Timer {
-        id: btRetry
-        interval: 2500
-        repeat: false
-        onTriggered: {
-            if (root.panelActive && root.visible)
-                exec.run("LC_ALL=C timeout 3 bluetoothctl show")
-        }
-    }
-
-    Timer {
-        id: btPoll
-        interval: 5000
-        repeat: true
-        running: root.panelActive && root.visible
-        onTriggered: {
-            if (exec.idle)
-                exec.run("LC_ALL=C timeout 3 bluetoothctl show")
         }
     }
 
     function refreshToggles() {
         root.now = new Date()
-        root.btRetryCount = 0
-        volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-volume @DEFAULT_SINK@")
-        volumeExec.run("LC_ALL=C timeout 3 pactl get-sink-mute @DEFAULT_SINK@")
-        exec.run("LC_ALL=C timeout 3 bluetoothctl show")
-        exec.run("noxis-cc-helpers dnd-status")
         exec.run("noxis-cc-helpers night-light-status")
     }
 
@@ -265,50 +110,36 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Kirigami.Units.smallSpacing
 
-        RowLayout {
+        Loader {
+            id: homeSoundLoader
             Layout.fillWidth: true
-            PlasmaComponents3.Label {
-                text: i18n("Volume")
-                color: "white"
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 5
-            }
-            PlasmaComponents3.Slider {
-                id: volumeSlider
-                Layout.fillWidth: true
-                from: 0
-                to: 150
-                value: 0
-                onMoved: {
-                    if (!root.volumeSyncing) {
-                        root.pendingVolume = Math.round(value)
-                        volumeTimer.restart()
-                    }
+            active: root.panelActive
+            source: Qt.resolvedUrl("SoundControls.qml")
+            onLoaded: {
+                if (item) {
+                    item.accent = root.accent
+                    item.showOutput = true
+                    item.showInput = false
                 }
             }
-            PlasmaComponents3.Label {
-                text: Math.round(volumeSlider.value) + "%"
-                color: root.accent
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5
-                horizontalAlignment: Text.AlignRight
+            onStatusChanged: {
+                if (status === Loader.Error) {
+                    active = false
+                    homeSoundFallback.active = true
+                }
             }
         }
-        PlasmaComponents3.CheckBox {
-            id: muteBox
-            text: i18n("Mute")
-            enabled: !root.mutePending
-            onToggled: {
-                if (root.volumeSyncing || root.mutePending)
-                    return
-                root.mutePending = true
-                volumeExec.run("LC_ALL=C timeout 3 pactl set-sink-mute @DEFAULT_SINK@ " + (checked ? "1" : "0"))
-            }
-        }
-        PlasmaComponents3.Label {
-            visible: root.volumeError.length > 0
+        Loader {
+            id: homeSoundFallback
+            active: false
             Layout.fillWidth: true
-            text: root.volumeError
-            color: "#ff9e80"
-            font.pointSize: Kirigami.Theme.smallFont.pointSize
+            sourceComponent: PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: i18n("Volume controls unavailable (plasma-pa QML module missing).")
+                color: Qt.rgba(1, 1, 1, 0.55)
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+            }
         }
 
         Loader {
@@ -355,7 +186,7 @@ ColumnLayout {
             PlasmaComponents3.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: dndCard.checked
+                text: root.dndChecked
                       ? i18n("Do Not Disturb is enabled. Manage history in the system tray.")
                       : i18n("Notifications are managed by the Plasma tray.")
                 color: Qt.rgba(1, 1, 1, 0.55)
@@ -378,20 +209,40 @@ ColumnLayout {
             columnSpacing: Kirigami.Units.smallSpacing
             rowSpacing: Kirigami.Units.smallSpacing
 
-            ToggleCard {
-                id: dndCard
-                text: i18n("Do Not Disturb")
-                iconName: "notifications-disabled"
-                accent: root.accent
-                onToggled: function(checked) {
-                    if (root.dndPending)
-                        return
-                    dndCard.checked = checked
-                    root.dndPending = true
-                    if (checked)
-                        exec.run("noxis-cc-helpers dnd-on")
-                    else
-                        exec.run("noxis-cc-helpers dnd-off")
+            // One grid cell: primary DND Loader with stacked fallback (never dual-bind).
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 4.2
+
+                Loader {
+                    id: dndLoader
+                    anchors.fill: parent
+                    active: root.panelActive
+                    source: Qt.resolvedUrl("HomeDndToggle.qml")
+                    visible: status !== Loader.Error
+                    onLoaded: {
+                        if (item && "accentColor" in item)
+                            item.accentColor = root.accent
+                    }
+                    onStatusChanged: {
+                        if (status === Loader.Error) {
+                            active = false
+                            dndFallback.active = true
+                        }
+                    }
+                }
+                Loader {
+                    id: dndFallback
+                    anchors.fill: parent
+                    active: false
+                    sourceComponent: ToggleCard {
+                        anchors.fill: parent
+                        text: i18n("Do Not Disturb")
+                        iconName: "notifications-disabled"
+                        accent: root.accent
+                        enabled: false
+                        checked: false
+                    }
                 }
             }
             ToggleCard {
@@ -444,22 +295,39 @@ ColumnLayout {
                     }
                 }
             }
-            ToggleCard {
-                id: btCard
-                text: i18n("Bluetooth")
-                iconName: "network-bluetooth"
-                accent: root.accent
-                checked: false
-                enabled: false
-                onToggled: function(checked) {
-                    if (!btCard.enabled)
-                        return
-                    if (root.btPowerPending)
-                        return
-                    btCard.checked = checked
-                    root.btPowerPending = true
-                    exec.run("LC_ALL=C timeout 3 bluetoothctl power " + (checked ? "on" : "off"))
-                    root.scheduleStatusCheck("LC_ALL=C timeout 3 bluetoothctl show")
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 4.2
+
+                Loader {
+                    id: btLoader
+                    anchors.fill: parent
+                    active: root.panelActive
+                    source: Qt.resolvedUrl("HomeBluetoothToggle.qml")
+                    visible: status !== Loader.Error
+                    onLoaded: {
+                        if (item && "accentColor" in item)
+                            item.accentColor = root.accent
+                    }
+                    onStatusChanged: {
+                        if (status === Loader.Error) {
+                            active = false
+                            btFallback.active = true
+                        }
+                    }
+                }
+                Loader {
+                    id: btFallback
+                    anchors.fill: parent
+                    active: false
+                    sourceComponent: ToggleCard {
+                        anchors.fill: parent
+                        text: i18n("Bluetooth")
+                        iconName: "network-bluetooth"
+                        accent: root.accent
+                        enabled: false
+                        checked: false
+                    }
                 }
             }
         }
