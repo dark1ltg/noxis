@@ -23,6 +23,8 @@ ColumnLayout {
                                         && dndLoader.item
                                         && dndLoader.item.checked
 
+    // Night Light is the remaining Home helper path (kwinrc NightColor).
+    // Sound, brightness, Bluetooth, and DND use Plasma QML backends.
     function scheduleStatusCheck(cmd) {
         if (root.pendingRefreshCmds.indexOf(cmd) === -1)
             root.pendingRefreshCmds.push(cmd)

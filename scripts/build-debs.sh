@@ -37,7 +37,7 @@ install_maint_script() {
   sed -i '/^#DEBHELPER#$/d' "$dst"
 }
 
-# plasma-noxis-sideshell (plasmoid + toggle helpers so the shell works alone)
+# plasma-noxis-sideshell (plasmoid + remaining Night Light / appearance helpers)
 stage_pkg plasma-noxis-sideshell
 mkdir -p "$DIST/plasma-noxis-sideshell/usr/share/plasma/plasmoids"
 mkdir -p "$DIST/plasma-noxis-sideshell/usr/bin"
@@ -82,6 +82,7 @@ Breaks: noxis-look-and-feel (<< 0.2.14)
 Replaces: noxis-look-and-feel (<< 0.2.14)
 Description: Noxis Control Center side shell (Plasma plasmoid)
  Deepin-styled full-height right-edge slide-out Control Center with Quick Toggles and Advanced → System Settings.
+ Sound, brightness, network, Bluetooth, power, and Do Not Disturb use Plasma QML applet backends. Night Light uses noxis-cc-helpers.
  Includes hot-corner toggle helpers (noxis-hotcorner, D-Bus service).
 EOF
 install_maint_script "$ROOT/packaging/debian/plasma-noxis-sideshell.preinst" "$DIST/plasma-noxis-sideshell/DEBIAN/preinst"

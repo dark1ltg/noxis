@@ -4,7 +4,8 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.private.brightnesscontrolplugin as Brightness
 
-// Isolated so a missing brightness QML plugin cannot prevent Home/Display from loading.
+// PowerDevil brightness plugin backend. Isolated so a missing brightness QML
+// plugin cannot prevent Home/Display from loading.
 ColumnLayout {
     id: root
     spacing: Kirigami.Units.smallSpacing

@@ -1,5 +1,6 @@
 #!/bin/bash
-# Small helpers for Control Center actions (avoid nested quoting in QML).
+# Remaining Control Center helpers: Night Light, wallpaper, theme, and colorscheme.
+# Sound, Bluetooth, Power, and Do Not Disturb use Plasma QML backends in the plasmoid.
 set -euo pipefail
 
 cmd="${1:-}"

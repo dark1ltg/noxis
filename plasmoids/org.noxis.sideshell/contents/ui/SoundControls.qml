@@ -4,7 +4,9 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.private.volume
 
-// Isolated so a missing plasma-pa QML module cannot prevent Home/Sound from loading.
+// Plasma Audio Volume applet backend (plasma-pa). Isolated so a missing
+// plasma-pa QML module cannot prevent Home/Sound from loading.
+// Capture-source picking skips dummy auto_null and sink monitors.
 ColumnLayout {
     id: root
     spacing: Kirigami.Units.smallSpacing

@@ -1,6 +1,6 @@
 # Noxis — Product Write-up & Design Architecture
 
-**Release baseline:** **Noxis 26.04.1 LTS** (packaging `0.2.7`, built on Kubuntu 26.04.1 LTS "Resolute Raccoon" / KDE Plasma 6 Wayland).  
+**Release baseline:** **Noxis 26.04.1 LTS** (packaging `0.2.26`, built on Kubuntu 26.04.1 LTS "Resolute Raccoon" / KDE Plasma 6 Wayland).  
 **Product family:** Night-sky aesthetic shared with **Meridian**, Noxis's bundled music player.
 
 ---
@@ -73,6 +73,20 @@ The Side Shell intentionally refuses to reimplement all of KDE System Settings. 
 | **Handoff (full Plasma power)** | Single **Advanced Settings** button | User accounts, firewall/security, accessibility, SDDM login, startup services, "Get New Themes/Wallpapers", and deep KWin tuning — opens stock **Plasma System Settings** directly |
 
 **Plasma always stays authoritative.** Any toggle made in the Side Shell writes to the real Plasma/KWin/PipeWire/NetworkManager/UPower backend immediately.
+
+### Side Shell backends
+
+Optional Plasma modules load behind QML `Loader`s so a missing plugin cannot take down Home or a whole page.
+
+| Control | Backend |
+|---------|---------|
+| **Sound** (volume, mute, mic) | `org.kde.plasma.private.volume` from plasma-pa. Mic controls use a real capture source and skip sink monitors and the dummy `auto_null` source. |
+| **Brightness** | PowerDevil brightness plugin |
+| **Network / Wi-Fi** | PlasmaNM |
+| **Bluetooth** | BlueDevil / BluezQt. Home and the Bluetooth page power the adapter through `BluezQt.Manager`. The device list shows paired devices, including blocked ones with Unblock. |
+| **Power** | PowerDevil battery model and power-profile control. The summary uses a present system battery, empty-bay, desktop, and UPS states. Peripheral mouse/keyboard batteries stay off the laptop summary. |
+| **Do Not Disturb** | NotificationManager settings, including Plasma automatic DND for fullscreen and mirrored screens, plus notification-sound mute while DND is active. |
+| **Night Light** | `noxis-cc-helpers night-light` / `night-light-status` writing KWin `NightColor` (`Active` + `Mode=Constant` while enabled). |
 
 ---
 

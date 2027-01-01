@@ -15,7 +15,7 @@ Instead of handing you a traditional bottom taskbar, a maze of settings windows,
 Most Linux distros ask you to pick a side: polished and opinionated *or* flexible and rock-solid; clean and Snap-free *or* free of heavy-handed package bans. **Noxis refuses that trade-off.**
 
 - **A desktop built for modern screens and focus.** A slim **56px left-edge dock** gives you back vertical space on laptops and widescreens. Window titlebars keep just **Minimize and Close** on the left — no extra chrome cluttering your view, and a quick **double-click on any titlebar** maximizes or restores your window.
-- **Everyday controls in one smooth slide.** Flick your cursor to the bottom-right corner or tap **`Meta+A`**, and the **Noxis Side Shell** glides out from the right edge with everything you actually adjust every day: volume, brightness, Wi-Fi, Bluetooth, Night Light, Do Not Disturb, power modes, themes, and notifications. No hunting through ten settings tabs just to switch headphones — and when you *do* want deep KDE customization, full Plasma System Settings is always one click away.
+- **Everyday controls in one smooth slide.** Flick your cursor to the bottom-right corner or tap **`Meta+A`**, and the **Noxis Side Shell** glides out from the right edge with everything you actually adjust every day: volume, brightness, Wi-Fi, Bluetooth, Night Light, Do Not Disturb, power modes, themes, and notifications. Sound, brightness, Wi-Fi, Bluetooth, power, and Do Not Disturb talk to the same Plasma backends as the stock tray. Night Light stays on the Side Shell KWin helper. No hunting through ten settings tabs just to switch headphones — and when you *do* want deep KDE customization, full Plasma System Settings is always one click away.
 - **Native speed, zero Snap clutter, zero lock-in.** Every app that ships on Noxis is a fast, native `.deb` package, with media codecs preinstalled and ready to play. There is no `snapd` running in the background and no Snap listings cluttering your app store. Yet unlike distros that hard-block Snaps or Flatpaks, Noxis trusts you: if you ever want them later, a standard `sudo apt install` works without a fight.
 - **Hand-picked apps with actual personality.** Noxis skips the generic default bundle and ships a thoughtful daily toolkit out of the box — **Vivaldi** for power-user browsing, **AppGrid** for clean visual app discovery, **Meridian** for exploring your music library like a night sky, **Cinelerra-GG 5.1** for serious video editing, **Calligra**, **VLC**, **HomeBank**, and **Dolphin**.
 - **Finished from power button to desktop.** No abrupt jumps between mismatched boot screens and generic installers. Noxis carries one cohesive night-sky identity from the glowing boot animation and live Welcome screen through the dark Calamares installer, login screen, and desktop.
@@ -69,7 +69,7 @@ Boot the live USB and you're greeted by a clean **Welcome to Noxis** prompt wher
 | **Look & Feel** | Breeze Dark + Ubuntu / Ubuntu Mono | Custom GRUB, animated Plymouth splash, SDDM, KSplash, and wallpaper |
 | **Workspace Panel** | 56px left-edge vertical dock | Maximizes vertical screen space with grouped app icons, clipboard and notifications, and the Side Shell toggle |
 | **Window Controls** | Left-aligned **Minimize** & **Close** only | Less clutter; double-click any titlebar to maximize/restore |
-| **Control Center** | **Noxis Side Shell** (`org.noxis.sideshell`) | Right-edge slide-over for daily toggles + one-click **Advanced Settings** |
+| **Control Center** | **Noxis Side Shell** (`org.noxis.sideshell`, packaging `0.2.26`) | Right-edge slide-over for daily toggles + one-click **Advanced Settings**. Plasma QML backends for Sound, Brightness, Network, Bluetooth, Power, and DND; Night Light via `noxis-cc-helpers` |
 | **Quick Access** | Bottom-right hot corner & **`Meta+A`** | Instant Side Shell without giving up Plasma's top-left Overview corner |
 | **Web Browser** | **Vivaldi** | Power-user tab & sidebar workflow via official APT repo (Firefox removed) |
 | **Software Store** | **AppGrid** + **Discover** (APT-only) | Fast visual `.deb` storefront; **GDebi** handles local `.deb` downloads |
@@ -143,6 +143,8 @@ Cubic + hooks under `iso/hooks/` are also supported; see **[iso/README.md](iso/R
 
 ```text
 plasmoids/          org.noxis.sideshell — Plasma 6 QML right-edge Control Center & Raven Home
+                    Sound/Brightness/Network/Bluetooth/Power/DND use Plasma applet backends;
+                    Night Light uses defaults/bin/noxis-cc-helpers.sh
 look-and-feel/      org.noxis.desktop — Plasma global theme, left-panel layout, KSplash
 kwin/               Titlebar rules (left Min/Close, dblclick maximize) + bottom-right hot corner
 defaults/           MIME defaults, APT seed/purge lists, Plymouth, SDDM, Calamares branding & slides

@@ -15,6 +15,8 @@ Replaces: noxis-look-and-feel (<< 0.2.14)
 Description: Noxis Control Center side shell (Plasma plasmoid)
  Deepin-styled Plasma 6 side shell with Home quick toggles and glanceables.
  Good/Limited settings in-sidebar; Advanced opens System Settings.
+ Sound, brightness, network, Bluetooth, power, and Do Not Disturb use Plasma
+ QML applet backends. Night Light uses noxis-cc-helpers.
  Includes hot-corner toggle helpers (noxis-hotcorner, D-Bus service).
  Plasma services remain authoritative.
 

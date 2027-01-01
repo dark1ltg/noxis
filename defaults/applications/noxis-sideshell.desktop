@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Noxis Control Center
-Comment=Deepin-style full-height right-edge Control Center
+Comment=Deepin-style full-height right-edge Control Center with Plasma-backed daily toggles
 Exec=noxis-sideshell-launch
 Icon=preferences-system
 Categories=Settings;Qt;KDE;

@@ -75,7 +75,7 @@ Item {
         if (panelActive) {
             body.keepPagesWarm = true
         } else {
-            // Drop warm pages shortly after close so PlasmaNM/helpers unload.
+            // Drop warm pages shortly after close so PlasmaNM and page Loaders unload.
             warmClear.restart()
         }
     }

@@ -6,7 +6,10 @@ import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.private.batterymonitor
 import org.kde.plasma.private.battery
 
-// Isolated so a missing battery/powerdevil QML module cannot prevent the Power page shell from loading.
+// PowerDevil battery model and power-profile control. Isolated so a missing
+// battery/powerdevil QML module cannot prevent the Power page shell from loading.
+// Summary uses a present system battery; peripheral, empty-bay, desktop, and UPS
+// states stay off the laptop charge readout.
 ColumnLayout {
     id: root
     spacing: Kirigami.Units.largeSpacing

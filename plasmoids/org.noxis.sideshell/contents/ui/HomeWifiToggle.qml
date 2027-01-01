@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.networkmanagement as PlasmaNM
 
-// Isolated so a missing/broken plasma-nm QML stack cannot prevent Home from loading.
+// PlasmaNM Home Wi-Fi toggle. Isolated so a missing/broken plasma-nm QML stack
+// cannot prevent Home from loading.
 ToggleCard {
     id: wifiCard
     anchors.fill: parent

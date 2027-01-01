@@ -1,7 +1,8 @@
 import QtQuick
 import org.kde.bluezqt as BluezQt
 
-// Isolated so a missing BlueDevil/BluezQt QML stack cannot prevent Home from loading.
+// BlueDevil / BluezQt Home toggle. Isolated so a missing BlueDevil/BluezQt QML
+// stack cannot prevent Home from loading. Hard-blocked rfkill is reported on the card.
 ToggleCard {
     id: btCard
     anchors.fill: parent

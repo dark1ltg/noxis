@@ -1,7 +1,9 @@
 import QtQuick
 import org.kde.notificationmanager as NotificationManager
 
-// Isolated so a missing notificationmanager QML module cannot prevent Home from loading.
+// NotificationManager backend, including Plasma automatic DND. Isolated so a
+// missing notificationmanager QML module cannot prevent Home from loading.
+// Notification sounds mute through DndSoundMute while DND is inhibited.
 ToggleCard {
     id: dndCard
     anchors.fill: parent

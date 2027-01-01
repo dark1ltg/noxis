@@ -1,6 +1,8 @@
 import QtQuick
 import org.kde.plasma.plasma5support as Plasma5Support
 
+// Runs remaining noxis-cc-helpers commands (Night Light, wallpaper, theme).
+// Sound, Bluetooth, Power, and DND no longer go through this helper.
 Item {
     id: root
 

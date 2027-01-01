@@ -7,7 +7,9 @@ import org.kde.plasma.extras as PlasmaExtras
 import org.kde.bluezqt as BluezQt
 import org.kde.plasma.private.bluetooth as PlasmaBt
 
-// Isolated so a missing BlueDevil/BluezQt QML stack cannot prevent the page shell from loading.
+// BlueDevil / BluezQt backend. Isolated so a missing BlueDevil/BluezQt QML stack
+// cannot prevent the page shell from loading.
+// Device list: paired devices, including blocked ones with Unblock.
 ColumnLayout {
     id: root
     spacing: Kirigami.Units.largeSpacing

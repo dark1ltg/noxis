@@ -7,6 +7,7 @@ ColumnLayout {
     id: root
     spacing: Kirigami.Units.smallSpacing
 
+    // Wallpaper, theme, and colorscheme still go through noxis-cc-helpers.
     property bool panelActive: true
     property var shell: null
     property var openAdvanced: function (kcmId) {

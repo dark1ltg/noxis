@@ -2,6 +2,7 @@ import QtQuick
 import org.kde.plasma.private.volume
 
 // Isolated plasma-pa helper so missing audio support cannot unload the DND toggle.
+// Mutes sink-input-by-media-role:event while DND is inhibited, matching Plasma.
 QtObject {
     id: muteRoot
 

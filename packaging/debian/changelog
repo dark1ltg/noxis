@@ -1,3 +1,12 @@
+noxis-desktop (0.2.26) resolute; urgency=medium
+
+  * Update README, CONCEPT, ROADMAP, ISO remaster notes, packaging descriptions,
+    helper comments, QML backend comments, desktop entry, and Side Shell
+    metadata so they describe the Plasma QML backends and the remaining
+    Night Light helper path.
+
+ -- Noxis <noxis@localhost>  Fri, 01 Jan 2027 16:40:00 +0000
+
 noxis-desktop (0.2.25) resolute; urgency=medium
 
   * Fix Side Shell grades 7–3 from the 0.2.24 Plasma-backend hunt: system

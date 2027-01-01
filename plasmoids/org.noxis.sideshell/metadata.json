@@ -8,13 +8,13 @@
             }
         ],
         "Category": "System Information",
-        "Description": "Deepin-inspired full-height right-edge Control Center slide-out",
+        "Description": "Deepin-inspired full-height right-edge Control Center. Sound, brightness, network, Bluetooth, power, and Do Not Disturb use Plasma backends; Night Light uses the Noxis KWin helper.",
         "EnabledByDefault": true,
         "Icon": "preferences-system",
         "Id": "org.noxis.sideshell",
         "License": "BSD-2-Clause",
         "Name": "Noxis Side Shell",
-        "Version": "0.2.25",
+        "Version": "0.2.26",
         "Website": "https://github.com/dark1ltg/noxis"
     },
     "X-Plasma-API-Minimum-Version": "6.0"
