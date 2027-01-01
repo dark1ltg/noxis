@@ -22,9 +22,13 @@ ToggleCard {
         if (notifySettings.notificationsInhibitedByApplication)
             return true
         const until = notifySettings.notificationsInhibitedUntil
-        if (!until || isNaN(until.getTime()))
-            return false
-        return Date.now() < until.getTime()
+        if (until && !isNaN(until.getTime()) && Date.now() < until.getTime())
+            return true
+        if (notifySettings.inhibitNotificationsWhenFullscreen && notifySettings.fullscreenFocused)
+            return true
+        if (notifySettings.inhibitNotificationsWhenScreensMirrored && notifySettings.screensMirrored)
+            return true
+        return false
     }
 
     function rebindDnd() {
@@ -46,6 +50,15 @@ ToggleCard {
         Qt.callLater(dndCard.rebindDnd)
     }
 
+    Loader {
+        id: soundMuteLoader
+        source: Qt.resolvedUrl("DndSoundMute.qml")
+        onLoaded: {
+            if (item)
+                item.inhibited = Qt.binding(() => dndCard.dndActive)
+        }
+    }
+
     Timer {
         interval: 30000
         repeat: true
@@ -60,6 +73,8 @@ ToggleCard {
         target: notifySettings
         function onSettingsChanged() { dndCard.rebindDnd() }
         function onNotificationsInhibitedByApplicationChanged() { dndCard.rebindDnd() }
+        function onFullscreenFocusedChanged() { dndCard.rebindDnd() }
+        function onScreensMirroredChanged() { dndCard.rebindDnd() }
     }
 
     checked: dndActive

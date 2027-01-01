@@ -16,6 +16,7 @@ ColumnLayout {
             Qt.openUrlExternally("systemsettings://" + kcmId)
     }
     property bool nightLightPending: false
+    property var pendingRefreshCmds: []
     property date now: new Date()
     readonly property color accent: "#2ecfff"
     readonly property bool dndChecked: dndLoader.status === Loader.Ready
@@ -23,7 +24,8 @@ ColumnLayout {
                                         && dndLoader.item.checked
 
     function scheduleStatusCheck(cmd) {
-        exec.run(cmd)
+        if (root.pendingRefreshCmds.indexOf(cmd) === -1)
+            root.pendingRefreshCmds.push(cmd)
         statusSettleTimer.restart()
     }
 
@@ -31,7 +33,12 @@ ColumnLayout {
         id: statusSettleTimer
         interval: 1200
         repeat: false
-        onTriggered: exec.run("noxis-cc-helpers night-light-status")
+        onTriggered: {
+            const cmds = root.pendingRefreshCmds.slice()
+            root.pendingRefreshCmds = []
+            for (let i = 0; i < cmds.length; ++i)
+                exec.run(cmds[i])
+        }
     }
 
     ExecHelper {
@@ -113,10 +120,11 @@ ColumnLayout {
         Loader {
             id: homeSoundLoader
             Layout.fillWidth: true
-            active: root.panelActive
+            active: true
             source: Qt.resolvedUrl("SoundControls.qml")
             onLoaded: {
                 if (item) {
+                    item.width = Qt.binding(() => homeSoundLoader.width)
                     item.accent = root.accent
                     item.showOutput = true
                     item.showInput = false
@@ -145,10 +153,11 @@ ColumnLayout {
         Loader {
             id: homeBrightnessLoader
             Layout.fillWidth: true
-            active: root.panelActive
+            active: true
             source: Qt.resolvedUrl("BrightnessControls.qml")
             onLoaded: {
                 if (item) {
+                    item.width = Qt.binding(() => homeBrightnessLoader.width)
                     item.accent = root.accent
                     item.showSectionTitle = false
                     item.useDisplayLabels = true
@@ -217,7 +226,7 @@ ColumnLayout {
                 Loader {
                     id: dndLoader
                     anchors.fill: parent
-                    active: root.panelActive
+                    active: true
                     source: Qt.resolvedUrl("HomeDndToggle.qml")
                     visible: status !== Loader.Error
                     onLoaded: {
@@ -302,7 +311,7 @@ ColumnLayout {
                 Loader {
                     id: btLoader
                     anchors.fill: parent
-                    active: root.panelActive
+                    active: true
                     source: Qt.resolvedUrl("HomeBluetoothToggle.qml")
                     visible: status !== Loader.Error
                     onLoaded: {

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.kde.kitemmodels as KItemModels
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.bluezqt as BluezQt
@@ -14,20 +15,59 @@ ColumnLayout {
     Layout.fillHeight: true
 
     property bool panelActive: true
+    property bool powerPending: false
+    property bool powerWanted: false
+    property string powerError: ""
     readonly property color accent: "#2ecfff"
     readonly property bool adapterPresent:
         BluezQt.Manager.adapters.length > 0
         || BluezQt.Manager.bluetoothBlocked
     readonly property bool bluetoothOn: BluezQt.Manager.bluetoothOperational
+    readonly property bool hardBlocked:
+        BluezQt.Manager.rfkill
+        && BluezQt.Manager.rfkill.state === BluezQt.Rfkill.HardBlocked
 
     function setBluetoothEnabled(enable) {
+        root.powerError = ""
+        if (enable && root.hardBlocked) {
+            root.powerError = i18n("Bluetooth is blocked by a hardware switch.")
+            root.rebindSwitch()
+            return
+        }
+        root.powerPending = true
+        root.powerWanted = enable
         BluezQt.Manager.bluetoothBlocked = !enable
         BluezQt.Manager.adapters.forEach(adapter => {
             adapter.powered = enable
         })
+        powerSettle.restart()
+    }
+
+    function finishPowerRequest() {
+        if (!root.powerPending)
+            return
+        if (root.bluetoothOn === root.powerWanted) {
+            root.powerPending = false
+            root.powerError = ""
+            powerSettle.stop()
+            root.rebindSwitch()
+            return
+        }
+        if (powerSettle.running)
+            return
+        root.powerPending = false
+        if (root.hardBlocked)
+            root.powerError = i18n("Bluetooth is blocked by a hardware switch.")
+        else
+            root.powerError = i18n("Could not change Bluetooth power.")
+        root.rebindSwitch()
     }
 
     function rebindSwitch() {
+        if (root.powerPending) {
+            btSwitch.checked = root.powerWanted
+            return
+        }
         btSwitch.checked = Qt.binding(() => root.bluetoothOn)
     }
 
@@ -36,6 +76,10 @@ ColumnLayout {
             return
         if (deviceModel.Connecting || deviceModel.Disconnecting)
             return
+        if (deviceModel.Blocked) {
+            deviceModel.Device.blocked = false
+            return
+        }
         if (deviceModel.Connected) {
             const call = deviceModel.Device.disconnectFromDevice()
             PlasmaBt.SharedDevicesStateProxyModel.registerDisconnectingCallForDeviceUbi(call, deviceModel.Ubi)
@@ -47,15 +91,37 @@ ColumnLayout {
 
     PlasmaBt.DevicesProxyModel {
         id: devicesModel
-        hideBlockedDevices: true
+        hideBlockedDevices: false
         sourceModel: PlasmaBt.SharedDevicesStateProxyModel
+    }
+
+    KItemModels.KSortFilterProxyModel {
+        id: pairedDevices
+        sourceModel: devicesModel
+        filterRowCallback: function(source_row, source_parent) {
+            const idx = devicesModel.index(source_row, 0, source_parent)
+            let role = 365
+            try {
+                if (devicesModel.KItemModels && devicesModel.KItemModels.KRoleNames)
+                    role = devicesModel.KItemModels.KRoleNames.role("Paired")
+            } catch (e) {}
+            return devicesModel.data(idx, role) === true
+        }
+    }
+
+    Timer {
+        id: powerSettle
+        interval: 2500
+        repeat: false
+        onTriggered: root.finishPowerRequest()
     }
 
     Component.onCompleted: rebindSwitch()
     Connections {
         target: BluezQt.Manager
-        function onBluetoothOperationalChanged() { root.rebindSwitch() }
-        function onBluetoothBlockedChanged() { root.rebindSwitch() }
+        function onBluetoothOperationalChanged() { root.finishPowerRequest(); root.rebindSwitch() }
+        function onBluetoothBlockedChanged() { root.finishPowerRequest(); root.rebindSwitch() }
+        function onAdaptersChanged() { root.rebindSwitch() }
     }
 
     RowLayout {
@@ -63,10 +129,9 @@ ColumnLayout {
         PlasmaComponents3.Switch {
             id: btSwitch
             checked: false
-            enabled: root.adapterPresent
+            enabled: root.adapterPresent && !root.hardBlocked
             onToggled: {
                 root.setBluetoothEnabled(checked)
-                Qt.callLater(root.rebindSwitch)
             }
         }
         PlasmaComponents3.Label {
@@ -74,6 +139,17 @@ ColumnLayout {
             color: "white"
             Layout.fillWidth: true
         }
+    }
+
+    PlasmaComponents3.Label {
+        visible: root.powerError.length > 0 || root.hardBlocked
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: root.powerError.length
+              ? root.powerError
+              : i18n("Bluetooth is blocked by a hardware switch.")
+        color: "#ff9e80"
+        font.pointSize: Kirigami.Theme.smallFont.pointSize
     }
 
     PlasmaComponents3.Label {
@@ -96,7 +172,7 @@ ColumnLayout {
             anchors.fill: parent
             anchors.margins: Kirigami.Units.smallSpacing
             clip: true
-            model: root.panelActive && root.bluetoothOn ? devicesModel : null
+            model: root.panelActive && root.bluetoothOn ? pairedDevices : null
             spacing: Kirigami.Units.smallSpacing
             boundsBehavior: Flickable.StopAtBounds
 
@@ -123,6 +199,8 @@ ColumnLayout {
                     PlasmaComponents3.Label {
                         Layout.fillWidth: true
                         text: {
+                            if (model.Blocked)
+                                return i18n("Blocked · %1", model.Address)
                             if (model.Connecting)
                                 return i18n("Connecting…")
                             if (model.Disconnecting)
@@ -145,7 +223,9 @@ ColumnLayout {
                     Layout.preferredHeight: Kirigami.Units.iconSizes.small
                 }
                 PlasmaComponents3.Button {
-                    text: model.Connected ? i18n("Disconnect") : i18n("Connect")
+                    text: model.Blocked
+                          ? i18n("Unblock")
+                          : (model.Connected ? i18n("Disconnect") : i18n("Connect"))
                     enabled: root.adapterPresent && root.bluetoothOn
                              && !model.Connecting && !model.Disconnecting
                     onClicked: root.toggleDevice(model)

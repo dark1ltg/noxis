@@ -13,8 +13,12 @@ ColumnLayout {
     Loader {
         id: powerLoader
         Layout.fillWidth: true
-        active: root.panelActive
+        active: true
         source: Qt.resolvedUrl("PowerControls.qml")
+        onLoaded: {
+            if (item)
+                item.width = Qt.binding(() => powerLoader.width)
+        }
         onStatusChanged: {
             if (status === Loader.Error) {
                 active = false

@@ -8,17 +8,54 @@ import org.kde.plasma.private.volume
 ColumnLayout {
     id: root
     spacing: Kirigami.Units.smallSpacing
+    Layout.fillWidth: true
 
     property color accent: "#2ecfff"
     property bool showOutput: true
-    property bool showInput: true
+    property bool showInput: false
+    property bool showConnectionStatus: true
     // Always allow PipeWire/Pulse boost headroom (matches previous Home/Sound UI).
     readonly property int volumeMax: 150
     readonly property bool audioReady: Context.state === Context.State.Ready
     readonly property var sink: PreferredDevice.sink
-    readonly property var source: PreferredDevice.source
+    readonly property int sourceGeneration: sourceModel.count
+    readonly property var source: {
+        const _gen = root.sourceGeneration
+        const preferred = PreferredDevice.source
+        if (root.isCaptureSource(preferred))
+            return preferred
+        return root.findCaptureSource()
+    }
     readonly property bool sinkAvailable: audioReady && sink && sink.name !== "auto_null"
-    readonly property bool sourceAvailable: audioReady && !!source
+    readonly property bool sourceAvailable: audioReady && root.isCaptureSource(source)
+    readonly property bool sinkWritable: sinkAvailable && sink.volumeWritable
+    readonly property bool sourceWritable: sourceAvailable && source.volumeWritable
+
+    SourceModel {
+        id: sourceModel
+    }
+
+    function isCaptureSource(device) {
+        if (!device)
+            return false
+        const name = device.name || ""
+        if (name === "auto_null" || name.endsWith(".monitor"))
+            return false
+        const props = device.pulseProperties || device.properties || ({})
+        if (props["device.class"] === "monitor")
+            return false
+        return true
+    }
+
+    function findCaptureSource() {
+        const role = sourceModel.role ? sourceModel.role("PulseObject") : 257
+        for (let i = 0; i < sourceModel.count; ++i) {
+            const device = sourceModel.data(sourceModel.index(i, 0), role)
+            if (root.isCaptureSource(device))
+                return device
+        }
+        return null
+    }
 
     function percentOf(device) {
         if (!device || VolumeInfo.normalVolume <= 0)
@@ -27,10 +64,16 @@ ColumnLayout {
     }
 
     function setPercent(device, percent) {
-        if (!device || VolumeInfo.normalVolume <= 0)
+        if (!device || VolumeInfo.normalVolume <= 0 || !device.volumeWritable)
             return
         const clamped = Math.max(0, Math.min(root.volumeMax, Math.round(percent)))
         device.volume = Math.round(VolumeInfo.normalVolume * clamped / 100)
+    }
+
+    function applySlider(slider, device) {
+        if (!slider || slider.syncing)
+            return
+        root.setPercent(device, slider.value)
     }
 
     function syncSinkSlider() {
@@ -90,16 +133,19 @@ ColumnLayout {
         target: root.sink
         function onVolumeChanged() { root.syncSinkSlider() }
         function onMutedChanged() { root.syncSinkMute() }
+        function onVolumeWritableChanged() { root.syncSinkSlider() }
     }
     Connections {
         target: root.source
         function onVolumeChanged() { root.syncSourceSlider() }
         function onMutedChanged() { root.syncSourceMute() }
+        function onVolumeWritableChanged() { root.syncSourceSlider() }
     }
 
     PlasmaComponents3.Label {
-        visible: !root.audioReady || (root.showOutput && !root.sinkAvailable)
-                 || (root.showInput && !root.showOutput && !root.sourceAvailable)
+        visible: (!root.audioReady && root.showConnectionStatus)
+                 || (root.audioReady && root.showOutput && !root.sinkAvailable)
+                 || (root.audioReady && root.showInput && !root.showOutput && !root.sourceAvailable)
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         text: {
@@ -114,6 +160,12 @@ ColumnLayout {
         }
         color: "#ff9e80"
         font.pointSize: Kirigami.Theme.smallFont.pointSize
+    }
+
+    PlasmaComponents3.Button {
+        visible: root.showConnectionStatus && !root.audioReady && !Context.autoConnecting
+        text: i18n("Retry")
+        onClicked: Context.reconnectDaemon()
     }
 
     RowLayout {
@@ -131,10 +183,12 @@ ColumnLayout {
             from: 0
             to: root.volumeMax
             value: 0
+            enabled: root.sinkWritable
             property bool syncing: false
-            onMoved: {
-                if (!syncing)
-                    root.setPercent(root.sink, value)
+            onMoved: root.applySlider(volumeSlider, root.sink)
+            onValueChanged: {
+                if (!pressed)
+                    root.applySlider(volumeSlider, root.sink)
             }
         }
         PlasmaComponents3.Label {
@@ -166,7 +220,7 @@ ColumnLayout {
         PlasmaComponents3.Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: i18n("Uses the default capture source. Pick a specific mic in Advanced.")
+            text: i18n("Uses a real capture source, skipping sink monitors. Pick a specific mic in Advanced.")
             color: Qt.rgba(1, 1, 1, 0.45)
             font.pointSize: Kirigami.Theme.smallFont.pointSize
         }
@@ -201,10 +255,12 @@ ColumnLayout {
                 from: 0
                 to: root.volumeMax
                 value: 0
+                enabled: root.sourceWritable
                 property bool syncing: false
-                onMoved: {
-                    if (!syncing)
-                        root.setPercent(root.source, value)
+                onMoved: root.applySlider(micSlider, root.source)
+                onValueChanged: {
+                    if (!pressed)
+                        root.applySlider(micSlider, root.source)
                 }
             }
             PlasmaComponents3.Label {

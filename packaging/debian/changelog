@@ -1,3 +1,14 @@
+noxis-desktop (0.2.25) resolute; urgency=medium
+
+  * Fix Side Shell grades 7–3 from the 0.2.24 Plasma-backend hunt: system
+    battery vs peripheral/UPS/desktop AC, capture-source/monitor/dummy mic,
+    DND automatic modes and notification sounds, loader widths and warm
+    state, Bluetooth power settle/hard-block/paired list, slider writability
+    and keyboard writes, audio Retry, power-profile error/TLP/holds, and
+    Night Light status settle restored.
+
+ -- Noxis <noxis@localhost>  Fri, 01 Jan 2027 16:30:00 +0000
+
 noxis-desktop (0.2.24) resolute; urgency=medium
 
   * Move Sound, Bluetooth, Power, and Do Not Disturb onto Plasma QML applet

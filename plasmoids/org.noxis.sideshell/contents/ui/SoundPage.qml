@@ -17,13 +17,15 @@ ColumnLayout {
         Loader {
             id: outputLoader
             Layout.fillWidth: true
-            active: root.panelActive
+            active: true
             source: Qt.resolvedUrl("SoundControls.qml")
             onLoaded: {
                 if (item) {
+                    item.width = Qt.binding(() => outputLoader.width)
                     item.accent = root.accent
                     item.showOutput = true
                     item.showInput = false
+                    item.showConnectionStatus = true
                 }
             }
             onStatusChanged: {
@@ -54,13 +56,15 @@ ColumnLayout {
         Loader {
             id: inputLoader
             Layout.fillWidth: true
-            active: root.panelActive
+            active: true
             source: Qt.resolvedUrl("SoundControls.qml")
             onLoaded: {
                 if (item) {
+                    item.width = Qt.binding(() => inputLoader.width)
                     item.accent = root.accent
                     item.showOutput = false
                     item.showInput = true
+                    item.showConnectionStatus = false
                 }
             }
             onStatusChanged: {

@@ -15,7 +15,7 @@ ColumnLayout {
         id: bluetoothLoader
         Layout.fillWidth: true
         Layout.fillHeight: true
-        active: root.panelActive
+        active: true
         source: Qt.resolvedUrl("BluetoothControls.qml")
         onLoaded: {
             if (!item)
